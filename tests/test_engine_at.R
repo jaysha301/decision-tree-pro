@@ -1,0 +1,308 @@
+# Engine and server acceptance tests (AT1-6, 8-16, 22 static). Run from the app folder:
+#   Rscript tests/test_engine_at.R
+source("tests/at_lib.R"); load_app_code()
+suppressMessages({ library(shiny); library(rpart) })
+D <- function(f) file.path("data", f)
+IBM <- D("WA_Fn-UseC_-HR-Employee-Attrition.csv")
+split3 <- function(prep, ...) { P <- make_partition(prep$data[[prep$y]], prep$tree_type, ...); list(P = P, tr = which(P == "Training"), va = which(P == "Validation"), te = which(P == "Test")) }
+
+# ---- AT1 any-Y routing ----
+cases <- list(list(IBM, "Attrition", list(), "classification", "Logistic"),
+              list(D("penguins.csv"), "species", list(), "classification", "Multinomial"),
+              list(IBM, "JobSatisfaction", list(JobSatisfaction = "Ordinal"), "classification", c("Proportional odds", "Multinomial")),
+              list(D("concrete.csv"), "strength", list(), "regression", "OLS"),
+              list(D("diamonds_5k.csv"), "price", SAMPLES$diamonds$types, "regression", "OLS"))
+for (cs in cases) {
+  try_chk("AT1", paste("routing", cs[[2]]), {
+    pr <- prep_for(cs[[1]], cs[[2]], cs[[3]], if (cs[[2]] == "price") SAMPLES$diamonds$levels else list()); ctx <- make_ctx(pr); s <- split3(pr)
+    t <- grow_tree(new_tree(ctx, s$tr), ctx, 4)
+    mt <- metrics_table(t, ctx, list(Training = s$tr, Test = s$te), if (ctx$tree_type == "classification" && ctx$K == 2) 2L else NULL)
+    want_metrics <- if (cs[[4]] == "regression") c("RSquare", "RMSE") else c("Misclassification", "AUC")
+    tv <- fit_tree_vars_model(pr, s$tr, tree_split_vars(t), other_sets = list(Test = s$te))
+    chk("AT1", paste("routing", cs[[2]]), pr$tree_type == cs[[4]] && all(want_metrics %in% mt$Metric) && tv$kind %in% cs[[5]],
+        sprintf("%s tree, report has %s, model %s", pr$tree_type, paste(want_metrics, collapse = "/"), tv$kind))
+  })
+}
+
+# ---- AT2 type override ----
+try_chk("AT2", "JobSatisfaction overrides", {
+  pc <- prep_for(IBM, "JobSatisfaction", list(JobSatisfaction = "Continuous")); cc <- make_ctx(pc)
+  t <- grow_tree(new_tree(cc, seq_len(nrow(pc$data))), cc, 2); lr <- leaf_report(t, cc)
+  po <- prep_for(IBM, "JobSatisfaction", list(JobSatisfaction = "Ordinal")); co <- make_ctx(po)
+  to <- grow_tree(new_tree(co, seq_len(nrow(po$data))), co, 2); lo <- leaf_report(to, co)
+  chk("AT2", "JobSatisfaction Continuous -> regression with leaf means", pc$tree_type == "regression" && "Mean" %in% names(lr))
+  chk("AT2", "JobSatisfaction Ordinal -> classification with 4 Prob columns", po$tree_type == "classification" && sum(grepl("^Prob\\[", names(lo))) == 4)
+  pb <- prep_for(D("edge_cases.csv"), "churned", list(churned = "Binary")); cb <- make_ctx(pb)
+  tb <- grow_tree(new_tree(cb, seq_len(nrow(pb$data))), cb, 2); cm <- confusion(tb, cb, seq_len(nrow(pb$data)), 2L)
+  chk("AT2", "numeric 0/1 set to Binary -> classification + confusion matrix", pb$tree_type == "classification" && all(dim(cm) == c(2, 2)))
+})
+
+# ---- AT3 edge-case file ----
+try_chk("AT3", "edge-case file", {
+  raw <- clean_columns(read_data_file(D("edge_cases.csv"))); spec <- detect_column_types(raw)
+  chk("AT3", "ID column flagged and excluded", grepl("ID", spec$flags[spec$column == "customer_id"]) && spec$role[spec$column == "customer_id"] == "Ignore")
+  chk("AT3", "constant column flagged and excluded", spec$assigned[spec$column == "plan_constant"] == "Excluded" && spec$role[spec$column == "plan_constant"] == "Ignore")
+  chk("AT3", "currency text parsed as Continuous", is.numeric(raw$spend) && spec$assigned[spec$column == "spend"] == "Continuous", paste(attr(raw, "notes"), collapse = " "))
+  pr <- prepare_model_data(raw, spec, "churned"); ctx <- make_ctx(pr)
+  chk("AT3", "missing-Y rows dropped and counted", pr$dropped_missing_y == 15 && nrow(pr$data) == 585, paste(pr$dropped_missing_y, "dropped"))
+  chk("AT3", "120-level column triggers the lump warning", any(grepl("over 50 levels", pr$notes)), pr$notes[grepl("levels", pr$notes)][1])
+  pr2 <- prepare_model_data(raw, spec, "churned", lump = FALSE); c2 <- make_ctx(pr2)
+  tm <- system.time(sp <- best_split_var(c2, seq_len(nrow(pr2$data)), "region_code"))[["elapsed"]]
+  chk("AT3", "120-level column (unlumped) still splits within 3 s", !is.null(sp) && tm < 3, sprintf("%.2f s", tm))
+  ss <- specific_split(ctx, seq_len(nrow(pr$data)), "usage_share", cut = 0.5)
+  r <- split_rules(ss)
+  chk("AT3", "missing X shows '(or missing)' on the rule", grepl("(or missing)", paste(r$left, r$right), fixed = TRUE), paste(r$left, "|", r$right))
+  t <- grow_tree(new_tree(ctx, seq_len(nrow(pr$data))), ctx, 5)
+  chk("AT3", "no unhandled error growing the edge-case tree", n_splits(t) >= 1)
+})
+
+# ---- AT4 regression engine vs rpart ----
+try_chk("AT4", "concrete vs rpart", {
+  pr <- prep_for(D("concrete.csv"), "strength"); ctx <- make_ctx(pr, list(min_size = 7L)); all <- seq_len(nrow(pr$data))
+  sp <- leaf_best(new_tree(ctx, all), ctx, "1")
+  r <- rpart(strength ~ ., data = pr$data, method = "anova", control = rpart.control(cp = 0, maxdepth = 1, minsplit = 14, minbucket = 7, xval = 0))
+  ssr <- r$frame$dev[1] - sum(r$frame$dev[-1])
+  chk("AT4", "first split variable and cut match rpart", sp$var == rownames(r$splits)[1] && abs(sp$cut - r$splits[1, "index"]) < 1e-9, sprintf("%s < %s vs rpart %s < %s", sp$var, sp$cut, rownames(r$splits)[1], r$splits[1, "index"]))
+  chk("AT4", "SS reduction matches to 1e-6 relative", abs(sp$stat - ssr) / ssr < 1e-6, sprintf("%.6f vs %.6f", sp$stat, ssr))
+})
+
+# ---- AT5 classification statistic ----
+try_chk("AT5", "IBM root G^2", {
+  pr <- prep_for(IBM, "Attrition"); ctx <- make_ctx(pr); all <- seq_len(nrow(pr$data))
+  sp <- best_split_var(ctx, all, "OverTime")
+  tab <- table(pr$data$OverTime, pr$data$Attrition); E <- outer(rowSums(tab), colSums(tab)) / sum(tab)
+  g2 <- 2 * sum(tab * log(tab / E))
+  chk("AT5", "root G^2 equals hand 2x2 likelihood-ratio chi-square (1e-6)", abs(sp$stat - g2) < 1e-6, sprintf("%.8f vs %.8f", sp$stat, g2))
+  lw <- -log10(min(1, sp$n_candidates * pchisq(g2, 1, lower.tail = FALSE)))
+  chk("AT5", "LogWorth = -log10(m * p) as documented", abs(sp$logworth - lw) < 1e-6, sprintf("%.6f vs %.6f (m = %d)", sp$logworth, lw, sp$n_candidates))
+  gl <- glm(Attrition ~ OverTime, data = pr$data, family = binomial)
+  chk("AT5", "G^2 also equals glm deviance drop", abs((gl$null.deviance - gl$deviance) - g2) < 1e-6)
+})
+
+# ---- AT6 ordinal vs nominal ----
+try_chk("AT6", "ordinal contiguity", {
+  pr <- prep_for(D("diamonds_5k.csv"), "price", SAMPLES$diamonds$types, SAMPLES$diamonds$levels); ctx <- make_ctx(pr)
+  lv <- pr$levels$color; ok <- TRUE; tested <- 0
+  t <- grow_tree(new_tree(ctx, seq_len(nrow(pr$data))), ctx, 8)
+  for (id in names(t$nodes)) { sp <- best_split_var(ctx, t$nodes[[id]]$rows, "color"); if (is.null(sp)) next; tested <- tested + 1
+    idx <- match(sp$left_levels, lv); ok <- ok && identical(idx, seq_len(length(idx))) }
+  chk("AT6", "ordinal color splits are always contiguous in the user order", ok && tested >= 5, paste(tested, "nodes checked"))
+  set.seed(3); n <- 400; g <- sample(c("A", "B", "C", "D"), n, TRUE); y <- ifelse(g %in% c("A", "C"), 10, 0) + rnorm(n)
+  d <- data.frame(g = g, y = y); spec <- detect_column_types(d)
+  pn <- prepare_model_data(d, spec, "y"); cn <- make_ctx(pn); spn <- best_split_var(cn, seq_len(n), "g")
+  chk("AT6", "a nominal X can group non-adjacent levels", setequal(spn$left_levels, c("A", "C")) || setequal(spn$right_levels, c("A", "C")), paste(spn$left_levels, collapse = ","))
+})
+
+# ---- AT8 Go ----
+try_chk("AT8", "Go", {
+  pr <- prep_for(IBM, "Attrition"); ctx <- make_ctx(pr); s <- split3(pr)
+  g <- tree_go(ctx, s$tr, integer(0), k = 5, seed = 1)
+  best <- g$history$splits[which.max(round(g$history$criterion, 12))]
+  chk("AT8", "(a) default uses 5-fold CV on Training", grepl("5-fold CV", g$method), g$method)
+  chk("AT8", "(a) chosen size = max mean CV R-square in Split History", g$chosen == best, paste(g$chosen, "vs", best))
+  pz <- ctx; set.seed(99); pz$y[s$te] <- sample(pz$y[s$te]); for (v in names(pz$X)) pz$X[[v]][s$te] <- pz$X[[v]][sample(s$te)]
+  pz$y[s$te] <- NA_integer_
+  gz <- tryCatch(tree_go(pz, s$tr, integer(0), k = 5, seed = 1), error = function(e) NULL)
+  chk("AT8", "(a) Test rows never read during Go (poisoned Test rows give the same tree)", !is.null(gz) && identical(gz$history, g$history) && gz$chosen == g$chosen)
+  s3 <- split3(pr, train = .6, valid = .2, test = .2)
+  gv <- tree_go(ctx, s3$tr, s3$va)
+  chk("AT8", "(b) with Validation, Go picks max Validation R-square", gv$method == "Validation" && gv$chosen == gv$history$splits[which.max(round(gv$history$criterion, 12))])
+  g2 <- tree_go(ctx, s$tr, integer(0), k = 5, seed = 1)
+  chk("AT8", "(c) seed 1 repeated runs give an identical tree", identical(leaf_report(g$tree, ctx), leaf_report(g2$tree, ctx)))
+  f1 <- make_folds(ctx$y[s$tr], "classification", 5, 1); f2 <- make_folds(ctx$y[s$tr], "classification", 5, 2)
+  P2 <- make_partition(pr$data$Attrition, "classification", seed = 2)
+  chk("AT8", "(c) changing the seed changes the folds and the sets", !identical(f1, f2) && !identical(P2, s$P))
+})
+
+# ---- AT9 partition ----
+try_chk("AT9", "partition", {
+  pr <- prep_for(IBM, "Attrition"); P <- make_partition(pr$data$Attrition, "classification")
+  n <- length(P); tb <- table(P)
+  chk("AT9", "(a) default 70/30 +/- 1 row, seed 1, no Validation", abs(tb[["Training"]] - 0.7 * n) <= 1 && abs(tb[["Test"]] - 0.3 * n) <= 1 && tb[["Validation"]] == 0, paste(tb, collapse = "/"))
+  pct <- prop.table(table(P, pr$data$Attrition)[c("Training", "Test"), ], 1)[, "Yes"]
+  pc <- prep_for(D("concrete.csv"), "strength"); Pc <- make_partition(pc$data$strength, "regression"); q <- y_strata(pc$data$strength, "regression")
+  qs <- prop.table(table(Pc, q)[c("Training", "Test"), ], 1)
+  chk("AT9", "(b) stratified: class % and Y-quintile shares within 2 points", abs(diff(pct)) < 0.02 && max(abs(qs[1, ] - qs[2, ])) < 0.02, sprintf("class diff %.4f; max quintile diff %.4f", abs(diff(pct)), max(abs(qs[1, ] - qs[2, ]))))
+  P8 <- table(make_partition(pr$data$Attrition, "classification", .8, 0, .2)); P6 <- table(make_partition(pr$data$Attrition, "classification", .6, .2, .2))
+  chk("AT9", "(c) 80/20 and 60/20/20 sizes +/- 1 row", abs(P8[["Training"]] - .8 * n) <= 1 && all(abs(P6 - c(.6, .2, .2) * n) <= 1), paste(paste(P8, collapse = "/"), paste(P6, collapse = "/")))
+  v <- rep(c(0, 1, 2), length.out = 30); pv <- partition_from_column(v)
+  chk("AT9", "(e) an uploaded 0/1/2 column is honored exactly", identical(as.character(pv), c("Training", "Validation", "Test")[v + 1]))
+})
+
+# ---- AT10 metrics per set vs independent recomputation ----
+try_chk("AT10", "metrics", {
+  pr <- prep_for(D("concrete.csv"), "strength"); ctx <- make_ctx(pr); s <- split3(pr, .6, .2, .2)
+  t <- grow_tree(new_tree(ctx, s$tr), ctx, 8); ok <- TRUE
+  for (nm in c("tr", "va", "te")) { r <- s[[nm]]; y <- ctx$y[r]
+    lf <- route(t, lapply(ctx$X, function(x) x[r]))$leaf; mu <- vapply(lf, function(i) mean(ctx$y[t$nodes[[i]]$rows]), 0)
+    m <- set_metrics(t, ctx, r); ok <- ok && abs(m$RSquare - (1 - sum((y - mu)^2) / sum((y - mean(y))^2))) < 1e-6 && abs(m$RMSE - sqrt(mean((y - mu)^2))) < 1e-6 && m$N == length(r) }
+  chk("AT10", "regression R-square/RMSE/N per set match (1e-6)", ok)
+  pr <- prep_for(IBM, "Attrition"); ctx <- make_ctx(pr); s <- split3(pr, .6, .2, .2)
+  t <- grow_tree(new_tree(ctx, s$tr), ctx, 5); ok <- TRUE
+  for (nm in c("tr", "va", "te")) { r <- s[[nm]]; y <- ctx$y[r]
+    lf <- route(t, lapply(ctx$X, function(x) x[r]))$leaf
+    pyes <- vapply(lf, function(i) { cnt <- tabulate(ctx$y[t$nodes[[i]]$rows], 2); (cnt[2] + mean(ctx$y[s$tr] == 2)) / (sum(cnt) + 1) }, 0)
+    cls <- ifelse(pyes >= 0.5, 2, 1)
+    pos <- pyes[y == 2]; neg <- pyes[y == 1]; auc <- mean(outer(pos, neg, ">") + 0.5 * outer(pos, neg, "=="))
+    m <- set_metrics(t, ctx, r, 2L, 0.5); cm <- confusion(t, ctx, r, 2L, 0.5)
+    ok <- ok && abs(m$Misclassification - mean(cls != y)) < 1e-6 && abs(m$AUC - auc) < 1e-6 && sum(diag(cm)) == sum(cls == y) && m$N == length(r) }
+  chk("AT10", "classification misclassification/AUC/confusion per set match (1e-6)", ok)
+  rp <- roc_points(pyes, y == 2); lp <- lift_points(pyes, y == 2)
+  chk("AT10", "ROC and lift curves computed per set", nrow(rp) > 2 && abs(utils::tail(lp$lift, 1) - 1) < 1e-9)
+})
+
+# ---- AT12 / AT13 tree-variables model and weights ----
+mcf <- function(m, y) { tab <- table(y); ll0 <- sum(tab * log(tab / sum(tab))); 1 - as.numeric(logLik(m)) / ll0 }
+nag <- function(m, y) { tab <- table(y); ll0 <- sum(tab * log(tab / sum(tab))); ll1 <- as.numeric(logLik(m)); n <- length(y); (1 - exp((2 / n) * (ll0 - ll1))) / (1 - exp((2 / n) * ll0)) }
+brute_gd <- function(d, yname, xs, statf) {
+  p <- length(xs); sapply(xs, function(v) { others <- setdiff(xs, v)
+    mean(sapply(0:(p - 1), function(k) { subs <- if (k == 0) list(character(0)) else combn(others, k, simplify = FALSE)
+      mean(sapply(subs, function(S) statf(c(S, v)) - (if (length(S)) statf(S) else 0))) })) }) }
+try_chk("AT12", "models", {
+  pr <- prep_for(D("concrete.csv"), "strength"); ctx <- make_ctx(pr); s <- split3(pr)
+  t <- grow_tree(new_tree(ctx, s$tr), ctx, 6); sv <- tree_split_vars(t)
+  tv <- fit_tree_vars_model(pr, s$tr, sv)
+  chk("AT12", "variable list equals the tree's split variables", setequal(tv$vars, sv), paste(sv, collapse = ","))
+  t2 <- prune_last(prune_last(t)); chk("AT12", "list updates after Prune", setequal(fit_tree_vars_model(pr, s$tr, tree_split_vars(t2))$vars, tree_split_vars(t2)) && length(tree_split_vars(t2)) <= length(sv))
+  chk("AT12", "Concrete: lm and R-square equals summary(lm)$r.squared", inherits(tv$model, "lm") && !inherits(tv$model, "glm") && abs(tv$fit$RSquare - summary(lm(strength ~ ., data = tv$data))$r.squared) < 1e-12)
+  li <- relaimpo::calc.relimp(lm(strength ~ ., data = tv$data), type = "lmg", rela = TRUE)@lmg
+  chk("AT13", "(a) continuous: bars equal relaimpo LMG (1e-6)", max(abs(tv$weights$pct / 100 - li[make.names(tv$weights$Variable)])) < 1e-6)
+  chk("AT13", "(c) in-house dominance with OLS R-square reproduces LMG (1e-6)", max(abs(tv$weights$pct - tv$weights$pct_lmg)) < 1e-6)
+  pa <- prep_for(IBM, "Attrition"); ca <- make_ctx(pa); sa <- split3(pa); ta <- tree_go(ca, sa$tr)$tree
+  tva <- fit_tree_vars_model(pa, sa$tr, union(tree_split_vars(ta), "Department"), event = "Yes")
+  chk("AT12", "IBM Attrition: glm binomial", inherits(tva$model, "glm") && tva$model$family$family == "binomial")
+  chk("AT12", "McFadden and Nagelkerke match the formulas (logistic, 1e-6)", abs(tva$fit$McFadden - mcf(tva$model, tva$data[[1]])) < 1e-6 && abs(tva$fit$Nagelkerke - nag(tva$model, tva$data[[1]])) < 1e-6)
+  statf <- function(S) { m <- glm(reformulate(S, names(tva$data)[1]), data = tva$data, family = binomial); mcf(m, tva$data[[1]]) }
+  bg <- brute_gd(tva$data, names(tva$data)[1], names(tva$data)[-1], statf)
+  chk("AT13", "(b) categorical: bars equal brute-force general dominance of McFadden (1e-6)", max(abs(tva$weights$raw - bg[make.names(tva$weights$Variable)])) < 1e-6)
+  chk("AT13", "(d) nominal X dummies form one bar (Department)", sum(tva$weights$Variable == "Department") == 1 && nrow(tva$weights) == length(tva$vars))
+  pp <- prep_for(D("penguins.csv"), "species"); cp <- make_ctx(pp); sp <- split3(pp); tp <- tree_go(cp, sp$tr)$tree
+  tvp <- fit_tree_vars_model(pp, sp$tr, tree_split_vars(tp))
+  chk("AT12", "penguins species: multinom", inherits(tvp$model, "multinom"))
+  chk("AT12", "McFadden matches the formula (multinomial, 1e-6)", abs(tvp$fit$McFadden - mcf(tvp$model, tvp$data[[1]])) < 1e-6)
+  pj <- prep_for(IBM, "JobSatisfaction", list(JobSatisfaction = "Ordinal")); cj <- make_ctx(pj); sj <- split3(pj)
+  tvj <- fit_tree_vars_model(pj, sj$tr, c("EnvironmentSatisfaction", "Attrition", "JobLevel"))
+  chk("AT12", "JobSatisfaction Ordinal: polr or multinomial fallback with a notice", (inherits(tvj$model, "polr") && tvj$kind == "Proportional odds") || (tvj$kind == "Multinomial" && any(grepl("fell back", tvj$notices))), tvj$kind)
+  chk("AT12", "no linear probability model for any categorical Y", !any(vapply(list(tva, tvp, tvj), function(x) class(x$model)[1] == "lm", logical(1))))
+  chk("AT12", "ordinal X enter as a single numeric-score term", is.numeric(tvj$data$JobLevel) && sum(grepl("JobLevel", tvj$coef$Term)) == 1 && is.numeric(tvj$data$EnvironmentSatisfaction))
+  for (x in list(tv, tva, tvp, tvj)) if (!chk("AT13", paste("(d) sorted, sum to 100% -", x$kind), !is.unsorted(rev(x$weights$pct)) && abs(sum(x$weights$pct) - 100) < 0.1)) break
+  assign("TVS", list(ols = tv, logit = tva, multi = tvp, ord = tvj), envir = globalenv())
+})
+
+# ---- AT14 profiler maths ----
+try_chk("AT14", "profiler", {
+  tv <- TVS$ols; st <- profiler_defaults(tv); st[[tv$xnames[1]]] <- st[[tv$xnames[1]]] * 1.1; nd <- settings_frame(tv, st)
+  pp <- profiler_predict(tv, nd); ci <- predict(tv$model, nd, interval = "confidence"); pi <- predict(tv$model, nd, interval = "prediction")
+  chk("AT14", "OLS prediction equals predict(lm) (1e-8) and CI/PI bands match", abs(pp$fit - ci[1]) < 1e-8 && max(abs(c(pp$ci_lo, pp$ci_hi) - ci[2:3])) < 1e-8 && max(abs(c(pp$pi_lo, pp$pi_hi) - pi[2:3])) < 1e-8)
+  tr <- profile_trace(tv, st, tv$xnames[2]); nd2 <- settings_frame(tv, st, nrow(tr)); nd2[[tv$xnames[2]]] <- tr$x
+  chk("AT14", "every trace point equals predict() (1e-8)", max(abs(tr$fit - predict(tv$model, nd2))) < 1e-8)
+  tl <- TVS$logit; sl <- profiler_defaults(tl); pl <- profiler_predict(tl, settings_frame(tl, sl)); lk <- predict(tl$model, settings_frame(tl, sl), type = "link", se.fit = TRUE)
+  chk("AT14", "logistic Prob equals predict(type='response') and CI is the back-transformed logit CI", abs(pl$fit - predict(tl$model, settings_frame(tl, sl), type = "response")) < 1e-8 && abs(pl$ci_lo - plogis(lk$fit - qnorm(.975) * lk$se.fit)) < 1e-8)
+  for (k in c("multi", "ord")) { tm <- TVS[[k]]; sm <- profiler_defaults(tm); pm <- profiler_predict(tm, settings_frame(tm, sm))
+    chk("AT14", paste(k, "probabilities equal predict(type='probs') and sum to 1"), max(abs(as.numeric(pm[1, ]) - as.numeric(predict(tm$model, settings_frame(tm, sm), type = "probs")))) < 1e-8 && abs(sum(pm[1, ]) - 1) < 1e-9) }
+  ext <- st; for (v in tv$xnames) if (!is.factor(tv$data[[v]])) ext[[v]] <- max(tv$data[[v]]) * 3
+  lv <- leverage_check(tv, ext); lv0 <- leverage_check(tv, profiler_defaults(tv))
+  chk("AT14", "OLS extrapolation warning when h > 3p/n (and not at the means)", isTRUE(lv$warn) && !isTRUE(lv0$warn), sprintf("h %.3f vs limit %.3f", lv$h, lv$limit))
+  s2 <- settings_from_row(tv, 5, st, locked = tv$xnames[1])
+  chk("AT14", "Set to row copies the row and respects locks", s2[[tv$xnames[1]]] == st[[tv$xnames[1]]] && s2[[tv$xnames[2]]] == tv$data[[tv$xnames[2]]][5])
+})
+
+# ---- AT15 labels and fallbacks ----
+try_chk("AT15", "fallback and cap notices", {
+  set.seed(5); n <- 900; x <- rnorm(n); u <- runif(n)
+  y <- ifelse(x > 0, ifelse(u < .5, "1", "3"), "2")            # strongly non-proportional ordinal
+  d <- data.frame(y = y, x = x, z = rnorm(n)); spec <- detect_column_types(d); spec$assigned[1] <- "Ordinal"
+  pr <- prepare_model_data(d, spec, "y"); tv <- fit_tree_vars_model(pr, seq_len(n), c("x", "z"))
+  chk("AT15", "polr -> multinom fallback shows a visible notice", tv$kind == "Multinomial" && any(grepl("fell back", tv$notices)), tv$notices[1])
+  dd <- as.data.frame(matrix(rnorm(300 * 14), 300)); names(dd) <- c("y", paste0("x", 1:13)); sp2 <- detect_column_types(dd)
+  pr2 <- prepare_model_data(dd, sp2, "y"); tv2 <- fit_tree_vars_model(pr2, 1:300, paste0("x", 1:13))
+  chk("AT15", "above the variable cap the top-variables notice appears", length(tv2$vars) == 12 && any(grepl("More than 12", tv2$notices)))
+  chk("AT15", "model and fit statistic are named", tv2$stat_name == "R-square" && TVS$logit$stat_name == "McFadden pseudo-R-square")
+  set.seed(7); xs <- c(rnorm(100, -2), rnorm(100, 2)); ys <- factor(ifelse(xs > 0, "b", "a")); ds <- data.frame(y = ys, x = xs)
+  sps <- detect_column_types(ds); prs <- prepare_model_data(ds, sps, "y"); tvs <- fit_tree_vars_model(prs, 1:200, "x")
+  chk("AT15", "separation shows a visible notice", any(grepl("separation|converge", tvs$notices)), paste(tvs$notices, collapse = " "))
+})
+
+# ---- AT11 scoring + AT7/9d/14/16 server logic via testServer ----
+try_chk("AT11", "scoring via server", {
+  testServer(app_server, {
+    session$setInputs(sample = "ibm", load_sample = 1, lump = TRUE, criterion = "logworth", min_size = 5, max_depth = 6, min_logworth = 2, kfold = 5, threshold = 0.5, include_probs = TRUE)
+    session$setInputs(y_var = "Attrition", event_level = "Yes")
+    session$setInputs(btn_go = 1)
+    f <- normalizePath("tests/fixtures/ibm_score_200.csv")
+    session$setInputs(score_file = data.frame(name = "ibm_score_200.csv", size = file.size(f), type = "text/csv", datapath = f, stringsAsFactors = FALSE))
+    session$setInputs(btn_score = 1)
+    o <- rv$score$out
+    chk("AT11", "IBM 200-row file: 200 rows, predicted class, Prob[Yes]+Prob[No] = 1 (1e-9)", nrow(o) == 200 && "Predicted" %in% names(o) && max(abs(o[["Prob[Yes]"]] + o[["Prob[No]"]] - 1)) < 1e-9)
+    tmp <- output$dl_scored; dl <- read.csv(tmp, check.names = FALSE)
+    chk("AT11", "download matches the screen", nrow(dl) == nrow(o) && isTRUE(all.equal(dl[["Prob[Yes]"]], o[["Prob[Yes]"]])))
+    fm <- normalizePath("tests/fixtures/ibm_score_messy.csv")
+    session$setInputs(score_file = data.frame(name = "m.csv", size = file.size(fm), type = "text/csv", datapath = fm, stringsAsFactors = FALSE))
+    session$setInputs(map_1 = "Over_Time", btn_score = 2)
+    om <- rv$score$out
+    chk("AT11", "unseen levels and missing X are flagged per row (renamed column mapped)", all(om$Unseen_level[1:5]) && any(om$Missing_X[6:15]) && !any(om$Unseen_level[16:200]), sprintf("%d unseen, %d missing", sum(om$Unseen_level), sum(om$Missing_X)))
+    # AT9d downloads
+    s <- sets(); dtr <- read.csv(output$dl_train); dte <- read.csv(output$dl_test); dal <- read.csv(output$dl_all)
+    chk("AT9", "(d) each set downloads with the right row count", nrow(dtr) == length(s$Training) && nrow(dte) == length(s$Test) && nrow(dal) == length(unlist(s)), sprintf("%d/%d/%d", nrow(dtr), nrow(dte), nrow(dal)))
+    # AT7 interactive controls (server logic)
+    session$setInputs(btn_reset = 1); n0 <- n_splits(rv$tree)
+    session$setInputs(btn_split = 1); n1 <- n_splits(rv$tree)
+    session$setInputs(btn_prune = 1); n2 <- n_splits(rv$tree)
+    session$setInputs(btn_undo = 1); n3 <- n_splits(rv$tree)
+    session$setInputs(btn_redo = 1); n4 <- n_splits(rv$tree)
+    session$setInputs(btn_undo = 2, sel_node = "2", btn_split_specific = 1, ss_var = "Age", ss_cut = 30, ss_apply = 1)
+    n5 <- n_splits(rv$tree); spec_ok <- rv$tree$nodes[["2"]]$split$var == "Age" && rv$tree$nodes[["2"]]$split$cut == 30
+    session$setInputs(sel_node = "2", btn_lock = 1); locked <- isTRUE(rv$tree$nodes[["2"]]$locked)
+    session$setInputs(btn_prune_below = 1); n6 <- n_splits(rv$tree)
+    chk("AT7", "Split, Prune, Undo, Redo, Split Specific, Lock, Prune Below (server)", n0 == 0 && n1 == 1 && n2 == 0 && n3 == 1 && n4 == 0 && n5 == 2 && spec_ok && locked && n6 == 1, paste(n0, n1, n2, n3, n4, n5, n6, locked))
+    session$setInputs(btn_go = 2)
+    chk("AT7", "Lock: Go keeps the path to the locked node and does not split it", "2" %in% names(rv$tree$nodes) && is.null(rv$tree$nodes[["2"]]$split))
+  })
+  testServer(app_server, {
+    session$setInputs(sample = "penguins", load_sample = 1, lump = TRUE, criterion = "logworth", min_size = 5, max_depth = 6, min_logworth = 2, kfold = 5, include_probs = TRUE)
+    session$setInputs(y_var = "species", btn_go = 1)
+    f <- normalizePath("tests/fixtures/penguins_score_200.csv")
+    session$setInputs(score_file = data.frame(name = "p.csv", size = file.size(f), type = "text/csv", datapath = f, stringsAsFactors = FALSE), btn_score = 1)
+    chk("AT11", "penguins file returns 3 probability columns", sum(grepl("^Prob\\[", names(rv$score$out))) == 3)
+  })
+  testServer(app_server, {
+    session$setInputs(sample = "concrete", load_sample = 1, lump = TRUE, criterion = "logworth", min_size = 5, max_depth = 6, min_logworth = 2, kfold = 5)
+    session$setInputs(y_var = "strength", btn_go = 1)
+    f <- normalizePath("tests/fixtures/concrete_score_200.csv")
+    session$setInputs(score_file = data.frame(name = "c.csv", size = file.size(f), type = "text/csv", datapath = f, stringsAsFactors = FALSE), btn_score = 1)
+    o <- rv$score$out; mu <- vapply(o$Leaf_ID, function(i) mean(ctx()$y[rv$tree$nodes[[i]]$rows]), 0)
+    chk("AT11", "regression predictions equal the leaf means", max(abs(o$Predicted - mu)) < 1e-9)
+    # AT14 profiler controls via server
+    session$setInputs(tabs = "model", prof_ci = TRUE, prof_pi = TRUE, prof_lock = character(0))
+    tv <- rv$tv; v1 <- tv$xnames[1]; v2 <- tv$xnames[2]; d0 <- profiler_defaults(tv)
+    session$setInputs(pin_1 = d0[[v1]] + 1); moved <- abs(rv$prof[[v1]] - (d0[[v1]] + 1)) < 1e-9
+    session$setInputs(prof_lock = tv$vars[1], prof_reset = 1); lock_ok <- abs(rv$prof[[v1]] - (d0[[v1]] + 1)) < 1e-9 && abs(rv$prof[[v2]] - d0[[v2]]) < 1e-9
+    session$setInputs(prof_lock = character(0), prof_reset = 2); reset_ok <- abs(rv$prof[[v1]] - d0[[v1]]) < 1e-9
+    session$setInputs(prof_row = 7, prof_setrow = 1); row_ok <- abs(rv$prof[[v2]] - tv$data[[v2]][7]) < 1e-9
+    session$setInputs(scen_name = "A", prof_remember = 1); session$setInputs(scen_name = "B", prof_remember = 2); rem_ok <- nrow(rv$scen) == 2
+    pred_ok <- abs(prof_pred()$fit - predict(tv$model, settings_frame(tv, rv$prof))) < 1e-8
+    chk("AT14", "setting a factor, Lock, Reset, Set to row, Remember Settings (server)", moved && lock_ok && reset_ok && row_ok && rem_ok && pred_ok, paste(moved, lock_ok, reset_ok, row_ok, rem_ok, pred_ok))
+    t0 <- Sys.time(); session$setInputs(pin_2 = tv$data[[v2]][3]); invisible(prof_pred()); dt <- as.numeric(Sys.time() - t0, units = "secs")
+    chk("AT14", "a factor change recomputes the prediction within 500 ms (server side)", dt < 0.5, sprintf("%.0f ms", 1000 * dt))
+  })
+})
+
+# ---- AT22 static glossary checks ----
+try_chk("AT22", "glossary static", {
+  need <- c("logworth", "g2", "rsquare", "rmse", "auc", "lift", "mcfadden", "nagelkerke", "lmg", "dominance", "ci_band", "pi_band", "training", "test", "validation", "continuous", "binary", "nominal", "ordinal")
+  chk("AT22", "glossary defines every required term", all(need %in% GLOSSARY$key) && all(nchar(GLOSSARY$definition) > 20), paste(setdiff(need, GLOSSARY$key), collapse = ","))
+  src <- paste(unlist(lapply(list.files("R", full.names = TRUE), readLines)), collapse = "\n")
+  lit <- unique(c(unlist(regmatches(src, gregexpr('(?<=(info|gloss)\\(")[a-z0-9_]+(?="\\))', src, perl = TRUE))),
+                  unlist(regmatches(src, gregexpr('(?<=`data-gloss` = ")[a-z0-9_]+', src, perl = TRUE))),
+                  unlist(regmatches(src, gregexpr('(?<=, ")[a-z0-9_]+(?="\\)(,|\\)|$| ))', src, perl = TRUE)))))
+  helper_keys <- intersect(lit, GLOSSARY$key)
+  ui_html <- as.character(app_ui())   # gloss() stops on any unknown key while the UI renders
+  ui_keys <- unique(unlist(regmatches(ui_html, gregexpr('(?<=data-gloss=")[a-z0-9_]+', ui_html, perl = TRUE))))
+  bad <- setdiff(c(ui_keys, unlist(regmatches(src, gregexpr('(?<=(info|gloss)\\(")[a-z0-9_]+(?="\\))', src, perl = TRUE)))), GLOSSARY$key)
+  chk("AT22", "every tooltip key in the code and the rendered UI exists in the glossary", length(bad) == 0, sprintf("%d keys in rendered UI; bad: %s", length(ui_keys), paste(bad, collapse = ",")))
+  html <- as.character(tab_help())
+  chk("AT22", "Help tab renders every glossary term with identical wording", all(vapply(seq_len(nrow(GLOSSARY)), function(i) grepl(paste0('data-gloss-term="', GLOSSARY$key[i], '"'), html, fixed = TRUE) && grepl(htmltools::htmlEscape(GLOSSARY$definition[i]), html, fixed = TRUE), logical(1))))
+})
+
+write_results("docs/at_engine_results.csv")
+cat(sprintf("\nEngine/server checks: %d pass, %d fail\n", sum(AT$res$pass), sum(!AT$res$pass)))

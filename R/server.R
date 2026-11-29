@@ -128,9 +128,9 @@ app_server <- function(input, output, session) {
       shiny::updateSelectInput(session, "event_level", choices = lv, selected = if (!is.null(ev) && ev %in% lv) ev else default_event(p$data[[p$y]]))
     } else shiny::updateSelectInput(session, "event_level", choices = character(0))
     ords <- names(p$types)[p$types == "Ordinal"]
-    shiny::updateSelectInput(session, "order_col", choices = ords, selected = if (shiny::isolate(input$order_col) %in% ords) shiny::isolate(input$order_col) else ords[1])
+    shiny::updateSelectInput(session, "order_col", choices = ords, selected = if (isTRUE(shiny::isolate(input$order_col) %in% ords)) shiny::isolate(input$order_col) else ords[1])
     crit <- if (p$tree_type == "regression") c("LogWorth" = "logworth", "SS" = "ss") else c("LogWorth" = "logworth", "G^2 (entropy)" = "entropy", "Gini" = "gini")
-    shiny::updateSelectInput(session, "criterion", choices = crit, selected = if (shiny::isolate(input$criterion) %in% crit) shiny::isolate(input$criterion) else "logworth")
+    shiny::updateSelectInput(session, "criterion", choices = crit, selected = if (isTRUE(shiny::isolate(input$criterion) %in% crit)) shiny::isolate(input$criterion) else "logworth")
   })
 
   output$order_list <- shiny::renderUI({

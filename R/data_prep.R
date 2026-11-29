@@ -109,6 +109,7 @@ default_levels <- function(x) {
 lump_levels <- function(x, n_min = 30L) {
   tab <- table(x)
   rare <- names(tab)[tab < n_min]
+  if (length(rare) == length(tab)) rare <- names(tab)[tab < stats::median(tab)]
   if (!length(rare) || length(rare) == length(tab)) return(x)
   x[x %in% rare] <- "Other"
   x
@@ -145,7 +146,7 @@ prepare_model_data <- function(df, spec, y_var, levels_map = list(), lump = TRUE
       xc <- ifelse(is.na(x), NA_character_, as.character(x))
       if (t == "Nominal" && v != y_var && lump && length(unique(xc[!is.na(xc)])) > 50L) {
         xc <- lump_levels(xc, lump_n)
-        notes <- c(notes, sprintf("'%s' has over 50 levels; levels with n < %d were lumped into 'Other'.", v, lump_n))
+        notes <- c(notes, sprintf("'%s' has over 50 levels; rare levels were lumped into 'Other' (%d levels remain).", v, length(unique(xc[!is.na(xc)]))))
       }
       lv <- levels_map[[v]]
       if (is.null(lv) || !all(unique(xc[!is.na(xc)]) %in% lv)) lv <- default_levels(xc)
