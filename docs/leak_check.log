@@ -1,5 +1,5 @@
 Decision Tree Pro leak check: PASS
-date: 2026-11-29 10:44 HST  commit: b68c0c4
+date: 2026-11-29 11:22 HST  commit: 4cb70e8
 ok   tree [credentials/tokens]
 ok   tree [local paths]
 ok   tree [loopback IP]

@@ -308,9 +308,12 @@ try_chk("AT10", "partition graph", {
     ok_plot <- length(wl) >= 2 && all(vapply(wl, function(w) isTRUE(all.equal(as.numeric(unlist(w)), leaf_gd()$pct)), logical(1)))
     session$setInputs(leaf_sort_level = "No"); b <- leaf_gd()$leaf
     chk("AT10", "server: the sort-level control re-sorts the mosaic; bar widths = n share", ok_plot && length(a) >= 3 && identical(b, rev(a)), paste(paste(a, collapse = ","), "->", paste(b, collapse = ",")))
-    target <- a[length(a)]
-    session$setInputs(`plotly_click-leaf` = jsonlite::toJSON(list(list(curveNumber = 0, pointNumber = 0, x = 0.5, y = 0.5, customdata = target)), auto_unbox = TRUE))
-    chk("AT10", "clicking a mosaic column selects that node in the tree", identical(rv$sel, target), paste("selected", rv$sel, "target", target))
+    g <- leaf_gd(); target <- g$leaf[nrow(g)]
+    session$setInputs(leaf_click_x = g$x0[nrow(g)] + 0.01)
+    ok1 <- identical(rv$sel, target)
+    hits <- vapply(seq_len(nrow(g)), function(k) { session$setInputs(leaf_click_x = g$x0[k] + 0.999 * g$pct[k]); identical(rv$sel, g$leaf[k]) }, logical(1))
+    chk("AT10", "a click is mapped by x position to the column under it (server)", ok1 && all(hits), paste("selected", rv$sel, "; per column", paste(hits, collapse = ",")))
+    s0 <- .Random.seed; invisible(output$leaf_plot); chk("AT10", "the jitter/plot code leaves the global random stream untouched", identical(s0, .Random.seed))
   })
 })
 
@@ -333,6 +336,8 @@ try_chk("AT15", "QA fixes", {
   pp <- prep_for(D("penguins.csv"), "species"); s <- split3(pp)
   tvp <- fit_tree_vars_model(pp, s$tr, c("bill_len", "flipper_len", "island"))
   chk("AT15", "multinomial quasi-separation shows a visible notice", any(grepl("separation", tvp$notices)), paste(tvp$notices, collapse = " "))
+  chk("AT15", "no approximate-weights note on non-separated fits (IBM logistic; concrete OLS)", !isTRUE(TVS$logit$approx_weights) && !(WEIGHTS_APPROX_NOTE %in% TVS$logit$notices) &&
+      { pcn <- prep_for(D("concrete.csv"), "strength"); sco <- split3(pcn); to <- fit_tree_vars_model(pcn, sco$tr, c("cement", "age", "water")); !isTRUE(to$approx_weights) && !(WEIGHTS_APPROX_NOTE %in% to$notices) }, paste(TVS$logit$notices, collapse = " "))
   chk("AT15", "separation: Tab 6 notice says the relative weights are approximate", isTRUE(tvp$approx_weights) && WEIGHTS_APPROX_NOTE %in% tvp$notices &&
       WEIGHTS_APPROX_NOTE == "The relative weights are approximate: treat differences of less than about 1 percentage point between bars as noise.", paste(tvp$notices, collapse = " "))
   suppressMessages(library(plotly))

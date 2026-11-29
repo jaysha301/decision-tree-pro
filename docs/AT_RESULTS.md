@@ -1,6 +1,6 @@
 # Acceptance test results (Decision Tree Pro v1.0)
 
-Generated 2026-11-29 10:44 HST by tests/run_all.R.
+Generated 2026-11-29 11:22 HST by tests/run_all.R.
 
 | AT | Test | Status | Checks passed | Notes |
 |---|---|---|---|---|
@@ -13,12 +13,12 @@ Generated 2026-11-29 10:44 HST by tests/run_all.R.
 | AT7 | Interactive controls (desktop + phone) | PASS | 4/4 |  |
 | AT8 | Go (CV / Validation, Test untouched) | PASS | 6/6 |  |
 | AT9 | Partition tab | PASS | 7/7 |  |
-| AT10 | Reports per set | PASS | 10/10 |  |
+| AT10 | Reports per set | PASS | 13/13 |  |
 | AT11 | Scoring | PASS | 6/6 |  |
 | AT12 | Tree-variables model by Y type | PASS | 10/10 |  |
 | AT13 | Relative weights | PASS | 10/10 |  |
 | AT14 | Profiler | PASS | 11/11 |  |
-| AT15 | Labels and fallbacks | PASS | 9/9 |  |
+| AT15 | Labels and fallbacks | PASS | 10/10 |  |
 | AT16 | n and warnings | PASS | 4/4 |  |
 | AT17 | Theme and UX | PASS (local part) | 9/9 | Lighthouse accessibility score not measured on the box. |
 | AT18 | Single file | PASS (local part) | 9/9 | Not run on a clean R 4.0.x install (box has R 4.5); syntax/package checks and tests 1/11/13 pass on the single file. |
@@ -105,15 +105,17 @@ Generated 2026-11-29 10:44 HST by tests/run_all.R.
 | AT11 | penguins file returns 3 probability columns | PASS |  |
 | AT11 | regression predictions equal the leaf means | PASS |  |
 | AT14 | setting a factor, Lock, Reset, Set to row, Remember Settings (server) | PASS | TRUE TRUE TRUE TRUE TRUE TRUE |
-| AT14 | a factor change recomputes the prediction within 500 ms (server side) | PASS | 249 ms |
+| AT14 | a factor change recomputes the prediction within 500 ms (server side) | PASS | 322 ms |
 | AT10 | mosaic column widths are proportional to leaf n | PASS | 16:45 6:114 7:179 17:78 9:196 5:417 |
 | AT10 | mosaic columns sorted from highest to lowest share of the chosen class | PASS | 0.556 0.535 0.168 0.167 0.087 0.048 |
 | AT10 | the sort-level control reverses the order (No vs Yes) | PASS | 5 9 17 7 6 16 |
 | AT10 | jittered plot: widths proportional to n and leaves sorted by mean (high to low) | PASS | 56.8 48.1 36.4 35.6 25.6 18.7 |
 | AT10 | server: the sort-level control re-sorts the mosaic; bar widths = n share | PASS | 6,4,7,5 -> 5,7,4,6 |
-| AT10 | clicking a mosaic column selects that node in the tree | PASS | selected 5 target 5 |
+| AT10 | a click is mapped by x position to the column under it (server) | PASS | selected 6 ; per column TRUE,TRUE,TRUE,TRUE |
+| AT10 | the jitter/plot code leaves the global random stream untouched | PASS |  |
 | AT5 | 30-level noise nominal X: LogWorth >= 2 in under 5% of 200 null runs (m = 2^(L-1)-1) | PASS | 0.0% of runs; median LogWorth 0.00 |
 | AT15 | multinomial quasi-separation shows a visible notice | PASS | 1 Training row(s) with missing values in the model variables were left out (model n = 240). Possible separation: 161 Training row(s) are predicted with probabil |
+| AT15 | no approximate-weights note on non-separated fits (IBM logistic; concrete OLS) | PASS |  |
 | AT15 | separation: Tab 6 notice says the relative weights are approximate | PASS | 1 Training row(s) with missing values in the model variables were left out (model n = 240). Possible separation: 161 Training row(s) are predicted with probabil |
 | AT15 | separation: weights chart title ends with '(approximate: separation)' (server render) | PASS | Total McFadden pseudo-R-square = 0.976 (Training n = 240) (approximate: separation) |
 | AT13 | multinomial McFadden matches a tightly converged independent fit and does not depend on term order (1e-6) | PASS | app 0.620688017 vs 0.620688017; reversed order diff -2.2e-08 |
@@ -129,7 +131,7 @@ Generated 2026-11-29 10:44 HST by tests/run_all.R.
 | AT18 | single file is byte-identical to a fresh build-script run (no drift) | PASS |  |
 | AT18 | .R and .txt are identical | PASS |  |
 | AT18 | parses; no native pipe /> and no \(x) lambdas (parser tokens) | PASS |  |
-| AT18 | uses only CRAN / recommended packages | PASS | shiny,rsconnect,htmltools,jsonlite,nnet,MASS,relaimpo,bslib,DT,plotly |
+| AT18 | uses only CRAN / recommended packages | PASS | shiny,rsconnect,htmltools,jsonlite,nnet,MASS,relaimpo,bslib,DT,plotly,htmlwidgets |
 | AT18 | no R >= 4.1-only base functions (...names, gregexec, Sys.setLanguage) | PASS |  |
 | AT18 | single file builds a Shiny app object | PASS |  |
 | AT18 | test 1 in the single file: IBM Attrition -> classification tree | PASS |  |
@@ -144,6 +146,7 @@ Generated 2026-11-29 10:44 HST by tests/run_all.R.
 | AT9 | (c) ticking Add a Validation set shows a third card | PASS |  |
 | AT17 | Split / Prune / Go visible without scrolling at 1366x768 | PASS |  |
 | AT7 | desktop: Split, Prune, Undo, Redo, Split Specific, Lock, Prune Below | PASS | 0 1 0 1 0 2 1 TRUE |
+| AT10 | real browser clicks on the mosaic select the column under the pointer (top/middle/bottom) | PASS | 18/18 correct over 3 columns  |
 | AT16 | every node shows its n; nodes under 30 in any set carry the n<30 badge | PASS |  |
 | AT22 | every control/metric/chart/header has a glossary tooltip - Tree tab | PASS | 67 elements checked; 0 missing  |
 | AT16 | metrics table shows N for every set | PASS |  |
@@ -153,14 +156,15 @@ Generated 2026-11-29 10:44 HST by tests/run_all.R.
 | AT22 | every control/metric/chart/header has a glossary tooltip - Score tab | PASS | 49 elements checked; 0 missing  |
 | AT15 | Tab 6 names the model and the weights statistic | PASS |  |
 | AT13 | (d) weights title shows the total McFadden value | PASS |  |
-| AT14 | UI: changing a factor updates the prediction within 500 ms | PASS | 372 ms |
+| AT14 | UI: changing a factor updates the prediction within 500 ms | PASS | 281 ms |
 | AT14 | profiler has a draggable (editable) current-value line per cell | PASS |  |
 | AT22 | every control/metric/chart/header has a glossary tooltip - Tree-variables model tab | PASS | 74 elements checked; 0 missing  |
 | AT22 | Help tab shows the full glossary | PASS | 140 of 140 terms |
 | AT22 | a tooltip shows the glossary wording on hover (Go button) | PASS |  |
 | AT1 | UI badge: Concrete strength -> Regression | PASS | Regression tree · Y = strength · continuous |
+| AT10 | real browser clicks on the jittered plot select the column under the pointer (top/middle/bottom) | PASS | 24/24 correct over 4 columns  |
 | AT15 | Tab 6 shows OLS with LMG for a continuous Y | PASS |  |
-| AT22 | every control/metric/chart/header has a glossary tooltip - Tab 6 (regression) | PASS | 71 elements checked; 0 missing  |
+| AT22 | every control/metric/chart/header has a glossary tooltip - Tab 6 (regression) | PASS | 47 elements checked; 0 missing  |
 | AT1 | UI badge: penguins | PASS | Classification tree · Y = species · nominal |
 | AT1 | UI badge: ibm_js | PASS | Classification tree · Y = JobSatisfaction · ordinal |
 | AT1 | UI badge: diamonds | PASS | Regression tree · Y = price · continuous |

@@ -79,7 +79,7 @@ tab_tree <- function() {
         sbtn("btn_split_here", "Split Best", "split_best"), sbtn("btn_split_specific", "Split Specific\u2026", "split_specific"),
         sbtn("btn_prune_below", "Prune Below", "prune_below"), sbtn("btn_lock", "Lock / Unlock", "lock")),
       shiny::uiOutput("go_status"),
-      gcard("Leaf graph", "leaf_graph", shiny::uiOutput("leaf_sort_ui"), plotly::plotlyOutput("leaf_plot", height = "300px"),
+      gcard("Leaf graph", "leaf_graph", shiny::uiOutput("leaf_sort_ui"), plotly::plotlyOutput("leaf_plot", height = "360px"),
         htmltools::tags$p(class = "leaf-legend", tip(htmltools::tags$span("Column width = n"), "column_width_n"), " \u00b7 ", tip(htmltools::tags$span("Mosaic plot"), "mosaic_plot"), " \u00b7 ", tip(htmltools::tags$span("Jittered plot"), "jittered_plot"), " \u00b7 ", tip(htmltools::tags$span("Mean line"), "mean_line"), " \u00b7 * = n<30")),
       gcard("Tree", "node", htmltools::tags$div(class = "tree-scroll", shiny::uiOutput("tree_html"))),
       bslib::layout_columns(col_widths = c(5, 7),

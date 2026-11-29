@@ -46,6 +46,32 @@ audit <- function(b, where) {
   chk("AT22", paste("every control/metric/chart/header has a glossary tooltip -", where), a$nbad == 0 && a$n > 0, sprintf("%d elements checked; %d missing %s", a$n, a$nbad, paste(a$bad, collapse = "; ")))
 }
 
+# Real pointer clicks (CDP mouse events) on the partition graph: several columns x heights near the top, middle and bottom.
+leaf_cols_js <- "(function(){ var el = document.getElementById('leaf_plot'); el.scrollIntoView({block: 'center'}); var tr = el.data[0];
+  var xs = tr.x, w = tr.width, ids = tr.customdata, n = xs.length, idx = [0, Math.floor(n / 2), n - 1];
+  var nar = 0; for (var i = 0; i < n; i++) if (w[i] < w[nar]) nar = i; idx.push(nar);
+  idx = idx.filter(function(v, i, a){ return a.indexOf(v) === i; });
+  return JSON.stringify(idx.map(function(i){ return {leaf: String(ids[i]), xmid: xs[i], x0: xs[i] - w[i] / 2, w: w[i]}; })); })()"
+leaf_px_js <- "(function(x, f){ var el = document.getElementById('leaf_plot'), fl = el._fullLayout, r = el.getBoundingClientRect();
+  return JSON.stringify({x: r.left + fl.xaxis._offset + fl.xaxis.l2p(x), y: r.top + fl.yaxis._offset + f * fl.yaxis._length}); })(%f, %f)"
+real_leaf_clicks <- function(b, label) {
+  cols <- jsonlite::fromJSON(js(b, leaf_cols_js)); res <- character(0); ok <- 0; tot <- 0
+  for (k in seq_len(nrow(cols))) for (f in c(0.03, 0.5, 0.97)) for (xo in c(0.5, 0.15)) {
+    pt <- jsonlite::fromJSON(js(b, sprintf(leaf_px_js, cols$x0[k] + xo * cols$w[k], f)))
+    for (ty in c("mousePressed", "mouseReleased")) b$Input$dispatchMouseEvent(type = ty, x = pt$x, y = pt$y, button = "left", clickCount = 1)
+    ui_wait_idle(b, 0.6)
+    got <- js(b, "(document.querySelector('.nbox.sel')||{dataset:{}}).dataset.node || ''")
+    tot <- tot + 1; if (identical(got, cols$leaf[k])) ok <- ok + 1 else res <- c(res, sprintf("leaf %s at %.0f%% height got %s", cols$leaf[k], 100 * f, got))
+  }
+  chk("AT10", paste0("real browser clicks on the ", label, " select the column under the pointer (top/middle/bottom)"), ok == tot && tot >= 12, sprintf("%d/%d correct over %d columns %s", ok, tot, nrow(cols), paste(res, collapse = "; ")))
+  cat(sprintf("CLICKS %s: %d/%d\n", label, ok, tot))
+  b$Input$dispatchMouseEvent(type = "mouseMoved", x = 2, y = 2); js(b, "document.querySelectorAll('.tooltip').forEach(function(t){ t.remove(); }); 1")
+}
+shot_graph <- function(b, name) {   # the leaf graph card only, in page coordinates
+  r <- jsonlite::fromJSON(js(b, "(function(){ var e = document.querySelector(\".gcard[data-gloss='leaf_graph']\"), r = e.getBoundingClientRect(); return JSON.stringify({x: r.left + window.scrollX, y: r.top + window.scrollY, w: r.width, h: r.height}); })()"))
+  img <- b$Page$captureScreenshot(format = "png", clip = list(x = r$x, y = r$y, width = r$w, height = r$h, scale = 1), captureBeyondViewport = TRUE)
+  writeBin(jsonlite::base64_dec(img$data), file.path(SHOT_DIR, paste0(tag, name, ".png"))) }
+
 # ---------------- desktop ----------------
 b <- ui_open(url, 1366, 768)
 chk("AT1", "UI badge: IBM Attrition -> Classification", grepl("^Classification tree", badge(b)), badge(b))
@@ -67,6 +93,8 @@ js(b, "document.getElementById('node-2').click()"); ui_wait_idle(b); click(b, "b
 click(b, "btn_prune_below"); s6 <- splits(b)
 chk("AT7", "desktop: Split, Prune, Undo, Redo, Split Specific, Lock, Prune Below", identical(c(s0, s1, s2, s3, s4, s5, s6), c(0L, 1L, 0L, 1L, 0L, 2L, 1L)) && isTRUE(lk), paste(s0, s1, s2, s3, s4, s5, s6, lk))
 click(b, "btn_lock"); click(b, "btn_reset"); click(b, "btn_go")
+real_leaf_clicks(b, "mosaic"); shot_graph(b, "desktop_graph_mosaic")
+js(b, "window.scrollTo(0,0); 1")
 chk("AT16", "every node shows its n; nodes under 30 in any set carry the n<30 badge", js(b, "Array.from(document.querySelectorAll('.nbox')).every(function(n){ var ns = Array.from(n.querySelectorAll('.nlab, .nother')).map(function(e){return parseInt(e.innerText.replace(/[^0-9]/g,''))}); var small = ns.some(function(v){return v<30}); return ns.length>0 && (!small || !!n.querySelector('.badge-small')); })"))
 SS(b, "desktop_3_tree"); audit(b, "Tree tab")
 tab(b, "report")
@@ -98,7 +126,8 @@ SS(b, "desktop_7_help")
 # regression sample
 tab(b, "data"); load_sample(b, "concrete")
 chk("AT1", "UI badge: Concrete strength -> Regression", grepl("^Regression tree", badge(b)), badge(b))
-tab(b, "tree"); click(b, "btn_go"); SS(b, "desktop_3b_tree_regression")
+tab(b, "tree"); click(b, "btn_go"); real_leaf_clicks(b, "jittered plot"); shot_graph(b, "desktop_graph_jitter")
+click(b, "btn_reset"); for (i in 1:4) click(b, "btn_split"); js(b, "window.scrollTo(0,0); 1"); SS(b, "desktop_3b_tree_regression")
 tab(b, "model"); ui_wait_idle(b, 4)
 chk("AT15", "Tab 6 shows OLS with LMG for a continuous Y", grepl("Model: OLS", js(b, "document.getElementById('model-badge').innerText")))
 SS(b, "desktop_6b_model_regression"); audit(b, "Tab 6 (regression)")

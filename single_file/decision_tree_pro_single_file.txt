@@ -235,7 +235,7 @@ min_logworth|Minimum LogWorth|Tree|Split and Go only make splits at least this c
 search|Find a variable|Tree|Highlight every node that splits on a variable whose name contains this text.
 rule|Rule|Tree|The plain-language conditions that define a node, such as "Carat < 0.95 AND Cut in {Ideal}".
 or_missing|(or missing)|Tree|Rows with a blank value for this variable go to this side, the side that gave the better split.
-leaf_graph|Leaf graph|Tree|A picture of the leaves, one column per leaf. Classification shows a mosaic plot, regression a jittered plot. Click a column to select that leaf in the tree.\nmosaic_plot|Mosaic plot|Tree|Each column is a leaf, cut from top to bottom into the share of each class. Columns are sorted from the highest to the lowest share of the chosen class.\njittered_plot|Jittered plot|Tree|Each dot is a Training row, placed in its leaf\'s column and spread sideways at random so dots do not hide each other. Leaves are sorted from the highest to the lowest average.\ncolumn_width_n|Column width = n|Tree|A wider column holds more rows: each column\'s width is its share of the Training rows.\nmean_line|Mean line|Tree|The short line across a column is that leaf\'s average; the dotted line across the whole chart is the overall average.\nleaf_sort_level|Sort by class|Tree|The class whose share decides the order of the columns, from highest to lowest. Its share is shown in navy.
+leaf_graph|Leaf graph|Tree|A picture of the leaves, one column per leaf. Classification shows a mosaic plot, regression a jittered plot. Click a column to select that leaf in the tree.\nmosaic_plot|Mosaic plot|Tree|Each column is a leaf, divided into the share of each class, with the chosen class at the bottom of each column. Columns are sorted from the highest to the lowest share of the chosen class.\njittered_plot|Jittered plot|Tree|Each dot is a Training row, placed in its leaf\'s column and spread sideways at random so dots do not hide each other. Leaves are sorted from the highest to the lowest average.\ncolumn_width_n|Column width = n|Tree|A wider column holds more rows: each column\'s width is its share of the Training rows.\nmean_line|Mean line|Tree|The short line across a column is that leaf\'s average; the dotted line across the whole chart is the overall average.\nleaf_sort_level|Sort by class|Tree|The class whose share decides the order of the columns, from highest to lowest. Its share is shown in navy, except in columns with fewer than 30 rows, which are grey with amber hatching.
 rate|Rate|Tree|The share of the node\'s Training rows in each class.
 prob|Prob|Tree|The predicted probability of each class for a new row in this leaf. It is the rate nudged slightly toward the overall mix so it is never exactly 0 or 1.
 mean|Mean|Tree|The average Y of the rows in the node.
@@ -304,7 +304,7 @@ colorize|Colorize by importance|Profiler|Shade each chart by its variable\'s rel
 extrapolation|Extrapolation warning|Profiler|The current settings are far from the Training data (leverage above 3p/n), so the prediction is less trustworthy.
 scenarios|Scenarios|Profiler|Saved settings with their predictions. Download them as a CSV file.
 separation|Separation|Model|Some rows are predicted perfectly (probability 0 or 1), so the model cannot settle on finite effects. Predictions may still be usable, but coefficients and odds ratios become extreme.
-row|Row|Data|The position of a row in your file (1 = the first data row), so you can find it again.
+row|Row|Data|The position of a row in the data used for modeling, counted after rows with a missing Y are dropped (1 = the first row kept).
 level|Level|Data|One category of a predictor. For a numeric predictor the row shows its average instead.
 current_value|Current value|Profiler|The setting of this variable used for all the other charts.
 sidebar_toggle|Show or hide settings|General|Open or close the side panel with the tree settings.
@@ -1854,7 +1854,7 @@ tab_tree <- function() {
         sbtn("btn_split_here", "Split Best", "split_best"), sbtn("btn_split_specific", "Split Specific\u2026", "split_specific"),
         sbtn("btn_prune_below", "Prune Below", "prune_below"), sbtn("btn_lock", "Lock / Unlock", "lock")),
       shiny::uiOutput("go_status"),
-      gcard("Leaf graph", "leaf_graph", shiny::uiOutput("leaf_sort_ui"), plotly::plotlyOutput("leaf_plot", height = "300px"),
+      gcard("Leaf graph", "leaf_graph", shiny::uiOutput("leaf_sort_ui"), plotly::plotlyOutput("leaf_plot", height = "360px"),
         htmltools::tags$p(class = "leaf-legend", tip(htmltools::tags$span("Column width = n"), "column_width_n"), " \u00b7 ", tip(htmltools::tags$span("Mosaic plot"), "mosaic_plot"), " \u00b7 ", tip(htmltools::tags$span("Jittered plot"), "jittered_plot"), " \u00b7 ", tip(htmltools::tags$span("Mean line"), "mean_line"), " \u00b7 * = n<30")),
       gcard("Tree", "node", htmltools::tags$div(class = "tree-scroll", shiny::uiOutput("tree_html"))),
       bslib::layout_columns(col_widths = c(5, 7),
@@ -2011,6 +2011,24 @@ sl_layout <- function(p, ...) {
 }
 axis_sl <- function(title, ...) list(title = title, gridcolor = "#EEF0F2", zerolinecolor = LIGHT, linecolor = GREY, ...)
 
+# Local RNG seed: the global random stream is restored afterwards.
+with_local_seed <- function(seed, expr) {
+  g <- globalenv(); had <- exists(".Random.seed", envir = g, inherits = FALSE)
+  old <- if (had) get(".Random.seed", envir = g) else NULL
+  on.exit(if (had) assign(".Random.seed", old, envir = g) else if (exists(".Random.seed", envir = g, inherits = FALSE)) rm(".Random.seed", envir = g))
+  set.seed(seed); expr
+}
+# Leaf whose column [x0, x1) contains x (0-1 axis of the partition graph).
+leaf_at_x <- function(d, x) {
+  x <- suppressWarnings(as.numeric(x)); if (!length(x) || is.na(x) || !nrow(d)) return(NULL)
+  d$leaf[findInterval(min(max(x, 0), 1), c(0, d$x1), rightmost.closed = TRUE, all.inside = TRUE)]
+}
+LEAF_CLICK_JS <- "function(el){ if (el._dtpLeafClick) return; el._dtpLeafClick = true;
+  el.addEventListener('click', function(e){ var fl = el._fullLayout; if (!fl || !fl.xaxis || !window.Shiny) return;
+    var xa = fl.xaxis, ya = fl.yaxis, r = el.getBoundingClientRect();
+    var px = e.clientX - r.left - xa._offset, py = e.clientY - r.top - ya._offset;
+    if (px < 0 || px > xa._length || py < 0 || py > ya._length) return;
+    Shiny.setInputValue('leaf_click_x', xa.p2l(px), {priority: 'event'}); }); }"
 SMALL_GREYS <- c("#D5D9DE", "#E6E8EB", "#C4C9CF")
 AMBER <- "#B26B00"
 # Metric tables: plain row labels, each with its own glossary tooltip on the label cell.
@@ -2428,7 +2446,9 @@ app_server <- function(input, output, session) {
     is_sel <- d$leaf == sel
     tip_base <- sprintf("<b>Leaf %s</b><br>%s<br>n = %s (%.1f%% of Training rows)", d$leaf, d$rule, fmt_n(d$n), 100 * d$pct)
     tip_base <- paste0(tip_base, ifelse(d$small, "<br>n<30: Very small group, results unreliable", ""))
-    tick <- list(tickvals = d$xmid, ticktext = ifelse(d$pct >= 0.04, paste0("L", d$leaf, ifelse(d$small, "*", "")), ""), tickangle = 0)
+    # Every column keeps its label and n (and * for n<30); crowded labels are rotated, never blanked.
+    tick <- list(tickvals = d$xmid, ticktext = sprintf("L%s%s / n=%s", d$leaf, ifelse(d$small, "*", ""), fmt_n(d$n)),
+                 tickangle = if (any(d$pct * 900 < 6.5 * nchar(sprintf("L%s* / n=%s", d$leaf, fmt_n(d$n))))) -90 else 0, tickfont = list(size = 10), automargin = TRUE)
     xa <- c(axis_sl(paste0("Leaves, sorted", if (c0$tree_type == "classification") paste0(" by share of ", attr(d, "sort_level")) else " by mean", " (width = n)"), range = c(0, 1), showgrid = FALSE, fixedrange = TRUE), tick)
     if (c0$tree_type == "classification") {
       sl <- attr(d, "sort_level"); lv_order <- c(sl, setdiff(c0$ylev, sl))
@@ -2444,8 +2464,9 @@ app_server <- function(input, output, session) {
                      legend = list(orientation = "h", y = -0.3), hovermode = "closest")
     } else {
       tr <- sets()$Training; pr <- predict_tree(t, c0, tr); y <- c0$y[tr]
-      set.seed(1); xx <- numeric(length(y))
-      for (k in seq_len(nrow(d))) { w <- which(pr$leaf == d$leaf[k]); xx[w] <- d$x0[k] + d$pct[k] * (0.1 + 0.8 * stats::runif(length(w))) }
+      xx <- with_local_seed(1, { xx <- numeric(length(y))
+        for (k in seq_len(nrow(d))) { w <- which(pr$leaf == d$leaf[k]); xx[w] <- d$x0[k] + d$pct[k] * (0.1 + 0.8 * stats::runif(length(w))) }
+        xx })
       yr <- range(y, na.rm = TRUE)
       p <- plotly::plot_ly(source = "leaf") %>%
         plotly::add_bars(x = d$xmid, y = rep(diff(yr) * 1.04, nrow(d)), base = rep(yr[1] - diff(yr) * 0.02, nrow(d)), width = d$pct, customdata = d$leaf, name = "Leaf",
@@ -2459,12 +2480,13 @@ app_server <- function(input, output, session) {
           hoverinfo = "text", text = paste0(tip_base[k], "<br>Mean ", fmt_num(d$mean[k])), customdata = d$leaf[k], showlegend = FALSE)
       p <- sl_layout(p, xaxis = xa, yaxis = axis_sl(c0$y_name, fixedrange = TRUE), showlegend = FALSE, hovermode = "closest", bargap = 0)
     }
-    p %>% plotly::config(displayModeBar = FALSE) %>% plotly::event_register("plotly_click")
+    # Clicks are mapped by the x position of the pointer to the column under it (plotly's own
+    # click event snaps to the nearest trace point, which can belong to another leaf).
+    p %>% plotly::config(displayModeBar = FALSE) %>% htmlwidgets::onRender(LEAF_CLICK_JS)
   })
-  shiny::observeEvent(input[["plotly_click-leaf"]], {
-    ed <- tryCatch(jsonlite::fromJSON(input[["plotly_click-leaf"]]), error = function(e) NULL)
-    id <- if (is.data.frame(ed)) ed$customdata[1] else ed$customdata[[1]]
-    if (!is.null(id) && as.character(id) %in% names(rv$tree$nodes)) rv$sel <- as.character(id)
+  shiny::observeEvent(input$leaf_click_x, {
+    id <- leaf_at_x(leaf_gd(), input$leaf_click_x)
+    if (!is.null(id) && id %in% names(rv$tree$nodes)) rv$sel <- id
   })
 
   # ---------- report ----------
