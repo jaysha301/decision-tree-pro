@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# Decision Tree Pro leak check. Run before EVERY push:  bash tools/leak_check.sh
+# Scans the working tree (tracked + untracked, not ignored) AND the full git history.
+# Fails (exit 1) on: credentials/tokens, rsconnect/ or .dcf files, .Renviron/.env,
+# local paths, loopback IPs, e-mail addresses, and data files not listed in data/SOURCE.md.
+set -u
+cd "$(git rev-parse --show-toplevel)" || exit 2
+LOG=docs/leak_check.log; mkdir -p docs
+fail=0; out=""
+note() { out+="$1"$'\n'; }
+SELF='^(tools/leak_check\.sh|docs/leak_check\.log)$'
+# Patterns are split so this file does not match itself in history.
+P_CRED='(gh''p_[A-Za-z0-9]{20,}|github_''pat_|AK''IA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE ''KEY-----|setAccount''Info|SHINYAPPS_(TOK''EN|SEC''RET)|xox[abp]-[A-Za-z0-9-]{10,}|(api[_-]?key|tok''en|sec''ret|pass''word)["'\'']?[[:space:]]*[:=][[:space:]]*["'\''][A-Za-z0-9/+_.-]{8,})'
+P_PATH='(/work''space/|/ho''me/|/t''mp/|[A-Za-z]:[\\/]Users|C:/|/Us''ers/)'
+P_IP='127\.0\.0''\.1'
+P_MAIL='[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.(com|org|net|edu|io|gov|co|us)\b'
+P_PRIV='(glass''door)'
+MAIL_OK='users\.noreply\.github\.com|example\.(com|org)'
+
+files=$(git ls-files -co --exclude-standard | grep -Ev "$SELF")
+scan_tree() {
+  local label=$1 pat=$2 hits
+  hits=$(echo "$files" | tr '\n' '\0' | xargs -0 grep -nIiE "$pat" 2>/dev/null | grep -Ev "$MAIL_OK" | head -20)
+  if [ -n "$hits" ]; then fail=1; note "FAIL tree [$label]:"; note "$hits"; else note "ok   tree [$label]"; fi
+}
+scan_tree "credentials/tokens" "$P_CRED"
+scan_tree "local paths" "$P_PATH"
+scan_tree "loopback IP" "$P_IP"
+scan_tree "e-mail addresses" "$P_MAIL"
+scan_tree "private/non-public markers" "$P_PRIV"
+
+bad_names=$(echo "$files" | grep -Ei '(^|/)rsconnect/|\.dcf$|(^|/)\.Renviron$|(^|/)\.env$|\.pem$|\.key$|credentials')
+if [ -n "$bad_names" ]; then fail=1; note "FAIL tree [forbidden files]:"; note "$bad_names"; else note "ok   tree [no rsconnect/, .dcf, .Renviron, .env, keys]"; fi
+
+data_bad=""
+for f in $(echo "$files" | grep -Ei '\.(csv|tsv|xlsx?|rds|rda|rdata|parquet|sav|dta|json|feather)$'); do
+  base=$(basename "$f")
+  case "$f" in docs/at_*_results*.csv) continue;; data/*|tests/fixtures/*) ;; *) data_bad+="$f (data file outside data/ or tests/fixtures/)"$'\n'; continue;; esac
+  grep -qF "\`$base\`" data/SOURCE.md 2>/dev/null || { [[ "$f" == tests/fixtures/* ]] && grep -qF 'tests/fixtures/*_score_*.csv' data/SOURCE.md && [[ "$base" == *_score_* ]]; } || data_bad+="$f (not listed in data/SOURCE.md)"$'\n'
+done
+if [ -n "$data_bad" ]; then fail=1; note "FAIL tree [data files]:"; note "$data_bad"; else note "ok   tree [every data file is listed in data/SOURCE.md]"; fi
+
+# History
+if git rev-parse --verify HEAD >/dev/null 2>&1; then
+  hist_names=$(git log --all --pretty=format: --name-only | sort -u | grep -Ei '(^|/)rsconnect/|\.dcf$|(^|/)\.Renviron$|(^|/)\.env$|\.pem$|\.key$')
+  if [ -n "$hist_names" ]; then fail=1; note "FAIL history [forbidden files ever committed]:"; note "$hist_names"; else note "ok   history [no rsconnect/, .dcf, .Renviron, .env, keys ever committed]"; fi
+  for pair in "credentials/tokens|$P_CRED" "local paths|$P_PATH" "loopback IP|$P_IP" "private markers|$P_PRIV"; do
+    label=${pair%%|*}; pat=${pair#*|}
+    hits=$(git log --all -p --no-color -- . ':(exclude)tools/leak_check.sh' ':(exclude)docs/leak_check.log' | grep -E '^\+' | grep -iE "$pat" | head -10)
+    if [ -n "$hits" ]; then fail=1; note "FAIL history [$label]:"; note "$hits"; else note "ok   history [$label]"; fi
+  done
+  mails=$(git log --all -p --no-color -- . ':(exclude)tools/leak_check.sh' ':(exclude)docs/leak_check.log' | grep -E '^\+' | grep -oiE "$P_MAIL" | grep -Evi "$MAIL_OK" | sort -u | head)
+  authors=$(git log --all --format='%ae%n%ce' | sort -u | grep -Evi "$MAIL_OK")
+  if [ -n "$mails$authors" ]; then fail=1; note "FAIL history [e-mail addresses]:"; note "$mails $authors"; else note "ok   history [no e-mail addresses; authors use noreply]"; fi
+fi
+
+status=$([ $fail -eq 0 ] && echo PASS || echo FAIL)
+{ echo "Decision Tree Pro leak check: $status"; echo "date: $(date '+%Y-%m-%d %H:%M %Z')  commit: $(git rev-parse --short HEAD 2>/dev/null)"; echo "$out"; } | tee "$LOG"
+exit $fail

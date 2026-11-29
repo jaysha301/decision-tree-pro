@@ -131,6 +131,11 @@ colorize|Colorize by importance|Profiler|Shade each chart by its variable\'s rel
 extrapolation|Extrapolation warning|Profiler|The current settings are far from the Training data (leverage above 3p/n), so the prediction is less trustworthy.
 scenarios|Scenarios|Profiler|Saved settings with their predictions. Download them as a CSV file.
 current_value|Current value|Profiler|The setting of this variable used for all the other charts.
+sidebar_toggle|Show or hide settings|General|Open or close the side panel with the tree settings.
+menu|Menu|General|Open the list of tabs (on a small screen).
+cancel|Cancel|General|Close this window without making any change.
+chart_tools|Chart tools|General|Zoom, pan, reset the view or save the chart as a PNG image.
+page_nav|Page through rows|General|Move between pages of a long table.
 ')
 
 stopifnot(!anyDuplicated(GLOSSARY$key))
@@ -155,6 +160,11 @@ info <- function(key) {
 
 # A label with an (i) icon, for inputs.
 lab <- function(text, key) htmltools::tags$span(text, info(key))
+
+# The glossary as JSON for the browser (tooltips attached by app.js to widgets the app does not build itself).
+glossary_script <- function() {
+  htmltools::tags$script(htmltools::HTML(paste0("window.DTP_GLOSS = ", jsonlite::toJSON(stats::setNames(as.list(GLOSSARY$definition), GLOSSARY$key), auto_unbox = TRUE), ";")))
+}
 
 # The full glossary for the Help tab (same wording as the tooltips).
 glossary_ui <- function() {

@@ -193,7 +193,7 @@ app_ui <- function() {
   bslib::page_navbar(
     title = htmltools::tags$span(class = "brand", "Decision Tree Pro"),
     id = "tabs", theme = app_theme(), fillable = FALSE, lang = "en",
-    header = htmltools::tagList(plotly_static_deps(), htmltools::tags$head(htmltools::tags$meta(name = "viewport", content = "width=device-width, initial-scale=1"), asset_tags()),
+    header = htmltools::tagList(plotly_static_deps(), htmltools::tags$head(htmltools::tags$meta(name = "viewport", content = "width=device-width, initial-scale=1"), glossary_script(), asset_tags()),
                                 htmltools::tags$div(class = "badge-row", shiny::uiOutput("type_badge", inline = TRUE))),
     tab_data(), tab_partition(), tab_tree(), tab_report(), tab_score(), tab_model(), tab_help())
 }

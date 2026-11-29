@@ -73,7 +73,7 @@
 "AT11","penguins file returns 3 probability columns",TRUE,""
 "AT11","regression predictions equal the leaf means",TRUE,""
 "AT14","setting a factor, Lock, Reset, Set to row, Remember Settings (server)",TRUE,"TRUE TRUE TRUE TRUE TRUE TRUE"
-"AT14","a factor change recomputes the prediction within 500 ms (server side)",TRUE,"244 ms"
+"AT14","a factor change recomputes the prediction within 500 ms (server side)",TRUE,"235 ms"
 "AT22","glossary defines every required term",TRUE,""
 "AT22","every tooltip key in the code and the rendered UI exists in the glossary",TRUE,"63 keys in rendered UI; bad: "
 "AT22","Help tab renders every glossary term with identical wording",TRUE,""

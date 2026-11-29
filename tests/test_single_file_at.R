@@ -1,0 +1,37 @@
+# AT18: the single file is generated (no drift), parses, has no R 4.1+ syntax, and passes
+# tests 1, 11 and 13 when run on its own (no data/ folder, upload path).
+source("tests/at_lib.R"); suppressMessages(library(shiny))
+sf <- "single_file/decision_tree_pro_single_file.txt"
+before <- tools::md5sum(sf)
+system2("Rscript", "tools/build_single_file.R", stdout = FALSE)
+chk("AT18", "single file is byte-identical to a fresh build-script run (no drift)", identical(unname(before), unname(tools::md5sum(sf))))
+chk("AT18", ".R and .txt are identical", identical(unname(tools::md5sum(sf)), unname(tools::md5sum(sub("txt$", "R", sf)))))
+pd <- utils::getParseData(parse(sf, keep.source = TRUE))
+chk("AT18", "parses; no native pipe |> and no \\(x) lambdas (parser tokens)", !any(pd$token %in% c("PIPE", "PIPEBIND", "'\\\\'")))
+txt <- readLines(sf)
+pk <- unique(gsub("::.*", "", unlist(regmatches(txt, gregexpr("[A-Za-z][A-Za-z0-9.]+::[A-Za-z._]+\\(", txt)))))
+pk <- setdiff(pk, c("base", "stats", "utils", "tools", "grDevices", "graphics", "methods"))
+cran_ok <- c("shiny", "bslib", "DT", "plotly", "htmltools", "magrittr", "jsonlite", "relaimpo", "nnet", "MASS", "htmlwidgets", "rsconnect")
+chk("AT18", "uses only CRAN / recommended packages", all(pk %in% cran_ok), paste(pk, collapse = ","))
+chk("AT18", "no R >= 4.1-only base functions (...names, gregexec, Sys.setLanguage)", !any(grepl("\\.\\.\\.names\\(|\\bgregexec\\(|\\bsimplify2array\\(.*except|\\bSys\\.setLanguage\\(", txt)))
+d <- tempfile("dtp_single_"); dir.create(d); invisible(file.copy(sf, file.path(d, "app.R")))
+env <- new.env(); old <- setwd(d); exprs <- parse("app.R"); val <- NULL; for (e in exprs) val <- eval(e, env); setwd(old)
+chk("AT18", "single file builds a Shiny app object", inherits(val, "shiny.appobj"))
+setwd(d)
+testServer(val, {
+  f <- file.path(old, "data", "WA_Fn-UseC_-HR-Employee-Attrition.csv")
+  session$setInputs(lump = TRUE, criterion = "logworth", min_size = 5, max_depth = 6, min_logworth = 2, kfold = 5, threshold = 0.5, include_probs = TRUE)
+  session$setInputs(upload = data.frame(name = "ibm.csv", size = file.size(f), type = "text/csv", datapath = f, stringsAsFactors = FALSE))
+  session$setInputs(y_var = "Attrition", event_level = "Yes", btn_go = 1)
+  chk("AT18", "test 1 in the single file: IBM Attrition -> classification tree", ctx()$tree_type == "classification" && env$n_splits(rv$tree) > 0)
+  fs <- file.path(old, "tests", "fixtures", "ibm_score_200.csv")
+  session$setInputs(score_file = data.frame(name = "s.csv", size = file.size(fs), type = "text/csv", datapath = fs, stringsAsFactors = FALSE), btn_score = 1)
+  o <- rv$score$out
+  chk("AT18", "test 11 in the single file: 200 rows, probabilities sum to 1", nrow(o) == 200 && max(abs(o[["Prob[Yes]"]] + o[["Prob[No]"]] - 1)) < 1e-9)
+  session$setInputs(tabs = "model")
+  w <- rv$tv$weights
+  chk("AT18", "test 13 in the single file: weights sorted, sum to 100%", !is.unsorted(rev(w$pct)) && abs(sum(w$pct) - 100) < 0.1)
+})
+setwd(old)
+write_results("docs/at_single_file_results.csv")
+cat(sprintf("\nSingle-file checks: %d pass, %d fail\n", sum(AT$res$pass), sum(!AT$res$pass)))

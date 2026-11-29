@@ -24,5 +24,5 @@ ui_wait_idle <- function(b, min_s = 1, max_s = 60) {
 set_input <- function(b, id, value) { js(b, sprintf("Shiny.setInputValue('%s', %s, {priority:'event'})", id, jsonlite::toJSON(value, auto_unbox = TRUE))); ui_wait_idle(b) }
 click <- function(b, id) { js(b, sprintf("document.getElementById('%s').click()", id)); ui_wait_idle(b) }
 tab <- function(b, value) { js(b, sprintf("document.querySelector('a[data-value=\"%s\"]').click()", value)); ui_wait_idle(b, 1.5) }
-shot <- function(b, file) { b$screenshot(file, selector = "html", cliprect = NULL, show = FALSE) }
+shot <- function(b, file) invisible(capture.output(b$screenshot(file, selector = "html", cliprect = NULL, show = FALSE)))
 load_sample <- function(b, key) { js(b, sprintf("var s=$('#sample')[0].selectize; s.setValue('%s');", key)); ui_wait_idle(b); click(b, "load_sample"); ui_wait_idle(b, 2) }

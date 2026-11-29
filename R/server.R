@@ -41,7 +41,8 @@ app_server <- function(input, output, session) {
     shiny::updateSelectInput(session, "part_col", choices = c("(choose)" = "", spec$column))
   }
   shiny::observeEvent(input$load_sample, {
-    s <- SAMPLES[[input$sample]]
+    s <- SAMPLES[[input$sample %||% "ibm"]]
+    if (is.null(s)) return()
     tryCatch(load_df(read_data_file(sample_path(s$file)), s$label, s), error = notify_err)
   }, ignoreNULL = FALSE)
   shiny::observeEvent(input$upload, {
@@ -156,7 +157,7 @@ app_server <- function(input, output, session) {
     if (!is.null(rv$tree) && n_splits(rv$tree) > 0) {
       rv$pending_part <- newp
       shiny::showModal(shiny::modalDialog(title = "Apply the new partition?", "This re-draws the sets and resets the tree to a single node.",
-        footer = htmltools::tagList(shiny::modalButton("Cancel"), tip(shiny::actionButton("confirm_part", "Apply and reset the tree", class = "btn-primary btn-lg-touch"), "apply_partition"))))
+        footer = htmltools::tagList(tip(shiny::modalButton("Cancel"), "cancel"), tip(shiny::actionButton("confirm_part", "Apply and reset the tree", class = "btn-primary btn-lg-touch"), "apply_partition"))))
     } else rv$part <- newp
   })
   shiny::observeEvent(input$confirm_part, { shiny::removeModal(); rv$part <- rv$pending_part })
@@ -296,7 +297,7 @@ app_server <- function(input, output, session) {
     shiny::showModal(shiny::modalDialog(title = paste("Split Specific: node", rv$sel), size = "m", easyClose = TRUE,
       tinput(shiny::selectInput("ss_var", lab("Variable", "x_vars"), c0$x_vars), "x_vars"),
       shiny::uiOutput("ss_controls"), shiny::uiOutput("ss_preview"),
-      footer = htmltools::tagList(shiny::modalButton("Cancel"), tip(shiny::actionButton("ss_apply", "Apply split", class = "btn-primary btn-lg-touch"), "split_specific"))))
+      footer = htmltools::tagList(tip(shiny::modalButton("Cancel"), "cancel"), tip(shiny::actionButton("ss_apply", "Apply split", class = "btn-primary btn-lg-touch"), "split_specific"))))
   })
   output$ss_controls <- shiny::renderUI({
     c0 <- ctx(); v <- input$ss_var; shiny::req(v)

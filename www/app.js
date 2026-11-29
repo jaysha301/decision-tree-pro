@@ -4,7 +4,18 @@
   "use strict";
   function coarse() { return (window.matchMedia && window.matchMedia("(pointer: coarse)").matches) || window.innerWidth < 768; }
   function send(name, val) { if (window.Shiny && Shiny.setInputValue) Shiny.setInputValue(name, val, { priority: "event" }); }
+  var AUTO = [[".collapse-toggle", "sidebar_toggle"], [".navbar-toggler", "menu"], [".navbar-toggle", "menu"], [".modebar", "chart_tools"], [".dataTables_paginate", "page_nav"], [".dt-paging", "page_nav"]];
+  function autoKeys(root) {
+    if (!window.DTP_GLOSS) return;
+    AUTO.forEach(function (a) {
+      Array.prototype.forEach.call((root || document).querySelectorAll(a[0]), function (el) {
+        if (el.hasAttribute("data-gloss")) return;
+        el.setAttribute("data-gloss", a[1]); el.setAttribute("data-bs-title", window.DTP_GLOSS[a[1]]); el.classList.add("gtip");
+      });
+    });
+  }
   function initTips(root) {
+    autoKeys(root);
     if (!window.bootstrap || !bootstrap.Tooltip) return;
     var els = (root || document).querySelectorAll(".gtip[data-bs-title]");
     Array.prototype.forEach.call(els, function (el) {
