@@ -411,28 +411,60 @@ app_server <- function(input, output, session) {
   })
   output$dl_cand <- shiny::downloadHandler(filename = function() paste0("candidates_node_", rv$sel, ".csv"), content = function(file) utils::write.csv(cand(), file, row.names = FALSE))
 
+  # JMP-style partition graph: mosaic (classification) or jittered plot (regression).
+  output$leaf_sort_ui <- shiny::renderUI({
+    c0 <- ctx(); if (c0$tree_type != "classification") return(NULL)
+    cur <- shiny::isolate(input$leaf_sort_level); ev <- shiny::isolate(input$event_level)
+    sel <- if (isTRUE(cur %in% c0$ylev)) cur else if (isTRUE(ev %in% c0$ylev)) ev else c0$ylev[event_idx() %||% 1L]
+    tinput(shiny::selectInput("leaf_sort_level", lab("Sort columns by the share of", "leaf_sort_level"), c0$ylev, selected = sel, width = "100%"), "leaf_sort_level")
+  })
+  leaf_gd <- shiny::reactive({
+    t <- rv$tree; shiny::req(t); c0 <- ctx()
+    lvl <- if (c0$tree_type == "classification") (if (isTRUE(input$leaf_sort_level %in% c0$ylev)) input$leaf_sort_level else c0$ylev[event_idx() %||% 1L]) else NULL
+    leaf_graph_data(t, c0, lvl)
+  })
   output$leaf_plot <- plotly::renderPlotly({
-    t <- rv$tree; shiny::req(t); c0 <- ctx(); tr <- sets()$Training
-    lv <- leaf_ids(t); lv <- lv[order(as.numeric(lv))]
+    t <- rv$tree; shiny::req(t); c0 <- ctx(); d <- leaf_gd(); sel <- rv$sel
+    is_sel <- d$leaf == sel
+    tip_base <- sprintf("<b>Leaf %s</b><br>%s<br>n = %s (%.1f%% of Training rows)", d$leaf, d$rule, fmt_n(d$n), 100 * d$pct)
+    tip_base <- paste0(tip_base, ifelse(d$small, "<br>n<30: Very small group, results unreliable", ""))
+    tick <- list(tickvals = d$xmid, ticktext = ifelse(d$pct >= 0.04, paste0("L", d$leaf, ifelse(d$small, "*", "")), ""), tickangle = 0)
+    xa <- c(axis_sl(paste0("Leaves, sorted", if (c0$tree_type == "classification") paste0(" by share of ", attr(d, "sort_level")) else " by mean", " (width = n)"), range = c(0, 1), showgrid = FALSE, fixedrange = TRUE), tick)
     if (c0$tree_type == "classification") {
-      df <- do.call(rbind, lapply(lv, function(i) { s <- t$nodes[[i]]$summary; data.frame(leaf = paste0("Leaf ", i, " (n=", s$n, if (s$n < 30) ", n<30" else "", ")"), small = s$n < 30, cls = c0$ylev, share = s$counts / max(1, s$n), n = s$n) }))
-      df$leaf <- factor(df$leaf, levels = unique(df$leaf))
-      p <- plotly::plot_ly()
-      for (k in seq_len(c0$K)) { d <- df[df$cls == c0$ylev[k], ]
-        p <- plotly::add_bars(p, x = d$leaf, y = d$share, name = c0$ylev[k], marker = list(color = ifelse(d$small, SMALL_GREYS[(k - 1) %% 3 + 1], CLASS_COLORS[(k - 1) %% 8 + 1]), pattern = list(shape = ifelse(d$small, "/", ""), fgcolor = AMBER, size = 6)),
-          hovertemplate = paste0(c0$ylev[k], ": %{y:.1%}<br>%{x}<extra></extra>")) }
-      sl_layout(p, barmode = "stack", yaxis = axis_sl("Share of rows", tickformat = ".0%"), xaxis = axis_sl(""), legend = list(orientation = "h", y = 1.15))
+      sl <- attr(d, "sort_level"); lv_order <- c(sl, setdiff(c0$ylev, sl))
+      greys <- c("#9AA0A6", "#C9CED6", "#5F6368", "#DADCE0", "#7A8088", "#B0B7C3", "#E8EAED")
+      p <- plotly::plot_ly(source = "leaf")
+      for (j in seq_along(lv_order)) { k <- lv_order[j]; y <- d$share[, k]
+        col <- if (j == 1) ifelse(d$small, "#BFC4CA", NAVY) else ifelse(d$small, SMALL_GREYS[(j - 2) %% 3 + 1], greys[(j - 2) %% length(greys) + 1])
+        p <- plotly::add_bars(p, x = d$xmid, y = y, width = d$pct, name = k, customdata = d$leaf,
+          marker = list(color = col, line = list(color = ifelse(is_sel, NAVY, "#FFFFFF"), width = ifelse(is_sel, 3, 1)),
+                        pattern = list(shape = ifelse(d$small, "/", ""), fgcolor = AMBER, size = 6)),
+          hovertext = paste0(tip_base, sprintf("<br>%s: %.1f%%", k, 100 * y)), hoverinfo = "text", textposition = "none") }
+      p <- sl_layout(p, barmode = "stack", bargap = 0, xaxis = xa, yaxis = axis_sl("Share of rows", tickformat = ".0%", range = c(0, 1), fixedrange = TRUE),
+                     legend = list(orientation = "h", y = -0.3), hovermode = "closest")
     } else {
-      pr <- predict_tree(t, c0, tr); y <- c0$y[tr]
-      ns <- vapply(lv, function(i) t$nodes[[i]]$summary$n, numeric(1)); ends <- cumsum(ns) / sum(ns); starts <- c(0, utils::head(ends, -1))
-      set.seed(1)
-      xx <- numeric(length(y)); for (k in seq_along(lv)) { w <- which(pr$leaf == lv[k]); xx[w] <- starts[k] + stats::runif(length(w)) * (ends[k] - starts[k]) }
-      p <- plotly::plot_ly() %>% plotly::add_markers(x = xx, y = y, marker = list(color = "rgba(154,160,166,0.45)", size = 4), name = "Rows", hoverinfo = "y")
-      for (k in seq_along(lv)) p <- plotly::add_segments(p, x = starts[k], xend = ends[k], y = t$nodes[[lv[k]]]$summary$mean, yend = t$nodes[[lv[k]]]$summary$mean,
-          line = if (ns[k] < 30) list(color = AMBER, width = 3, dash = "dash") else list(color = NAVY, width = 3), name = paste0("Leaf ", lv[k]), showlegend = FALSE, hoverinfo = "text",
-          text = sprintf("Leaf %s: mean %s, n = %s%s", lv[k], fmt_num(t$nodes[[lv[k]]]$summary$mean), fmt_n(ns[k]), if (ns[k] < 30) " (Very small group, results unreliable)" else ""))
-      sl_layout(p, xaxis = axis_sl("Leaves (width = share of rows)", showticklabels = FALSE, range = c(0, 1)), yaxis = axis_sl(c0$y_name), showlegend = FALSE)
+      tr <- sets()$Training; pr <- predict_tree(t, c0, tr); y <- c0$y[tr]
+      set.seed(1); xx <- numeric(length(y))
+      for (k in seq_len(nrow(d))) { w <- which(pr$leaf == d$leaf[k]); xx[w] <- d$x0[k] + d$pct[k] * (0.1 + 0.8 * stats::runif(length(w))) }
+      yr <- range(y, na.rm = TRUE)
+      p <- plotly::plot_ly(source = "leaf") %>%
+        plotly::add_bars(x = d$xmid, y = rep(diff(yr) * 1.04, nrow(d)), base = rep(yr[1] - diff(yr) * 0.02, nrow(d)), width = d$pct, customdata = d$leaf, name = "Leaf",
+          marker = list(color = ifelse(d$small, "rgba(178,107,0,0.08)", ifelse(is_sel, "rgba(31,58,95,0.08)", "rgba(0,0,0,0.02)")), line = list(color = "#FFFFFF", width = 1)),
+          hovertext = paste0(tip_base, sprintf("<br>Mean %s", vapply(d$mean, fmt_num, ""))), hoverinfo = "text", textposition = "none", showlegend = FALSE) %>%
+        plotly::add_markers(x = xx, y = y, marker = list(color = "rgba(154,160,166,0.5)", size = 4), name = "Rows", hoverinfo = "skip", showlegend = FALSE) %>%
+        plotly::add_segments(x = 0, xend = 1, y = mean(y), yend = mean(y), line = list(color = GREY, dash = "dot", width = 1.5), name = "Overall mean", hoverinfo = "text",
+          text = sprintf("Overall mean %s (n = %s)", fmt_num(mean(y)), fmt_n(length(y))), showlegend = FALSE)
+      for (k in seq_len(nrow(d))) p <- plotly::add_segments(p, x = d$x0[k] + d$pct[k] * 0.05, xend = d$x1[k] - d$pct[k] * 0.05, y = d$mean[k], yend = d$mean[k],
+          line = if (d$small[k]) list(color = AMBER, width = 3, dash = "dash") else list(color = if (is_sel[k]) NAVY else "#5F6368", width = 3),
+          hoverinfo = "text", text = paste0(tip_base[k], "<br>Mean ", fmt_num(d$mean[k])), customdata = d$leaf[k], showlegend = FALSE)
+      p <- sl_layout(p, xaxis = xa, yaxis = axis_sl(c0$y_name, fixedrange = TRUE), showlegend = FALSE, hovermode = "closest", bargap = 0)
     }
+    p %>% plotly::config(displayModeBar = FALSE) %>% plotly::event_register("plotly_click")
+  })
+  shiny::observeEvent(input[["plotly_click-leaf"]], {
+    ed <- tryCatch(jsonlite::fromJSON(input[["plotly_click-leaf"]]), error = function(e) NULL)
+    id <- if (is.data.frame(ed)) ed$customdata[1] else ed$customdata[[1]]
+    if (!is.null(id) && as.character(id) %in% names(rv$tree$nodes)) rv$sel <- as.character(id)
   })
 
   # ---------- report ----------
@@ -612,8 +644,10 @@ app_server <- function(input, output, session) {
   })
   fit_tv <- function(vars) {
     p <- prep_ok(); s <- sets(); cc <- column_contributions(rv$tree, ctx())$Variable
-    shiny::withProgress(message = "Fitting the model and relative weights", value = 0.5, {
-      tv <- tryCatch(fit_tree_vars_model(p, s$Training, vars, event = input$event_level, other_sets = s[c("Validation", "Test")], contrib_order = cc), error = function(e) structure(list(msg = friendly_msg(e)), class = "tv_err"))
+    shiny::withProgress(message = "Fitting the model and relative weights", value = 0.05, {
+      nsub <- 2^length(vars) - 1
+      prog <- function(f) shiny::setProgress(value = 0.05 + 0.9 * f, detail = sprintf("subset model %s of %s", format(round(f * nsub), big.mark = ","), format(nsub, big.mark = ",")))
+      tv <- tryCatch(fit_tree_vars_model(p, s$Training, vars, event = input$event_level, other_sets = s[c("Validation", "Test")], contrib_order = cc, progress = prog), error = function(e) structure(list(msg = friendly_msg(e)), class = "tv_err"))
     })
     rv$tv <- tv
     if (!inherits(tv, "tv_err")) { rv$prof <- profiler_defaults(tv); shiny::updateCheckboxGroupInput(session, "prof_lock", choices = tv$vars, selected = character(0)) }
@@ -644,7 +678,7 @@ app_server <- function(input, output, session) {
     tv <- tv_ok(); w <- tv$weights[order(tv$weights$pct), ]
     plotly::plot_ly(w, x = ~pct, y = ~factor(Variable, levels = Variable), type = "bar", orientation = "h", marker = list(color = NAVY),
       text = ~sprintf("%.1f%%", pct), textposition = "outside", hoverinfo = "text", hovertext = ~sprintf("%s: %.1f%% of total; raw %s share %.4f (Training n = %s)", Variable, pct, tv$stat_name, raw, fmt_n(tv$fit$N))) %>%
-      sl_layout(title = list(text = sprintf("Total %s = %.3f (Training n = %s)", tv$stat_name, tv$total, fmt_n(tv$fit$N)), font = list(size = 13)),
+      sl_layout(title = list(text = sprintf("Total %s = %.3f (Training n = %s)%s", tv$stat_name, tv$total, fmt_n(tv$fit$N), if (isTRUE(tv$approx_weights)) " (approximate: separation)" else ""), font = list(size = 13)),
                 xaxis = axis_sl("% of total", range = c(0, max(w$pct) * 1.25)), yaxis = axis_sl("")) %>% plotly::config(displayModeBar = FALSE)
   })
   output$weights_readout <- shiny::renderUI({ tv <- tv_ok(); w <- tv$weights[1, ]

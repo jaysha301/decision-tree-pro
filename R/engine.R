@@ -590,3 +590,27 @@ leaf_report <- function(tree, ctx) {
   })
   do.call(rbind, rows)
 }
+
+# Data for the JMP-style partition graph (Training rows). One column per leaf, width
+# proportional to its n, sorted high to low by the rate of `sort_level` (classification)
+# or by the leaf mean (regression). x0/x1 are the column edges on a 0-1 axis.
+leaf_graph_data <- function(tree, ctx, sort_level = NULL) {
+  lv <- leaf_ids(tree)
+  d <- data.frame(leaf = lv, rule = vapply(lv, function(i) node_path(tree, i), ""),
+                  n = vapply(lv, function(i) tree$nodes[[i]]$summary$n, numeric(1)), stringsAsFactors = FALSE)
+  if (ctx$tree_type == "classification") {
+    sh <- t(vapply(lv, function(i) { s <- tree$nodes[[i]]$summary; s$counts / max(1, s$n) }, numeric(ctx$K)))
+    if (ctx$K == 1L) sh <- t(sh)
+    colnames(sh) <- ctx$ylev; rownames(sh) <- NULL
+    k <- if (!is.null(sort_level) && sort_level %in% ctx$ylev) match(sort_level, ctx$ylev) else 1L
+    d$sort_value <- sh[, k]; d$share <- I(sh); attr(d, "sort_level") <- ctx$ylev[k]
+  } else {
+    d$mean <- vapply(lv, function(i) tree$nodes[[i]]$summary$mean, numeric(1)); d$sort_value <- d$mean
+  }
+  o <- order(-d$sort_value, as.numeric(d$leaf)); d <- d[o, , drop = FALSE]
+  if (ctx$tree_type == "classification") d$share <- I(sh[o, , drop = FALSE])
+  d$pct <- d$n / sum(d$n); d$x1 <- cumsum(d$pct); d$x0 <- d$x1 - d$pct; d$xmid <- (d$x0 + d$x1) / 2
+  d$small <- d$n < 30
+  rownames(d) <- NULL
+  d
+}

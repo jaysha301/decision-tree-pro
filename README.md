@@ -63,6 +63,7 @@ bash tools/leak_check.sh   # must print PASS; log in docs/leak_check.log
 - Accepted deviation: ordinal levels are reordered with up/down buttons instead of drag and drop.
 - Accepted deviation: node actions use tap-to-select plus an action bar instead of a right-click or long-press menu (the same on desktop and phone).
 - Accepted deviation: for a multi-class Y the profiler shows one row of cells per class.
+- Many-level categories are tested cautiously: for a categorical predictor with many levels, LogWorth is strongly adjusted and can miss moderate real effects, so lump levels or use Split Specific to test a grouping you expect.
 - Deferred to v1.1: animation; goal seeking / optimizer; Shapley values; bootstrap intervals on the weights; calibration plot; tree step-profile in the profiler; extrapolation warning for logistic models; bands for multinomial and ordinal profilers; a Lighthouse accessibility score; a check on a clean R 4.0.x install.
 
 ## Data

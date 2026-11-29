@@ -110,7 +110,10 @@ table.dataTable thead th { color: var(--ink); }
   .node-bar .btn { flex: 1 1 45%; }
   .type-badge { font-size: .85rem; }
   .bslib-sidebar-layout > .main { padding: 8px; }
-})---"
+}
+
+.leaf-legend { color: #5F6368; font-size: .8rem; margin: 4px 0 0; }
+.leaf-legend .gtip { border-bottom: 1px dotted #9AA0A6; cursor: help; })---"
 
 INLINE_JS <- r"---(/* Decision Tree Pro: tooltips from the shared glossary, tree node selection,
    column-role edits and level ordering. No numbers are computed here. */
@@ -232,7 +235,7 @@ min_logworth|Minimum LogWorth|Tree|Split and Go only make splits at least this c
 search|Find a variable|Tree|Highlight every node that splits on a variable whose name contains this text.
 rule|Rule|Tree|The plain-language conditions that define a node, such as "Carat < 0.95 AND Cut in {Ideal}".
 or_missing|(or missing)|Tree|Rows with a blank value for this variable go to this side, the side that gave the better split.
-leaf_graph|Leaf graph|Tree|Classification: the class shares in each leaf. Regression: each row\'s Y by leaf, with a line at the leaf average; wider bands hold more rows.
+leaf_graph|Leaf graph|Tree|A picture of the leaves, one column per leaf. Classification shows a mosaic plot, regression a jittered plot. Click a column to select that leaf in the tree.\nmosaic_plot|Mosaic plot|Tree|Each column is a leaf, cut from top to bottom into the share of each class. Columns are sorted from the highest to the lowest share of the chosen class.\njittered_plot|Jittered plot|Tree|Each dot is a Training row, placed in its leaf\'s column and spread sideways at random so dots do not hide each other. Leaves are sorted from the highest to the lowest average.\ncolumn_width_n|Column width = n|Tree|A wider column holds more rows: each column\'s width is its share of the Training rows.\nmean_line|Mean line|Tree|The short line across a column is that leaf\'s average; the dotted line across the whole chart is the overall average.\nleaf_sort_level|Sort by class|Tree|The class whose share decides the order of the columns, from highest to lowest. Its share is shown in navy.
 rate|Rate|Tree|The share of the node\'s Training rows in each class.
 prob|Prob|Tree|The predicted probability of each class for a new row in this leaf. It is the rate nudged slightly toward the overall mix so it is never exactly 0 or 1.
 mean|Mean|Tree|The average Y of the rows in the node.
@@ -301,6 +304,7 @@ colorize|Colorize by importance|Profiler|Shade each chart by its variable\'s rel
 extrapolation|Extrapolation warning|Profiler|The current settings are far from the Training data (leverage above 3p/n), so the prediction is less trustworthy.
 scenarios|Scenarios|Profiler|Saved settings with their predictions. Download them as a CSV file.
 separation|Separation|Model|Some rows are predicted perfectly (probability 0 or 1), so the model cannot settle on finite effects. Predictions may still be usable, but coefficients and odds ratios become extreme.
+row|Row|Data|The position of a row in your file (1 = the first data row), so you can find it again.
 level|Level|Data|One category of a predictor. For a numeric predictor the row shows its average instead.
 current_value|Current value|Profiler|The setting of this variable used for all the other charts.
 sidebar_toggle|Show or hide settings|General|Open or close the side panel with the tree settings.
@@ -363,7 +367,7 @@ COLUMN_KEYS <- c(Metric = "metric", N = "n", n = "n", RSquare = "rsquare", RMSE 
   Class = "y_var", Count = "n", Percent = "rate", Actual = "y_var", Leaf_n = "n", Leaf_SD = "sd", Level = "level", Flag = "small_n",
   `R-square` = "rsquare", `R-square (entropy)` = "rsquare", `Misclassification rate` = "misclass", `Balanced accuracy` = "balanced_accuracy",
   `Log-loss` = "logloss", `Number of splits` = "splits_count", `Adjusted R-square` = "adj_rsquare", `McFadden pseudo-R-square` = "mcfadden",
-  `Nagelkerke R-square` = "nagelkerke", Row = "n")
+  `Nagelkerke R-square` = "nagelkerke", Row = "row")
 
 METRIC_LABELS <- c(N = "N", RMSE = "RMSE", MAE = "MAE", AICc = "AICc", Misclassification = "Misclassification rate", Accuracy = "Accuracy",
   BalancedAccuracy = "Balanced accuracy", LogLoss = "Log-loss", AUC = "AUC", Splits = "Number of splits", AdjRSquare = "Adjusted R-square",
@@ -1217,6 +1221,30 @@ leaf_report <- function(tree, ctx) {
   do.call(rbind, rows)
 }
 
+# Data for the JMP-style partition graph (Training rows). One column per leaf, width
+# proportional to its n, sorted high to low by the rate of `sort_level` (classification)
+# or by the leaf mean (regression). x0/x1 are the column edges on a 0-1 axis.
+leaf_graph_data <- function(tree, ctx, sort_level = NULL) {
+  lv <- leaf_ids(tree)
+  d <- data.frame(leaf = lv, rule = vapply(lv, function(i) node_path(tree, i), ""),
+                  n = vapply(lv, function(i) tree$nodes[[i]]$summary$n, numeric(1)), stringsAsFactors = FALSE)
+  if (ctx$tree_type == "classification") {
+    sh <- t(vapply(lv, function(i) { s <- tree$nodes[[i]]$summary; s$counts / max(1, s$n) }, numeric(ctx$K)))
+    if (ctx$K == 1L) sh <- t(sh)
+    colnames(sh) <- ctx$ylev; rownames(sh) <- NULL
+    k <- if (!is.null(sort_level) && sort_level %in% ctx$ylev) match(sort_level, ctx$ylev) else 1L
+    d$sort_value <- sh[, k]; d$share <- I(sh); attr(d, "sort_level") <- ctx$ylev[k]
+  } else {
+    d$mean <- vapply(lv, function(i) tree$nodes[[i]]$summary$mean, numeric(1)); d$sort_value <- d$mean
+  }
+  o <- order(-d$sort_value, as.numeric(d$leaf)); d <- d[o, , drop = FALSE]
+  if (ctx$tree_type == "classification") d$share <- I(sh[o, , drop = FALSE])
+  d$pct <- d$n / sum(d$n); d$x1 <- cumsum(d$pct); d$x0 <- d$x1 - d$pct; d$xmid <- (d$x0 + d$x1) / 2
+  d$small <- d$n < 30
+  rownames(d) <- NULL
+  d
+}
+
 # ---- R/metrics.R ----
 # Decision Tree Pro: fit metrics for each set (Training / Validation / Test).
 
@@ -1394,7 +1422,7 @@ fit_stat <- function(kind, m, d, yname) {
 nagelkerke <- function(ll1, ll0, n) (1 - exp((2 / n) * (ll0 - ll1))) / (1 - exp((2 / n) * ll0))
 
 # Fit the full model with notices. Returns a list describing everything Tab 6 needs.
-fit_tree_vars_model <- function(prep, train_rows, vars, event = NULL, other_sets = list(), contrib_order = NULL) {
+fit_tree_vars_model <- function(prep, train_rows, vars, event = NULL, other_sets = list(), contrib_order = NULL, progress = NULL) {
   notices <- character(0)
   kind <- model_kind(prep)
   cap <- if (kind %in% c("OLS", "Logistic")) WEIGHT_CAP_OLS else WEIGHT_CAP_MULTI
@@ -1455,7 +1483,9 @@ fit_tree_vars_model <- function(prep, train_rows, vars, event = NULL, other_sets
     if (is.null(mm)) stop("A subset model failed to fit during the weights.")
     fit_stat(kind, mm, d, yname)
   }
-  gd <- general_dominance(xn, stat_fun)
+  gd <- general_dominance(xn, stat_fun, progress = progress)
+  approx_weights <- any(grepl("separation", notices))
+  if (approx_weights) notices <- c(notices, WEIGHTS_APPROX_NOTE)
   lmg <- NULL
   if (kind == "OLS" && length(xn) >= 2 && requireNamespace("relaimpo", quietly = TRUE)) {
     lmg <- tryCatch(relaimpo::calc.relimp(m, type = "lmg", rela = TRUE)@lmg, error = function(e) NULL)
@@ -1476,7 +1506,7 @@ fit_tree_vars_model <- function(prep, train_rows, vars, event = NULL, other_sets
   }
   list(model = m, kind = kind, stat_name = stat_name, vars = attr(d, "orig_names")[-1], xnames = xn,
        yname = yname, data = d, fit = fit, set_fit = set_fit, weights = w, total = total,
-       notices = notices, coef = coef_table(kind, m), vif = vif_table(d, yname), y_orig = prep$y,
+       notices = notices, approx_weights = approx_weights, coef = coef_table(kind, m), vif = vif_table(d, yname), y_orig = prep$y,
        levels = if (kind == "OLS") NULL else levels(d[[yname]]))
 }
 
@@ -1538,6 +1568,8 @@ vif_table <- function(d, yname) {
   }, numeric(1))
   data.frame(Term = colnames(X), VIF = v, stringsAsFactors = FALSE)
 }
+
+WEIGHTS_APPROX_NOTE <- "The relative weights are approximate: treat differences of less than about 1 percentage point between bars as noise."
 
 # ---- R/profiler.R ----
 # Decision Tree Pro: JMP-like prediction profiler on the Tab 6 model.
@@ -1822,7 +1854,8 @@ tab_tree <- function() {
         sbtn("btn_split_here", "Split Best", "split_best"), sbtn("btn_split_specific", "Split Specific\u2026", "split_specific"),
         sbtn("btn_prune_below", "Prune Below", "prune_below"), sbtn("btn_lock", "Lock / Unlock", "lock")),
       shiny::uiOutput("go_status"),
-      gcard("Leaf graph", "leaf_graph", plotly::plotlyOutput("leaf_plot", height = "260px")),
+      gcard("Leaf graph", "leaf_graph", shiny::uiOutput("leaf_sort_ui"), plotly::plotlyOutput("leaf_plot", height = "300px"),
+        htmltools::tags$p(class = "leaf-legend", tip(htmltools::tags$span("Column width = n"), "column_width_n"), " \u00b7 ", tip(htmltools::tags$span("Mosaic plot"), "mosaic_plot"), " \u00b7 ", tip(htmltools::tags$span("Jittered plot"), "jittered_plot"), " \u00b7 ", tip(htmltools::tags$span("Mean line"), "mean_line"), " \u00b7 * = n<30")),
       gcard("Tree", "node", htmltools::tags$div(class = "tree-scroll", shiny::uiOutput("tree_html"))),
       bslib::layout_columns(col_widths = c(5, 7),
         gcard("Selected node", "rule", shiny::uiOutput("node_readout")),
@@ -1961,6 +1994,7 @@ KNOWN_LIMITS <- c(
   "Accepted deviation: ordinal levels are reordered with up/down buttons instead of drag and drop.",
   "Accepted deviation: node actions use tap-to-select plus an action bar instead of a right-click or long-press menu (the same on desktop and phone).",
   "Accepted deviation: for a multi-class Y the profiler shows one row of cells per class.",
+  "Many-level categories are tested cautiously: for a categorical predictor with many levels, LogWorth is strongly adjusted and can miss moderate real effects, so lump levels or use Split Specific to test a grouping you expect.",
   "Deferred to v1.1: animation; goal seeking / optimizer; Shapley values; bootstrap intervals on the weights; calibration plot; tree step-profile in the profiler; extrapolation warning for logistic models; bands for multinomial and ordinal profilers; a Lighthouse accessibility score; a check on a clean R 4.0.x install.")
 
 # ---- R/server.R ----
@@ -2377,28 +2411,60 @@ app_server <- function(input, output, session) {
   })
   output$dl_cand <- shiny::downloadHandler(filename = function() paste0("candidates_node_", rv$sel, ".csv"), content = function(file) utils::write.csv(cand(), file, row.names = FALSE))
 
+  # JMP-style partition graph: mosaic (classification) or jittered plot (regression).
+  output$leaf_sort_ui <- shiny::renderUI({
+    c0 <- ctx(); if (c0$tree_type != "classification") return(NULL)
+    cur <- shiny::isolate(input$leaf_sort_level); ev <- shiny::isolate(input$event_level)
+    sel <- if (isTRUE(cur %in% c0$ylev)) cur else if (isTRUE(ev %in% c0$ylev)) ev else c0$ylev[event_idx() %||% 1L]
+    tinput(shiny::selectInput("leaf_sort_level", lab("Sort columns by the share of", "leaf_sort_level"), c0$ylev, selected = sel, width = "100%"), "leaf_sort_level")
+  })
+  leaf_gd <- shiny::reactive({
+    t <- rv$tree; shiny::req(t); c0 <- ctx()
+    lvl <- if (c0$tree_type == "classification") (if (isTRUE(input$leaf_sort_level %in% c0$ylev)) input$leaf_sort_level else c0$ylev[event_idx() %||% 1L]) else NULL
+    leaf_graph_data(t, c0, lvl)
+  })
   output$leaf_plot <- plotly::renderPlotly({
-    t <- rv$tree; shiny::req(t); c0 <- ctx(); tr <- sets()$Training
-    lv <- leaf_ids(t); lv <- lv[order(as.numeric(lv))]
+    t <- rv$tree; shiny::req(t); c0 <- ctx(); d <- leaf_gd(); sel <- rv$sel
+    is_sel <- d$leaf == sel
+    tip_base <- sprintf("<b>Leaf %s</b><br>%s<br>n = %s (%.1f%% of Training rows)", d$leaf, d$rule, fmt_n(d$n), 100 * d$pct)
+    tip_base <- paste0(tip_base, ifelse(d$small, "<br>n<30: Very small group, results unreliable", ""))
+    tick <- list(tickvals = d$xmid, ticktext = ifelse(d$pct >= 0.04, paste0("L", d$leaf, ifelse(d$small, "*", "")), ""), tickangle = 0)
+    xa <- c(axis_sl(paste0("Leaves, sorted", if (c0$tree_type == "classification") paste0(" by share of ", attr(d, "sort_level")) else " by mean", " (width = n)"), range = c(0, 1), showgrid = FALSE, fixedrange = TRUE), tick)
     if (c0$tree_type == "classification") {
-      df <- do.call(rbind, lapply(lv, function(i) { s <- t$nodes[[i]]$summary; data.frame(leaf = paste0("Leaf ", i, " (n=", s$n, if (s$n < 30) ", n<30" else "", ")"), small = s$n < 30, cls = c0$ylev, share = s$counts / max(1, s$n), n = s$n) }))
-      df$leaf <- factor(df$leaf, levels = unique(df$leaf))
-      p <- plotly::plot_ly()
-      for (k in seq_len(c0$K)) { d <- df[df$cls == c0$ylev[k], ]
-        p <- plotly::add_bars(p, x = d$leaf, y = d$share, name = c0$ylev[k], marker = list(color = ifelse(d$small, SMALL_GREYS[(k - 1) %% 3 + 1], CLASS_COLORS[(k - 1) %% 8 + 1]), pattern = list(shape = ifelse(d$small, "/", ""), fgcolor = AMBER, size = 6)),
-          hovertemplate = paste0(c0$ylev[k], ": %{y:.1%}<br>%{x}<extra></extra>")) }
-      sl_layout(p, barmode = "stack", yaxis = axis_sl("Share of rows", tickformat = ".0%"), xaxis = axis_sl(""), legend = list(orientation = "h", y = 1.15))
+      sl <- attr(d, "sort_level"); lv_order <- c(sl, setdiff(c0$ylev, sl))
+      greys <- c("#9AA0A6", "#C9CED6", "#5F6368", "#DADCE0", "#7A8088", "#B0B7C3", "#E8EAED")
+      p <- plotly::plot_ly(source = "leaf")
+      for (j in seq_along(lv_order)) { k <- lv_order[j]; y <- d$share[, k]
+        col <- if (j == 1) ifelse(d$small, "#BFC4CA", NAVY) else ifelse(d$small, SMALL_GREYS[(j - 2) %% 3 + 1], greys[(j - 2) %% length(greys) + 1])
+        p <- plotly::add_bars(p, x = d$xmid, y = y, width = d$pct, name = k, customdata = d$leaf,
+          marker = list(color = col, line = list(color = ifelse(is_sel, NAVY, "#FFFFFF"), width = ifelse(is_sel, 3, 1)),
+                        pattern = list(shape = ifelse(d$small, "/", ""), fgcolor = AMBER, size = 6)),
+          hovertext = paste0(tip_base, sprintf("<br>%s: %.1f%%", k, 100 * y)), hoverinfo = "text", textposition = "none") }
+      p <- sl_layout(p, barmode = "stack", bargap = 0, xaxis = xa, yaxis = axis_sl("Share of rows", tickformat = ".0%", range = c(0, 1), fixedrange = TRUE),
+                     legend = list(orientation = "h", y = -0.3), hovermode = "closest")
     } else {
-      pr <- predict_tree(t, c0, tr); y <- c0$y[tr]
-      ns <- vapply(lv, function(i) t$nodes[[i]]$summary$n, numeric(1)); ends <- cumsum(ns) / sum(ns); starts <- c(0, utils::head(ends, -1))
-      set.seed(1)
-      xx <- numeric(length(y)); for (k in seq_along(lv)) { w <- which(pr$leaf == lv[k]); xx[w] <- starts[k] + stats::runif(length(w)) * (ends[k] - starts[k]) }
-      p <- plotly::plot_ly() %>% plotly::add_markers(x = xx, y = y, marker = list(color = "rgba(154,160,166,0.45)", size = 4), name = "Rows", hoverinfo = "y")
-      for (k in seq_along(lv)) p <- plotly::add_segments(p, x = starts[k], xend = ends[k], y = t$nodes[[lv[k]]]$summary$mean, yend = t$nodes[[lv[k]]]$summary$mean,
-          line = if (ns[k] < 30) list(color = AMBER, width = 3, dash = "dash") else list(color = NAVY, width = 3), name = paste0("Leaf ", lv[k]), showlegend = FALSE, hoverinfo = "text",
-          text = sprintf("Leaf %s: mean %s, n = %s%s", lv[k], fmt_num(t$nodes[[lv[k]]]$summary$mean), fmt_n(ns[k]), if (ns[k] < 30) " (Very small group, results unreliable)" else ""))
-      sl_layout(p, xaxis = axis_sl("Leaves (width = share of rows)", showticklabels = FALSE, range = c(0, 1)), yaxis = axis_sl(c0$y_name), showlegend = FALSE)
+      tr <- sets()$Training; pr <- predict_tree(t, c0, tr); y <- c0$y[tr]
+      set.seed(1); xx <- numeric(length(y))
+      for (k in seq_len(nrow(d))) { w <- which(pr$leaf == d$leaf[k]); xx[w] <- d$x0[k] + d$pct[k] * (0.1 + 0.8 * stats::runif(length(w))) }
+      yr <- range(y, na.rm = TRUE)
+      p <- plotly::plot_ly(source = "leaf") %>%
+        plotly::add_bars(x = d$xmid, y = rep(diff(yr) * 1.04, nrow(d)), base = rep(yr[1] - diff(yr) * 0.02, nrow(d)), width = d$pct, customdata = d$leaf, name = "Leaf",
+          marker = list(color = ifelse(d$small, "rgba(178,107,0,0.08)", ifelse(is_sel, "rgba(31,58,95,0.08)", "rgba(0,0,0,0.02)")), line = list(color = "#FFFFFF", width = 1)),
+          hovertext = paste0(tip_base, sprintf("<br>Mean %s", vapply(d$mean, fmt_num, ""))), hoverinfo = "text", textposition = "none", showlegend = FALSE) %>%
+        plotly::add_markers(x = xx, y = y, marker = list(color = "rgba(154,160,166,0.5)", size = 4), name = "Rows", hoverinfo = "skip", showlegend = FALSE) %>%
+        plotly::add_segments(x = 0, xend = 1, y = mean(y), yend = mean(y), line = list(color = GREY, dash = "dot", width = 1.5), name = "Overall mean", hoverinfo = "text",
+          text = sprintf("Overall mean %s (n = %s)", fmt_num(mean(y)), fmt_n(length(y))), showlegend = FALSE)
+      for (k in seq_len(nrow(d))) p <- plotly::add_segments(p, x = d$x0[k] + d$pct[k] * 0.05, xend = d$x1[k] - d$pct[k] * 0.05, y = d$mean[k], yend = d$mean[k],
+          line = if (d$small[k]) list(color = AMBER, width = 3, dash = "dash") else list(color = if (is_sel[k]) NAVY else "#5F6368", width = 3),
+          hoverinfo = "text", text = paste0(tip_base[k], "<br>Mean ", fmt_num(d$mean[k])), customdata = d$leaf[k], showlegend = FALSE)
+      p <- sl_layout(p, xaxis = xa, yaxis = axis_sl(c0$y_name, fixedrange = TRUE), showlegend = FALSE, hovermode = "closest", bargap = 0)
     }
+    p %>% plotly::config(displayModeBar = FALSE) %>% plotly::event_register("plotly_click")
+  })
+  shiny::observeEvent(input[["plotly_click-leaf"]], {
+    ed <- tryCatch(jsonlite::fromJSON(input[["plotly_click-leaf"]]), error = function(e) NULL)
+    id <- if (is.data.frame(ed)) ed$customdata[1] else ed$customdata[[1]]
+    if (!is.null(id) && as.character(id) %in% names(rv$tree$nodes)) rv$sel <- as.character(id)
   })
 
   # ---------- report ----------
@@ -2578,8 +2644,10 @@ app_server <- function(input, output, session) {
   })
   fit_tv <- function(vars) {
     p <- prep_ok(); s <- sets(); cc <- column_contributions(rv$tree, ctx())$Variable
-    shiny::withProgress(message = "Fitting the model and relative weights", value = 0.5, {
-      tv <- tryCatch(fit_tree_vars_model(p, s$Training, vars, event = input$event_level, other_sets = s[c("Validation", "Test")], contrib_order = cc), error = function(e) structure(list(msg = friendly_msg(e)), class = "tv_err"))
+    shiny::withProgress(message = "Fitting the model and relative weights", value = 0.05, {
+      nsub <- 2^length(vars) - 1
+      prog <- function(f) shiny::setProgress(value = 0.05 + 0.9 * f, detail = sprintf("subset model %s of %s", format(round(f * nsub), big.mark = ","), format(nsub, big.mark = ",")))
+      tv <- tryCatch(fit_tree_vars_model(p, s$Training, vars, event = input$event_level, other_sets = s[c("Validation", "Test")], contrib_order = cc, progress = prog), error = function(e) structure(list(msg = friendly_msg(e)), class = "tv_err"))
     })
     rv$tv <- tv
     if (!inherits(tv, "tv_err")) { rv$prof <- profiler_defaults(tv); shiny::updateCheckboxGroupInput(session, "prof_lock", choices = tv$vars, selected = character(0)) }
@@ -2610,7 +2678,7 @@ app_server <- function(input, output, session) {
     tv <- tv_ok(); w <- tv$weights[order(tv$weights$pct), ]
     plotly::plot_ly(w, x = ~pct, y = ~factor(Variable, levels = Variable), type = "bar", orientation = "h", marker = list(color = NAVY),
       text = ~sprintf("%.1f%%", pct), textposition = "outside", hoverinfo = "text", hovertext = ~sprintf("%s: %.1f%% of total; raw %s share %.4f (Training n = %s)", Variable, pct, tv$stat_name, raw, fmt_n(tv$fit$N))) %>%
-      sl_layout(title = list(text = sprintf("Total %s = %.3f (Training n = %s)", tv$stat_name, tv$total, fmt_n(tv$fit$N)), font = list(size = 13)),
+      sl_layout(title = list(text = sprintf("Total %s = %.3f (Training n = %s)%s", tv$stat_name, tv$total, fmt_n(tv$fit$N), if (isTRUE(tv$approx_weights)) " (approximate: separation)" else ""), font = list(size = 13)),
                 xaxis = axis_sl("% of total", range = c(0, max(w$pct) * 1.25)), yaxis = axis_sl("")) %>% plotly::config(displayModeBar = FALSE)
   })
   output$weights_readout <- shiny::renderUI({ tv <- tv_ok(); w <- tv$weights[1, ]

@@ -93,3 +93,6 @@ table.dataTable thead th { color: var(--ink); }
   .type-badge { font-size: .85rem; }
   .bslib-sidebar-layout > .main { padding: 8px; }
 }
+
+.leaf-legend { color: #5F6368; font-size: .8rem; margin: 4px 0 0; }
+.leaf-legend .gtip { border-bottom: 1px dotted #9AA0A6; cursor: help; }

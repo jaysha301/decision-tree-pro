@@ -287,6 +287,33 @@ try_chk("AT11", "scoring via server", {
   })
 })
 
+# ---- Partition graph (mosaic / jittered plot) ----
+try_chk("AT10", "partition graph", {
+  pr <- prep_for(IBM, "Attrition"); cx <- make_ctx(pr); s <- split3(pr); t <- grow_tree(new_tree(cx, s$tr), cx, 5)
+  d <- leaf_graph_data(t, cx, "Yes")
+  chk("AT10", "mosaic column widths are proportional to leaf n", isTRUE(all.equal(d$x1 - d$x0, d$n / sum(d$n))) && abs(max(d$x1) - 1) < 1e-12 && sum(d$n) == length(s$tr), paste(sprintf("%s:%d", d$leaf, d$n), collapse = " "))
+  chk("AT10", "mosaic columns sorted from highest to lowest share of the chosen class", !is.unsorted(rev(d$sort_value)) && isTRUE(all.equal(d$sort_value, as.numeric(d$share[, "Yes"]))), paste(round(d$sort_value, 3), collapse = " "))
+  d2 <- leaf_graph_data(t, cx, "No")
+  chk("AT10", "the sort-level control reverses the order (No vs Yes)", identical(d2$leaf, rev(d$leaf)) || !is.unsorted(rev(d2$sort_value)) && !identical(d2$leaf, d$leaf), paste(d2$leaf, collapse = " "))
+  pc <- prep_for(D("concrete.csv"), "strength"); cc <- make_ctx(pc); sc <- split3(pc); tc <- grow_tree(new_tree(cc, sc$tr), cc, 5); dc <- leaf_graph_data(tc, cc)
+  chk("AT10", "jittered plot: widths proportional to n and leaves sorted by mean (high to low)", isTRUE(all.equal(dc$x1 - dc$x0, dc$n / sum(dc$n))) && !is.unsorted(rev(dc$mean)), paste(round(dc$mean, 1), collapse = " "))
+  suppressMessages(library(plotly))
+  testServer(app_server, {
+    session$setInputs(sample = "ibm", load_sample = 1, lump = TRUE, criterion = "logworth", min_size = 5, max_depth = 6, min_logworth = 2, kfold = 5, threshold = 0.5)
+    session$setInputs(y_var = "Attrition", event_level = "Yes")
+    session$setInputs(btn_split = 1); session$setInputs(btn_split = 2); session$setInputs(btn_split = 3)
+    session$setInputs(leaf_sort_level = "Yes"); a <- leaf_gd()$leaf
+    pj <- jsonlite::fromJSON(output$leaf_plot, simplifyVector = FALSE)
+    wl <- Filter(Negate(is.null), lapply(pj$x$attrs, function(a) a$width))
+    ok_plot <- length(wl) >= 2 && all(vapply(wl, function(w) isTRUE(all.equal(as.numeric(unlist(w)), leaf_gd()$pct)), logical(1)))
+    session$setInputs(leaf_sort_level = "No"); b <- leaf_gd()$leaf
+    chk("AT10", "server: the sort-level control re-sorts the mosaic; bar widths = n share", ok_plot && length(a) >= 3 && identical(b, rev(a)), paste(paste(a, collapse = ","), "->", paste(b, collapse = ",")))
+    target <- a[length(a)]
+    session$setInputs(`plotly_click-leaf` = jsonlite::toJSON(list(list(curveNumber = 0, pointNumber = 0, x = 0.5, y = 0.5, customdata = target)), auto_unbox = TRUE))
+    chk("AT10", "clicking a mosaic column selects that node in the tree", identical(rv$sel, target), paste("selected", rv$sel, "target", target))
+  })
+})
+
 # ---- QA B3: LogWorth adjustment for nominal X with more than 12 levels (null simulation) ----
 try_chk("AT5", "30-level noise nominal X: LogWorth >= 2 in under 5% of runs", {
   hits <- 0; R <- 200; lw <- numeric(R)
@@ -306,6 +333,16 @@ try_chk("AT15", "QA fixes", {
   pp <- prep_for(D("penguins.csv"), "species"); s <- split3(pp)
   tvp <- fit_tree_vars_model(pp, s$tr, c("bill_len", "flipper_len", "island"))
   chk("AT15", "multinomial quasi-separation shows a visible notice", any(grepl("separation", tvp$notices)), paste(tvp$notices, collapse = " "))
+  chk("AT15", "separation: Tab 6 notice says the relative weights are approximate", isTRUE(tvp$approx_weights) && WEIGHTS_APPROX_NOTE %in% tvp$notices &&
+      WEIGHTS_APPROX_NOTE == "The relative weights are approximate: treat differences of less than about 1 percentage point between bars as noise.", paste(tvp$notices, collapse = " "))
+  suppressMessages(library(plotly))
+  shiny::testServer(app_server, {
+    session$setInputs(sample = "penguins", load_sample = 1, lump = TRUE, criterion = "logworth", min_size = 5, max_depth = 6, min_logworth = 2, kfold = 5)
+    session$setInputs(y_var = "species")
+    fit_tv(c("bill_len", "flipper_len", "island")); session$flushReact()
+    ttl <- jsonlite::fromJSON(output$weights_plot)$x$layout$title$text
+    chk("AT15", "separation: weights chart title ends with '(approximate: separation)' (server render)", grepl("(approximate: separation)", ttl, fixed = TRUE), ttl)
+  })
   v2 <- c("bill_dep", "body_mass", "sex"); ta <- fit_tree_vars_model(pp, s$tr, v2); tb <- fit_tree_vars_model(pp, s$tr, rev(v2))
   d2 <- model_frame_tv(pp, s$tr, v2, NULL)
   m <- nnet::multinom(species ~ ., data = d2, trace = FALSE, maxit = 20000, reltol = 1e-14, abstol = 1e-14); m0 <- nnet::multinom(species ~ 1, data = d2, trace = FALSE)

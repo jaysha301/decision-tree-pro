@@ -55,7 +55,7 @@ fit_stat <- function(kind, m, d, yname) {
 nagelkerke <- function(ll1, ll0, n) (1 - exp((2 / n) * (ll0 - ll1))) / (1 - exp((2 / n) * ll0))
 
 # Fit the full model with notices. Returns a list describing everything Tab 6 needs.
-fit_tree_vars_model <- function(prep, train_rows, vars, event = NULL, other_sets = list(), contrib_order = NULL) {
+fit_tree_vars_model <- function(prep, train_rows, vars, event = NULL, other_sets = list(), contrib_order = NULL, progress = NULL) {
   notices <- character(0)
   kind <- model_kind(prep)
   cap <- if (kind %in% c("OLS", "Logistic")) WEIGHT_CAP_OLS else WEIGHT_CAP_MULTI
@@ -116,7 +116,9 @@ fit_tree_vars_model <- function(prep, train_rows, vars, event = NULL, other_sets
     if (is.null(mm)) stop("A subset model failed to fit during the weights.")
     fit_stat(kind, mm, d, yname)
   }
-  gd <- general_dominance(xn, stat_fun)
+  gd <- general_dominance(xn, stat_fun, progress = progress)
+  approx_weights <- any(grepl("separation", notices))
+  if (approx_weights) notices <- c(notices, WEIGHTS_APPROX_NOTE)
   lmg <- NULL
   if (kind == "OLS" && length(xn) >= 2 && requireNamespace("relaimpo", quietly = TRUE)) {
     lmg <- tryCatch(relaimpo::calc.relimp(m, type = "lmg", rela = TRUE)@lmg, error = function(e) NULL)
@@ -137,7 +139,7 @@ fit_tree_vars_model <- function(prep, train_rows, vars, event = NULL, other_sets
   }
   list(model = m, kind = kind, stat_name = stat_name, vars = attr(d, "orig_names")[-1], xnames = xn,
        yname = yname, data = d, fit = fit, set_fit = set_fit, weights = w, total = total,
-       notices = notices, coef = coef_table(kind, m), vif = vif_table(d, yname), y_orig = prep$y,
+       notices = notices, approx_weights = approx_weights, coef = coef_table(kind, m), vif = vif_table(d, yname), y_orig = prep$y,
        levels = if (kind == "OLS") NULL else levels(d[[yname]]))
 }
 
@@ -199,3 +201,5 @@ vif_table <- function(d, yname) {
   }, numeric(1))
   data.frame(Term = colnames(X), VIF = v, stringsAsFactors = FALSE)
 }
+
+WEIGHTS_APPROX_NOTE <- "The relative weights are approximate: treat differences of less than about 1 percentage point between bars as noise."
