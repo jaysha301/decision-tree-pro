@@ -1,0 +1,211 @@
+# Decision Tree Pro: page layout. Every control carries a glossary tooltip.
+
+app_theme <- function() {
+  bslib::bs_theme(version = 5, bg = "#FFFFFF", fg = "#333333", primary = "#1F3A5F", secondary = "#5F6368",
+                  success = "#1F3A5F", info = "#1F3A5F", warning = "#8A5A00", danger = "#A4262C",
+                  base_font = bslib::font_collection("-apple-system", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", "sans-serif"),
+                  "border-color" = "#D0D4D9", "body-secondary-color" = "#5F6368", "font-size-base" = "0.95rem")
+}
+
+asset_tags <- function() {
+  if (exists("INLINE_CSS", inherits = TRUE)) htmltools::tagList(htmltools::tags$style(htmltools::HTML(INLINE_CSS)), htmltools::tags$script(htmltools::HTML(INLINE_JS)))
+  else htmltools::tagList(htmltools::tags$link(rel = "stylesheet", href = "app.css"), htmltools::tags$script(src = "app.js"))
+}
+
+tab_data <- function() {
+  bslib::nav_panel("1 Data", value = "data",
+    bslib::layout_columns(col_widths = c(4, 8),
+      htmltools::tags$div(
+        gcard("Load data", "upload",
+          tinput(shiny::fileInput("upload", lab("Upload a CSV", "upload"), accept = c(".csv", ".txt", "text/csv"), buttonLabel = "Upload CSV", placeholder = "No file yet"), "upload"),
+          tinput(shiny::selectInput("sample", lab("Or pick a sample dataset", "sample"), choices = sample_choices()), "sample"),
+          pbtn("load_sample", "Load sample", "sample", "\u21e9"),
+          shiny::uiOutput("data_notes")),
+        gcard("Outcome", "y_var",
+          tinput(shiny::selectInput("y_var", lab("Dependent variable (Y)", "y_var"), choices = NULL), "y_var"),
+          shiny::uiOutput("y_type_line"),
+          tinput(shiny::selectInput("event_level", lab("Event level", "event_level"), choices = NULL), "event_level"),
+          tinput(shiny::checkboxInput("lump", lab("Lump rare levels of 50+ level predictors into Other", "lump"), TRUE), "lump")),
+        gcard("Ordinal level order", "level_order",
+          tinput(shiny::selectInput("order_col", lab("Ordinal column", "level_order"), choices = NULL), "level_order"),
+          shiny::uiOutput("order_list"))),
+      htmltools::tags$div(
+        gcard("Column roles and modeling types", "modeling_type", shiny::uiOutput("spec_table")),
+        gcard("Preview (first 100 rows)", "data_column", DT::DTOutput("preview")))))
+}
+
+tab_partition <- function() {
+  bslib::nav_panel("2 Partition", value = "partition",
+    bslib::layout_columns(col_widths = c(4, 8),
+      gcard("Partition settings", "partition",
+        tinput(shiny::radioButtons("part_mode", lab("Method", "partition_mode"), c("Random split" = "random", "Use a column in my file" = "column", "No partition (in-sample only)" = "off")), "partition_mode"),
+        shiny::conditionalPanel("input.part_mode == 'random'",
+          tinput(shiny::sliderInput("test_pct", lab("Test %", "test_pct"), min = 10, max = 50, value = 30, step = 5), "test_pct"),
+          tinput(shiny::checkboxInput("add_valid", lab("Add a Validation set", "add_validation"), FALSE), "add_validation"),
+          shiny::conditionalPanel("input.add_valid", tinput(shiny::sliderInput("valid_pct", lab("Validation %", "valid_pct"), min = 10, max = 40, value = 20, step = 5), "valid_pct")),
+          tinput(shiny::checkboxInput("stratify", lab("Stratify by Y", "stratify"), TRUE), "stratify"),
+          tinput(shiny::numericInput("seed", lab("Seed", "seed"), value = 1, min = 1, step = 1), "seed")),
+        shiny::conditionalPanel("input.part_mode == 'column'", tinput(shiny::selectInput("part_col", lab("Validation column (0/1/2)", "partition_mode"), choices = NULL), "partition_mode")),
+        tinput(shiny::numericInput("kfold", lab("K for cross-validation (Go without Validation)", "kfold"), value = 5, min = 3, max = 10, step = 1), "kfold"),
+        pbtn("apply_part", "Apply partition", "apply_partition", "\u21bb"),
+        shiny::uiOutput("part_status")),
+      htmltools::tags$div(
+        shiny::uiOutput("set_cards"),
+        gcard("Predictor distributions by set", "partition", DT::DTOutput("x_by_set")),
+        gcard("Rows by set", "set_col",
+          htmltools::tags$div(class = "row-actions",
+            tinput(shiny::selectInput("set_filter", lab("Show set", "set_col"), c("All", SET_NAMES)), "set_col"),
+            tip(shiny::downloadButton("dl_train", "Training.csv", class = "btn-outline-primary btn-lg-touch"), "set_download"),
+            tip(shiny::downloadButton("dl_valid", "Validation.csv", class = "btn-outline-primary btn-lg-touch"), "set_download"),
+            tip(shiny::downloadButton("dl_test", "Test.csv", class = "btn-outline-primary btn-lg-touch"), "set_download"),
+            tip(shiny::downloadButton("dl_all", "All rows + Set", class = "btn-outline-primary btn-lg-touch"), "set_download")),
+          DT::DTOutput("set_rows")))))
+}
+
+tab_tree <- function() {
+  bslib::nav_panel("3 Tree", value = "tree",
+    bslib::layout_sidebar(
+      sidebar = bslib::sidebar(width = 300, open = "desktop", title = "Tree settings",
+        tinput(shiny::selectInput("criterion", lab("Split criterion", "criterion"), c("LogWorth" = "logworth")), "criterion"),
+        tinput(shiny::numericInput("min_size", lab("Minimum size split", "min_size"), 5, min = 1, step = 1), "min_size"),
+        tinput(shiny::numericInput("max_depth", lab("Maximum depth", "max_depth"), 6, min = 1, max = 15, step = 1), "max_depth"),
+        tinput(shiny::numericInput("min_logworth", lab("Minimum LogWorth", "min_logworth"), 2, min = 0, step = 0.5), "min_logworth"),
+        tinput(shiny::textInput("search_var", lab("Find a variable", "search"), placeholder = "e.g. age"), "search")),
+      htmltools::tags$div(class = "action-bar",
+        pbtn("btn_split", "Split", "split", "\u2442"), pbtn("btn_prune", "Prune", "prune", "\u2702"),
+        pbtn("btn_go", "Go", "go", "\u25b6"),
+        sbtn("btn_undo", "Undo", "undo"), sbtn("btn_redo", "Redo", "redo"), sbtn("btn_reset", "Reset", "reset")),
+      htmltools::tags$div(class = "node-bar", shiny::uiOutput("sel_label", inline = TRUE),
+        sbtn("btn_split_here", "Split Best", "split_best"), sbtn("btn_split_specific", "Split Specific\u2026", "split_specific"),
+        sbtn("btn_prune_below", "Prune Below", "prune_below"), sbtn("btn_lock", "Lock / Unlock", "lock")),
+      shiny::uiOutput("go_status"),
+      gcard("Leaf graph", "leaf_graph", plotly::plotlyOutput("leaf_plot", height = "260px")),
+      gcard("Tree", "node", htmltools::tags$div(class = "tree-scroll", shiny::uiOutput("tree_html"))),
+      bslib::layout_columns(col_widths = c(5, 7),
+        gcard("Selected node", "rule", shiny::uiOutput("node_readout")),
+        gcard("Candidates at the selected node", "candidates", DT::DTOutput("cand_table"),
+              tip(shiny::downloadButton("dl_cand", "Candidates CSV", class = "btn-outline-primary btn-lg-touch"), "candidates")))))
+}
+
+tab_report <- function() {
+  bslib::nav_panel("4 Model report", value = "report",
+    shiny::uiOutput("summary_card"),
+    bslib::layout_columns(col_widths = c(6, 6),
+      gcard("Fit by set (in-sample next to held-out)", "metric", DT::DTOutput("metrics_table")),
+      gcard("Split history", "split_history", plotly::plotlyOutput("hist_plot", height = "300px"))),
+    shiny::uiOutput("report_body"),
+    bslib::layout_columns(col_widths = c(6, 6),
+      gcard("Column contributions", "column_contrib", plotly::plotlyOutput("contrib_plot", height = "300px")),
+      gcard("Leaf report", "leaf_report", DT::DTOutput("leaf_table"))),
+    gcard("Exports", "export_rules", htmltools::tags$div(class = "row-actions",
+      tip(shiny::downloadButton("dl_leaves", "Leaf report CSV", class = "btn-outline-primary btn-lg-touch"), "leaf_report"),
+      tip(shiny::downloadButton("dl_nodes", "Node rules CSV", class = "btn-outline-primary btn-lg-touch"), "rule"),
+      tip(shiny::downloadButton("dl_preds", "Predictions CSV", class = "btn-outline-primary btn-lg-touch"), "predictions_download"),
+      tip(shiny::downloadButton("dl_rcode", "Rules as R code", class = "btn-outline-primary btn-lg-touch"), "export_rules"),
+      tip(shiny::downloadButton("dl_sql", "Rules as SQL", class = "btn-outline-primary btn-lg-touch"), "export_rules"))))
+}
+
+tab_score <- function() {
+  bslib::nav_panel("5 Score", value = "score",
+    bslib::layout_columns(col_widths = c(4, 8),
+      gcard("Score a new file", "score_upload",
+        tinput(shiny::fileInput("score_file", lab("Upload rows to score", "score_upload"), accept = c(".csv", ".txt"), buttonLabel = "Upload CSV"), "score_upload"),
+        shiny::uiOutput("score_required"),
+        shiny::uiOutput("score_map"),
+        tinput(shiny::checkboxInput("include_probs", lab("Include probabilities", "include_probs"), TRUE), "include_probs"),
+        pbtn("btn_score", "Score", "score_upload", "\u2713"),
+        tip(shiny::downloadButton("dl_scored", "Download scored CSV", class = "btn-primary btn-lg-touch"), "score_download")),
+      htmltools::tags$div(shiny::uiOutput("score_summary"),
+        gcard("Scored rows", "predicted", DT::DTOutput("score_table")))))
+}
+
+tab_model <- function() {
+  bslib::nav_panel("6 Tree-variables model", value = "model",
+    bslib::layout_columns(col_widths = c(3, 9),
+      gcard("Model variables", "tv_vars",
+        tinput(shiny::checkboxGroupInput("tv_vars", lab("Variables (default: the tree's split variables)", "tv_vars"), choices = NULL), "tv_vars"),
+        pbtn("btn_refit", "Refit", "refit", "\u21bb"),
+        shiny::uiOutput("tv_badge")),
+      htmltools::tags$div(
+        shiny::uiOutput("tv_notices"),
+        bslib::layout_columns(col_widths = c(5, 7),
+          gcard("Fit by set", "tv_model", DT::DTOutput("tv_fit")),
+          gcard("Relative weights (% of total)", "weights", plotly::plotlyOutput("weights_plot", height = "300px"), shiny::uiOutput("weights_readout"))))),
+    gcard("Prediction profiler", "profiler",
+      htmltools::tags$div(class = "prof-controls",
+        tinput(shiny::checkboxInput("prof_ci", lab("Confidence band", "ci_band"), TRUE), "ci_band"),
+        tinput(shiny::checkboxInput("prof_pi", lab("Prediction band", "pi_band"), FALSE), "pi_band"),
+        tinput(shiny::checkboxInput("prof_points", lab("Data points", "data_points"), FALSE), "data_points"),
+        tinput(shiny::checkboxInput("prof_color", lab("Colorize by importance", "colorize"), TRUE), "colorize"),
+        sbtn("prof_reset", "Reset", "profiler_reset"),
+        tinput(shiny::numericInput("prof_row", lab("Row", "set_row"), 1, min = 1, step = 1, width = "110px"), "set_row"),
+        sbtn("prof_setrow", "Set to row", "set_row"),
+        tinput(shiny::textInput("scen_name", lab("Scenario name", "remember"), "Scenario 1", width = "160px"), "remember"),
+        sbtn("prof_remember", "Remember settings", "remember")),
+      tinput(shiny::checkboxGroupInput("prof_lock", lab("Lock factors", "profiler_lock"), choices = NULL, inline = TRUE), "profiler_lock"),
+      shiny::uiOutput("prof_prediction"),
+      shiny::uiOutput("prof_grid")),
+    bslib::layout_columns(col_widths = c(6, 6),
+      gcard("Scenarios", "scenarios", DT::DTOutput("scen_table"),
+            tip(shiny::downloadButton("dl_scen", "Scenarios CSV", class = "btn-outline-primary btn-lg-touch"), "scenarios")),
+      gcard("Coefficients and VIF", "coef", DT::DTOutput("coef_table"), DT::DTOutput("vif_table"))))
+}
+
+tab_help <- function() {
+  bslib::nav_panel("7 Help", value = "help",
+    htmltools::tags$div(class = "help-wrap",
+      htmltools::tags$h3("Decision Tree Pro ", htmltools::tags$small(paste0("v", APP_VERSION))),
+      htmltools::tags$p("Grow JMP-style classification and regression trees on any CSV, check them honestly on held-out rows, score new files, and see the tree's variables in a regression with relative weights and a prediction profiler."),
+      htmltools::tags$h4("How to use each tab"),
+      htmltools::tags$ol(
+        htmltools::tags$li(htmltools::tags$b("Data: "), "upload a CSV or load a sample, choose Y, and check each column's modeling type. Your type choice decides the tree: Continuous Y gives a regression tree, any other type a classification tree."),
+        htmltools::tags$li(htmltools::tags$b("Partition: "), "by default 70% Training and 30% Test, stratified, seed 1. Add a Validation set if you want Go to use it."),
+        htmltools::tags$li(htmltools::tags$b("Tree: "), "Split, Prune and Go, or select a node and use Split Best, Split Specific, Prune Below or Lock. Each node shows n for Training and, in grey, the other sets."),
+        htmltools::tags$li(htmltools::tags$b("Model report: "), "every metric for Training next to Validation/Test, with n."),
+        htmltools::tags$li(htmltools::tags$b("Score: "), "upload new rows and download predictions."),
+        htmltools::tags$li(htmltools::tags$b("Tree-variables model: "), "a regression on the tree's variables, the relative weights and the prediction profiler.")),
+      htmltools::tags$h4("Method notes"),
+      htmltools::tags$ul(
+        htmltools::tags$li("LogWorth = -log10(m x p), where p is the F-test (regression) or chi-square G^2 test (classification) p-value of the split and m is the number of cuts or level groupings tried for that variable at that node. This is JMP-like, not identical to JMP."),
+        htmltools::tags$li("Missing predictor values go to the child that gives the better split, shown as (or missing). Unseen categories when scoring go down the larger branch and are flagged."),
+        htmltools::tags$li("Go grows the tree on Training, then picks the number of splits with the best Validation R-square, or the best mean 5-fold cross-validated R-square on Training when there is no Validation set. The Test set is never used to choose anything."),
+        htmltools::tags$li("Classification Prob values are (count + overall share) / (n + 1), as in JMP, so they are never exactly 0 or 1."),
+        htmltools::tags$li("Relative weights: LMG (relaimpo) for OLS; general dominance of McFadden pseudo-R-square for logistic, multinomial and proportional-odds models. Nominal predictors count as one variable. Ordinal predictors enter as scores 1..k."),
+        htmltools::tags$li("Profiler bands: OLS has confidence and prediction bands; binary logistic has a confidence band computed on the log-odds scale; multinomial and ordinal models have no bands in v1.0.")),
+      htmltools::tags$h4("Privacy"),
+      htmltools::tags$p("Uploaded data stays in your browser session on the server running the app and is discarded when you close it. Nothing is saved or sent elsewhere."),
+      htmltools::tags$h4("Sample data"),
+      htmltools::tags$ul(
+        htmltools::tags$li("IBM HR Analytics Employee Attrition: a fictional (synthetic) sample published by IBM; CC0 via Kaggle."),
+        htmltools::tags$li("Palmer penguins: Horst, Hill & Gorman (2020), CC0."),
+        htmltools::tags$li("Concrete Compressive Strength: Yeh (1998), UCI Machine Learning Repository, CC BY 4.0."),
+        htmltools::tags$li("Wine Quality (red): Cortez et al. (2009), UCI Machine Learning Repository, CC BY 4.0."),
+        htmltools::tags$li("Diamonds: a 5,000-row random sample (seed 1) of ggplot2::diamonds, MIT license."),
+        htmltools::tags$li("Edge-case file: synthetic, generated for testing.")),
+      htmltools::tags$h4("Glossary"),
+      htmltools::tags$p("These are the same definitions shown in the tooltips throughout the app."),
+      glossary_ui(),
+      htmltools::tags$h4("Changelog"),
+      htmltools::tags$p(paste0("v", APP_VERSION, " (2026-11-29): first release."))))
+}
+
+app_ui <- function() {
+  bslib::page_navbar(
+    title = htmltools::tags$span(class = "brand", "Decision Tree Pro"),
+    id = "tabs", theme = app_theme(), fillable = FALSE, lang = "en",
+    header = htmltools::tagList(plotly_static_deps(), htmltools::tags$head(htmltools::tags$meta(name = "viewport", content = "width=device-width, initial-scale=1"), asset_tags()),
+                                htmltools::tags$div(class = "badge-row", shiny::uiOutput("type_badge", inline = TRUE))),
+    tab_data(), tab_partition(), tab_tree(), tab_report(), tab_score(), tab_model(), tab_help())
+}
+
+# Load plotly's scripts once at startup. Its typedarray polyfill throws in modern
+# browsers, so a no-op dependency with the same name and version takes its place.
+plotly_static_deps <- function() {
+  deps <- htmltools::findDependencies(plotly::plot_ly(type = "scatter", mode = "markers"))
+  ta <- Filter(function(d) d$name == "typedarray", deps)
+  deps <- Filter(function(d) d$name != "typedarray", deps)
+  ver <- if (length(ta)) ta[[1]]$version else "0.1"
+  noop <- htmltools::htmlDependency("typedarray", ver, src = c(href = "empty"), script = "typedarray.js")
+  if (exists("INLINE_CSS", inherits = TRUE)) noop <- htmltools::htmlDependency("typedarray", ver, src = c(file = tempdir()), head = "<script>/* no-op */</script>")
+  htmltools::attachDependencies(htmltools::tags$span(), c(list(noop), deps))
+}

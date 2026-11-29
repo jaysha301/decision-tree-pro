@@ -1,0 +1,28 @@
+# Headless-browser helpers (chromote) for the UI acceptance checks and screenshots.
+suppressMessages(library(chromote))
+Sys.setenv(CHROMOTE_CHROME = Sys.getenv("CHROMOTE_CHROME", unset = Sys.which("google-chrome")))
+ui_open <- function(url, width = 1366, height = 768, mobile = FALSE) {
+  b <- ChromoteSession$new(width = width, height = height, mobile = mobile)
+  b$Runtime$enable()
+  errs <- new.env(); errs$list <- character(0)
+  b$Runtime$exceptionThrown(callback = function(m) errs$list <- c(errs$list, paste(m$exceptionDetails$text, m$exceptionDetails$exception$description, m$exceptionDetails$url, m$exceptionDetails$lineNumber)), wait_ = FALSE)
+  b$Page$navigate(url); b$Page$loadEventFired(wait_ = TRUE)
+  attr(b, "errs") <- errs
+  ui_wait_idle(b, 8)
+  b
+}
+js <- function(b, code) b$Runtime$evaluate(code, returnByValue = TRUE, awaitPromise = TRUE)$result$value
+ui_wait_idle <- function(b, min_s = 1, max_s = 60) {
+  Sys.sleep(min_s); t0 <- Sys.time()
+  while (as.numeric(Sys.time() - t0, units = "secs") < max_s) {
+    busy <- js(b, "document.documentElement.classList.contains('shiny-busy') || Array.from(document.querySelectorAll('.recalculating')).some(e=>e.offsetParent!==null)")
+    if (isFALSE(busy)) { Sys.sleep(0.4); if (isFALSE(js(b, "document.documentElement.classList.contains('shiny-busy')"))) return(invisible(TRUE)) }
+    Sys.sleep(0.3)
+  }
+  invisible(FALSE)
+}
+set_input <- function(b, id, value) { js(b, sprintf("Shiny.setInputValue('%s', %s, {priority:'event'})", id, jsonlite::toJSON(value, auto_unbox = TRUE))); ui_wait_idle(b) }
+click <- function(b, id) { js(b, sprintf("document.getElementById('%s').click()", id)); ui_wait_idle(b) }
+tab <- function(b, value) { js(b, sprintf("document.querySelector('a[data-value=\"%s\"]').click()", value)); ui_wait_idle(b, 1.5) }
+shot <- function(b, file) { b$screenshot(file, selector = "html", cliprect = NULL, show = FALSE) }
+load_sample <- function(b, key) { js(b, sprintf("var s=$('#sample')[0].selectize; s.setValue('%s');", key)); ui_wait_idle(b); click(b, "load_sample"); ui_wait_idle(b, 2) }
