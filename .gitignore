@@ -1,0 +1,11 @@
+rsconnect/
+.Rproj.user/
+.Renviron
+.Rhistory
+.RData
+*.dcf
+.env
+*.pem
+*.key
+credentials*
+local/
