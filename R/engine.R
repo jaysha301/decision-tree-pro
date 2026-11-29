@@ -159,13 +159,17 @@ best_split_var <- function(ctx, rows, v) {
   sc <- score_with_missing(ctx, L, tot, M)
   if (!any(sc$ok)) return(NULL)
   mcount <- sum(sc$ok)
+  # Nominal X with more than 12 levels: only L-1 cuts of the outcome-ordered levels are
+  # scored, but ordering by the outcome is itself a search over all groupings, so the
+  # adjustment uses m = 2^(L-1) - 1 as on the exact path (computed in log10).
+  log10m <- if (!numeric_like && Lk > 12L) (Lk - 1) * log10(2) + log10(1 - 2^(-(Lk - 1))) else log10(mcount)
   key <- if (ctx$settings$criterion == "gini") sc$gini else sc$stat
   key[!sc$ok] <- -Inf
   j <- which.max(key)
-  lw <- -(sc$log10p[j] + log10(mcount))
+  lw <- -(sc$log10p[j] + log10m)
   lw <- if (is.finite(lw)) min(max(lw, 0), LOGWORTH_CAP) else LOGWORTH_CAP
   sp <- list(var = v, xtype = xt, logworth = lw, stat = sc$stat[j], gini = sc$gini[j],
-             miss_left = sc$miss_left[j], has_missing = M$n > 0, n_candidates = mcount,
+             miss_left = sc$miss_left[j], has_missing = M$n > 0, n_missing = M$n, n_candidates = mcount, log10m = log10m,
              nL = sc$nL[j], nR = tot$n - sc$nL[j])
   if (numeric_like) {
     sp$kind <- "cut"; sp$cut <- cuts[j]
@@ -230,7 +234,7 @@ specific_split <- function(ctx, rows, v, cut = NULL, left_levels = NULL) {
   if (sc$nL[1] == 0 || sc$nL[1] == tot$n) stop("That split leaves one side empty.")
   lw <- -(sc$log10p[1]); lw <- if (is.finite(lw)) min(max(lw, 0), LOGWORTH_CAP) else LOGWORTH_CAP
   sp <- list(var = v, xtype = xt, logworth = lw, stat = sc$stat[1], gini = sc$gini[1],
-             miss_left = sc$miss_left[1], has_missing = M$n > 0, n_candidates = 1L,
+             miss_left = sc$miss_left[1], has_missing = M$n > 0, n_missing = M$n, n_candidates = 1L,
              nL = sc$nL[1], nR = tot$n - sc$nL[1], user = TRUE)
   if (xt %in% c("Continuous", "Ordinal")) { sp$kind <- "cut"; sp$cut <- cut } else sp$kind <- "set"
   if (xt != "Continuous") {
@@ -248,7 +252,7 @@ fmt_num <- function(z) {
 }
 
 split_rules <- function(sp) {
-  ml <- if (isTRUE(sp$has_missing)) " (or missing)" else ""
+  ml <- if (isTRUE(sp$has_missing)) paste0(" (or missing", if (!is.null(sp$n_missing)) paste0(", n = ", format(sp$n_missing, big.mark = ",")), ")") else ""
   if (sp$kind == "cut" && sp$xtype == "Continuous") {
     l <- paste0(sp$var, " < ", fmt_num(sp$cut)); r <- paste0(sp$var, " >= ", fmt_num(sp$cut))
   } else {

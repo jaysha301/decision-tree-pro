@@ -10,8 +10,8 @@ system2("Rscript", c("-e", shQuote(sprintf("shiny::runApp('%s', port=%d, launch.
 url <- sprintf("http://localhost:%d", port)
 for (i in 1:60) { ok <- tryCatch({ suppressWarnings(readLines(url, n = 1)); TRUE }, error = function(e) FALSE); if (ok) break; Sys.sleep(0.5) }
 on.exit(system(sprintf("pkill -f 'port=%d'", port)), add = TRUE)
-dir.create("screenshots", showWarnings = FALSE)
-SS <- function(b, name) shot(b, file.path("screenshots", paste0(tag, name, ".png")))
+SHOT_DIR <- Sys.getenv("DTP_SHOT_DIR", "test_output/screenshots"); dir.create(SHOT_DIR, showWarnings = FALSE, recursive = TRUE)
+SS <- function(b, name) shot(b, file.path(SHOT_DIR, paste0(tag, name, ".png")))
 badge <- function(b) js(b, "(document.getElementById('tree-type-badge')||{}).innerText || ''")
 splits <- function(b) as.integer(js(b, "(document.querySelector('.tree-root')||{dataset:{}}).dataset.splits || -1"))
 visible_errors <- function(b) js(b, "Array.from(document.querySelectorAll('.shiny-output-error')).filter(e=>e.offsetParent!==null && !e.classList.contains('shiny-output-error-validation')).map(e=>e.id+': '+e.innerText).join(' | ')")
@@ -19,13 +19,26 @@ raw_err_text <- function(b) js(b, "/Error in |Error: |object '.*' not found|subs
 
 gl_keys <- jsonlite::toJSON(GLOSSARY$key)
 tooltip_audit_js <- sprintf("(function(){ var keys = new Set(%s); var bad = []; var n = 0;
-  var sel = 'input:not([type=hidden]), select, textarea, button, a.btn, th, .html-widget, .gcard, .set-card, .nbox .nlab, #metrics_table td:first-child, .prof-cell';
+  var sel = 'input:not([type=hidden]), select, textarea, button, a.btn, th, .html-widget, .gcard, .set-card, .nbox .nlab, #metrics_table td:first-child, #tv_fit td:first-child, .prof-cell';
   document.querySelectorAll(sel).forEach(function(el){
     if (el.offsetParent === null && !el.closest('.tab-pane.active')) return;
     if (el.closest('.modebar') || el.closest('.dataTables_paginate') || el.closest('.dt-paging') || el.closest('.selectize-dropdown') || el.closest('.irs') || el.closest('#glossary')) return;
     if (el.closest('.dataTables_scrollBody') && el.tagName === 'TH') return;
-    var host = el.closest('[data-gloss]'); n++;
-    if (!host || !keys.has(host.getAttribute('data-gloss'))) bad.push((el.id || el.tagName + '.' + (el.className||'').toString().slice(0,30)) + ':' + (el.innerText||'').slice(0,25));
+    // The tooltip must belong to the element itself: its own data-gloss, its own input container or label,
+    // or a wrapper that holds no other visible control or chart. A shared ancestor card does not count.
+    if (el.matches('.html-widget.datatables')) return;   // a table is covered by its own header cells, each audited below
+    var host = el.closest('[data-gloss]'); n++; var own = false;
+    if (el.matches('.html-widget')) {   // a chart: its own card, which must hold no other chart
+      var card = el.closest('.gcard, .prof-cell');
+      if (card && card.hasAttribute('data-gloss') && card.querySelectorAll('.html-widget').length === 1) { host = card; own = true; }
+    } else if (host) {
+      if (host === el) own = true;
+      else if (el.tagName === 'TH' || el.matches('#metrics_table td, #tv_fit td, .nbox .nlab, .gcard, .set-card, .prof-cell')) own = false;
+      else if (host.matches('.shiny-input-container, .form-group, label')) own = true;
+      else own = Array.from(host.querySelectorAll('input:not([type=hidden]), select, textarea, button, a.btn, .html-widget')).filter(function(x){ return x.offsetParent !== null; }).length <= 1;
+      if (!own && el.id) { var lb = Array.from(document.querySelectorAll('label[data-gloss]')).find(function(l){ return l.htmlFor === el.id; }); if (lb) { host = lb; own = true; } }
+    }
+    if (!host || !own || !keys.has(host.getAttribute('data-gloss'))) bad.push((el.id || el.tagName + '.' + (el.className||'').toString().slice(0,30)) + ':' + (el.innerText||'').slice(0,25));
   });
   return JSON.stringify({n: n, bad: bad.slice(0, 15), nbad: bad.length}); })()", gl_keys)
 audit <- function(b, where) {
@@ -116,5 +129,5 @@ SS(m, "phone_6_model"); audit(m, "phone Tab 6")
 chk("AT17", "no raw R error text (phone)", !isTRUE(raw_err_text(m)) && !nzchar(visible_errors(m)), visible_errors(m))
 chk("AT17", "no browser console errors (phone)", length(attr(m, "errs")$list) == 0, paste(attr(m, "errs")$list, collapse = " | "))
 m$close()
-write_results(file.path("docs", paste0("at_ui_results", if (nzchar(tag)) paste0("_", sub("_$", "", tag)) else "", ".csv")))
+write_results(file.path(Sys.getenv("DTP_TEST_OUT", "test_output"), paste0("at_ui_results", if (nzchar(tag)) paste0("_", sub("_$", "", tag)) else "", ".csv")))
 cat(sprintf("\nUI checks: %d pass, %d fail\n", sum(AT$res$pass), sum(!AT$res$pass)))

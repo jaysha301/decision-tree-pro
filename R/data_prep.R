@@ -159,7 +159,7 @@ prepare_model_data <- function(df, spec, y_var, levels_map = list(), lump = TRUE
   if (y_type != "Continuous") {
     k <- length(levs[[y_var]])
     if (k < 2L) stop("Y has only one class after dropping missing values.")
-    if (y_type == "Nominal" && k > 20L) stop(sprintf("Y has %d classes; the limit for a classification tree is 20.", k))
+    if (y_type %in% c("Nominal", "Ordinal") && k > 20L) stop(sprintf("Y has %d classes; the limit for a classification tree is 20.", k))
     if (y_type == "Binary" && k != 2L) { y_type <- "Nominal"; notes <- c(notes, "Y has more than 2 classes, so it is treated as Nominal.") }
   }
   list(data = data, y = y_var, x_vars = x_vars, kept = which(keep), types = types[c(y_var, x_vars)],

@@ -51,7 +51,7 @@ try_chk("AT3", "edge-case file", {
   chk("AT3", "120-level column (unlumped) still splits within 3 s", !is.null(sp) && tm < 3, sprintf("%.2f s", tm))
   ss <- specific_split(ctx, seq_len(nrow(pr$data)), "usage_share", cut = 0.5)
   r <- split_rules(ss)
-  chk("AT3", "missing X shows '(or missing)' on the rule", grepl("(or missing)", paste(r$left, r$right), fixed = TRUE), paste(r$left, "|", r$right))
+  chk("AT3", "missing X shows '(or missing, n = k)' on the rule", grepl(sprintf("(or missing, n = %d)", sum(is.na(pr$data$usage_share))), paste(r$left, r$right), fixed = TRUE), paste(r$left, "|", r$right))
   t <- grow_tree(new_tree(ctx, seq_len(nrow(pr$data))), ctx, 5)
   chk("AT3", "no unhandled error growing the edge-case tree", n_splits(t) >= 1)
 })
@@ -287,6 +287,45 @@ try_chk("AT11", "scoring via server", {
   })
 })
 
+# ---- QA B3: LogWorth adjustment for nominal X with more than 12 levels (null simulation) ----
+try_chk("AT5", "30-level noise nominal X: LogWorth >= 2 in under 5% of runs", {
+  hits <- 0; R <- 200; lw <- numeric(R)
+  for (r in seq_len(R)) {
+    set.seed(1000 + r)
+    df <- data.frame(y = sample(c("No", "Yes"), 600, TRUE), x = sample(sprintf("L%02d", 1:30), 600, TRUE), stringsAsFactors = FALSE)
+    spec <- detect_column_types(df); spec$assigned[spec$column == "x"] <- "Nominal"; spec$role[spec$column == "x"] <- "X"
+    pr <- prepare_model_data(df, spec, "y"); cx <- make_ctx(pr)
+    sp <- best_split_var(cx, seq_len(nrow(pr$data)), "x"); lw[r] <- if (is.null(sp)) 0 else sp$logworth
+  }
+  share <- mean(lw >= 2)
+  chk("AT5", "30-level noise nominal X: LogWorth >= 2 in under 5% of 200 null runs (m = 2^(L-1)-1)", share < 0.05, sprintf("%.1f%% of runs; median LogWorth %.2f", 100 * share, stats::median(lw)))
+})
+
+# ---- QA S2/S3/S6/m5 ----
+try_chk("AT15", "QA fixes", {
+  pp <- prep_for(D("penguins.csv"), "species"); s <- split3(pp)
+  tvp <- fit_tree_vars_model(pp, s$tr, c("bill_len", "flipper_len", "island"))
+  chk("AT15", "multinomial quasi-separation shows a visible notice", any(grepl("separation", tvp$notices)), paste(tvp$notices, collapse = " "))
+  v2 <- c("bill_dep", "body_mass", "sex"); ta <- fit_tree_vars_model(pp, s$tr, v2); tb <- fit_tree_vars_model(pp, s$tr, rev(v2))
+  d2 <- model_frame_tv(pp, s$tr, v2, NULL)
+  m <- nnet::multinom(species ~ ., data = d2, trace = FALSE, maxit = 20000, reltol = 1e-14, abstol = 1e-14); m0 <- nnet::multinom(species ~ 1, data = d2, trace = FALSE)
+  mcf <- 1 - as.numeric(stats::logLik(m)) / as.numeric(stats::logLik(m0))
+  chk("AT13", "multinomial McFadden matches a tightly converged independent fit and does not depend on term order (1e-6)", abs(ta$total - mcf) < 1e-6 && abs(ta$total - tb$total) < 1e-6, sprintf("app %.9f vs %.9f; reversed order diff %.1e", ta$total, mcf, ta$total - tb$total))
+  set.seed(7); df <- data.frame(y = character(600), x = sample(sprintf("L%02d", 1:30), 600, TRUE), stringsAsFactors = FALSE)
+  df$y <- ifelse(stats::runif(600) < ifelse(df$x %in% sprintf("L%02d", 1:15), 0.7, 0.3), "Yes", "No")
+  spec <- detect_column_types(df); spec$assigned[spec$column == "x"] <- "Nominal"; spec$role[spec$column == "x"] <- "X"
+  prs <- prepare_model_data(df, spec, "y"); sps <- best_split_var(make_ctx(prs), seq_len(600), "x")
+  chk("AT5", "30-level nominal X with a real effect still reaches LogWorth >= 2", !is.null(sps) && sps$logworth >= 2, sprintf("LogWorth %.2f", if (is.null(sps)) NA else sps$logworth))
+  nmiss <- sum(!stats::complete.cases(pp$data[s$tr, c("species", "bill_len", "flipper_len", "island")]))
+  chk("AT16", "Tab 6 notice when Training rows with missing values are left out", nmiss == 0 || any(grepl("missing values in the model variables were left out", tvp$notices)), sprintf("%d rows dropped; %s", nmiss, paste(tvp$notices, collapse = " ")))
+  chk("AT22", "Flag and Level headers are mapped; unmapped headers get a key outside the glossary", col_key("Flag") == "small_n" && col_key("Level") == "level" && col_key("NoSuchHeader") == "unmapped" && !("unmapped" %in% GLOSSARY$key) && "separation" %in% GLOSSARY$key)
+  chk("AT22", "plain metric labels", metric_label("RSquare", TRUE) == "R-square (entropy)" && metric_label("BalancedAccuracy") == "Balanced accuracy" && metric_label("LogLoss") == "Log-loss" && all(vapply(c("R-square (entropy)", "Balanced accuracy", "Log-loss", "Misclassification rate"), col_key, "") %in% GLOSSARY$key))
+  chk("AT16", "small-group wording 'Very small group, results unreliable'", startsWith(gloss("small_n"), "Very small group, results unreliable"))
+  df <- data.frame(y = rep(1:25, 8), x = rnorm(200)); spec <- detect_column_types(df); spec$assigned[spec$column == "y"] <- "Ordinal"
+  e <- tryCatch(prepare_model_data(df, spec, "y"), error = function(e) e)
+  chk("AT2", "Ordinal Y above 20 classes is blocked like Nominal", inherits(e, "prep_error") || inherits(e, "error"), class(e)[1])
+})
+
 # ---- AT22 static glossary checks ----
 try_chk("AT22", "glossary static", {
   need <- c("logworth", "g2", "rsquare", "rmse", "auc", "lift", "mcfadden", "nagelkerke", "lmg", "dominance", "ci_band", "pi_band", "training", "test", "validation", "continuous", "binary", "nominal", "ordinal")
@@ -304,5 +343,5 @@ try_chk("AT22", "glossary static", {
   chk("AT22", "Help tab renders every glossary term with identical wording", all(vapply(seq_len(nrow(GLOSSARY)), function(i) grepl(paste0('data-gloss-term="', GLOSSARY$key[i], '"'), html, fixed = TRUE) && grepl(htmltools::htmlEscape(GLOSSARY$definition[i]), html, fixed = TRUE), logical(1))))
 })
 
-write_results("docs/at_engine_results.csv")
+write_results(file.path(Sys.getenv("DTP_TEST_OUT", "test_output"), "at_engine_results.csv"))
 cat(sprintf("\nEngine/server checks: %d pass, %d fail\n", sum(AT$res$pass), sum(!AT$res$pass)))

@@ -72,7 +72,12 @@ table.mini td { padding: 2px 6px; font-size: .88rem; }
 .nbox.onpath { border-color: #7A8CA3; }
 .nbox.sel { border: 3px solid var(--navy); box-shadow: 0 0 0 3px rgba(31,58,95,.15); }
 .nbox.hit { background: #EEF2F7; }
-.nbox.small { border-style: dashed; }
+.nbox.small { border-style: dashed; border-color: #B26B00; }
+.nbox.small.hit, .nbox.small.onpath { background: #FFF8EC; }
+/* m3: Upload is a large primary button */
+.btn-file { background: #1F3A5F; border-color: #1F3A5F; color: #FFFFFF; font-weight: 600; min-height: 44px; display: inline-flex; align-items: center; padding: 0 18px; }
+.btn-file:hover, .btn-file:focus-within { background: #17304F; color: #FFFFFF; }
+.input-group:has(.btn-file) .form-control { min-height: 44px; }
 .nedge { color: var(--navy); font-weight: 700; font-size: .78rem; margin-bottom: 3px; word-break: break-word; }
 .nhead { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; margin-bottom: 3px; }
 .nid { color: var(--muted); font-weight: 600; }
@@ -200,7 +205,7 @@ apply_partition|Apply partition|Partition|Re-draw the sets with these settings. 
 kfold|K-fold cross-validation|Partition|Without a Validation set, Go splits the Training rows into K parts, grows a tree on K-1 parts, checks it on the part left out, and repeats.
 set_download|Download set|Partition|Save the rows of this set as a CSV file.
 n|n (row count)|General|The number of rows a number is based on. Small n means less certainty.
-small_n|Small sample warning|General|Shown when a group has fewer than 30 rows. Treat its numbers with caution; it is never highlighted as a finding.
+small_n|Small sample warning (n<30)|General|Very small group, results unreliable. Shown when a group has fewer than 30 rows; it is never highlighted as a finding.
 tree_type|Tree type|Tree|A regression tree predicts a number (each leaf shows an average). A classification tree predicts a class (each leaf shows class shares).
 split|Split|Tree|Make the single best split available anywhere in the tree.
 prune|Prune|Tree|Remove the most recent split whose two children are leaves.
@@ -215,7 +220,7 @@ lock|Lock|Tree|Protect the selected node: Go and Split will not split it further
 node|Node|Tree|A group of rows defined by the splits above it. Click a node to select it.
 leaf|Leaf|Tree|A node with no further splits. Every row ends in exactly one leaf, which gives its prediction.
 candidates|Candidates|Tree|For the selected node, the best possible split on each predictor, ranked by LogWorth.
-logworth|LogWorth|Tree|How convincing a split is: higher means the difference between the two groups is less likely to be chance. 2 means about a 1-in-100 chance; 3 means 1-in-1,000. It is adjusted for how many cuts were tried.
+logworth|LogWorth|Tree|How convincing a split is: higher means the difference between the two groups is less likely to be chance. 2 means about a 1-in-100 chance; 3 means 1-in-1,000. It is adjusted for how many cuts or groupings of categories were possible.
 g2|G^2|Tree|How much better a split separates the classes, measured in likelihood units. Bigger is a stronger split for a classification tree.
 ss|SS (sum of squares)|Tree|How much a split reduces the spread of Y around the group averages. Bigger is a stronger split for a regression tree.
 gini|Gini|Tree|An alternative way to score splits for classes: how mixed the groups are. A split that makes the groups purer scores higher.
@@ -295,6 +300,8 @@ data_points|Data points|Profiler|Show the Training rows on each chart to see whe
 colorize|Colorize by importance|Profiler|Shade each chart by its variable\'s relative weight; darker means more important.
 extrapolation|Extrapolation warning|Profiler|The current settings are far from the Training data (leverage above 3p/n), so the prediction is less trustworthy.
 scenarios|Scenarios|Profiler|Saved settings with their predictions. Download them as a CSV file.
+separation|Separation|Model|Some rows are predicted perfectly (probability 0 or 1), so the model cannot settle on finite effects. Predictions may still be usable, but coefficients and odds ratios become extreme.
+level|Level|Data|One category of a predictor. For a numeric predictor the row shows its average instead.
 current_value|Current value|Profiler|The setting of this variable used for all the other charts.
 sidebar_toggle|Show or hide settings|General|Open or close the side panel with the tree settings.
 menu|Menu|General|Open the list of tabs (on a small screen).
@@ -352,19 +359,34 @@ COLUMN_KEYS <- c(Metric = "metric", N = "n", n = "n", RSquare = "rsquare", RMSE 
   Set = "set_col", Term = "term", Estimate = "estimate", SE = "se", p = "pvalue", OddsRatio = "odds_ratio", VIF = "vif",
   McFadden = "mcfadden", Nagelkerke = "nagelkerke", AdjRSquare = "adj_rsquare", Predicted = "predicted",
   Leaf_ID = "leaf_id", Leaf_rule = "rule", Unseen_level = "unseen_level", Missing_X = "missing_flag",
-  Weight_pct = "weights", Scenario = "scenarios", Prediction = "predicted", column = "data_column", Column = "data_column",
-  Class = "y_var", Count = "n", Percent = "rate", Actual = "y_var", Leaf_n = "n", Leaf_SD = "sd", Level = "data_column")
+  Weight_pct = "weights", Scenario = "scenarios", Prediction = "predicted",
+  Class = "y_var", Count = "n", Percent = "rate", Actual = "y_var", Leaf_n = "n", Leaf_SD = "sd", Level = "level", Flag = "small_n",
+  `R-square` = "rsquare", `R-square (entropy)` = "rsquare", `Misclassification rate` = "misclass", `Balanced accuracy` = "balanced_accuracy",
+  `Log-loss` = "logloss", `Number of splits` = "splits_count", `Adjusted R-square` = "adj_rsquare", `McFadden pseudo-R-square` = "mcfadden",
+  `Nagelkerke R-square` = "nagelkerke", Row = "n")
 
-col_key <- function(nm) {
-  if (startsWith(nm, "Prob[")) return("prob")
-  k <- COLUMN_KEYS[nm]
-  if (is.na(k)) "data_column" else unname(k)
+METRIC_LABELS <- c(N = "N", RMSE = "RMSE", MAE = "MAE", AICc = "AICc", Misclassification = "Misclassification rate", Accuracy = "Accuracy",
+  BalancedAccuracy = "Balanced accuracy", LogLoss = "Log-loss", AUC = "AUC", Splits = "Number of splits", AdjRSquare = "Adjusted R-square",
+  McFadden = "McFadden pseudo-R-square", Nagelkerke = "Nagelkerke R-square")
+metric_label <- function(m, classification = FALSE) {
+  if (m == "RSquare") return(if (classification) "R-square (entropy)" else "R-square")
+  l <- METRIC_LABELS[m]; if (is.na(l)) m else unname(l)
 }
 
+# data_cols: headers that are the user's own columns (raw data). Anything else must be mapped;
+# an unmapped header gets the key "unmapped", which has no glossary entry, so the AT22 audit fails.
+col_key <- function(nm, data_cols = character(0)) {
+  if (startsWith(nm, "Prob[")) return("prob")
+  if (nm %in% data_cols) return("data_column")
+  k <- COLUMN_KEYS[nm]
+  if (is.na(k)) "unmapped" else unname(k)
+}
+gloss_or_blank <- function(k) { d <- GLOSSARY$definition[match(k, GLOSSARY$key)]; if (is.na(d)) "" else d }
+
 # DT container whose header cells carry glossary tooltips.
-dt_container <- function(cols) {
+dt_container <- function(cols, data_cols = character(0)) {
   htmltools::tags$table(class = "display", htmltools::tags$thead(htmltools::tags$tr(
-    lapply(cols, function(cn) { k <- col_key(cn); htmltools::tags$th(class = "gtip", `data-gloss` = k, `data-bs-title` = gloss(k), cn) }))))
+    lapply(cols, function(cn) { k <- col_key(cn, data_cols); htmltools::tags$th(class = "gtip", `data-gloss` = k, `data-bs-title` = gloss_or_blank(k), cn) }))))
 }
 
 # ---- R/data_prep.R ----
@@ -529,7 +551,7 @@ prepare_model_data <- function(df, spec, y_var, levels_map = list(), lump = TRUE
   if (y_type != "Continuous") {
     k <- length(levs[[y_var]])
     if (k < 2L) stop("Y has only one class after dropping missing values.")
-    if (y_type == "Nominal" && k > 20L) stop(sprintf("Y has %d classes; the limit for a classification tree is 20.", k))
+    if (y_type %in% c("Nominal", "Ordinal") && k > 20L) stop(sprintf("Y has %d classes; the limit for a classification tree is 20.", k))
     if (y_type == "Binary" && k != 2L) { y_type <- "Nominal"; notes <- c(notes, "Y has more than 2 classes, so it is treated as Nominal.") }
   }
   list(data = data, y = y_var, x_vars = x_vars, kept = which(keep), types = types[c(y_var, x_vars)],
@@ -763,13 +785,17 @@ best_split_var <- function(ctx, rows, v) {
   sc <- score_with_missing(ctx, L, tot, M)
   if (!any(sc$ok)) return(NULL)
   mcount <- sum(sc$ok)
+  # Nominal X with more than 12 levels: only L-1 cuts of the outcome-ordered levels are
+  # scored, but ordering by the outcome is itself a search over all groupings, so the
+  # adjustment uses m = 2^(L-1) - 1 as on the exact path (computed in log10).
+  log10m <- if (!numeric_like && Lk > 12L) (Lk - 1) * log10(2) + log10(1 - 2^(-(Lk - 1))) else log10(mcount)
   key <- if (ctx$settings$criterion == "gini") sc$gini else sc$stat
   key[!sc$ok] <- -Inf
   j <- which.max(key)
-  lw <- -(sc$log10p[j] + log10(mcount))
+  lw <- -(sc$log10p[j] + log10m)
   lw <- if (is.finite(lw)) min(max(lw, 0), LOGWORTH_CAP) else LOGWORTH_CAP
   sp <- list(var = v, xtype = xt, logworth = lw, stat = sc$stat[j], gini = sc$gini[j],
-             miss_left = sc$miss_left[j], has_missing = M$n > 0, n_candidates = mcount,
+             miss_left = sc$miss_left[j], has_missing = M$n > 0, n_missing = M$n, n_candidates = mcount, log10m = log10m,
              nL = sc$nL[j], nR = tot$n - sc$nL[j])
   if (numeric_like) {
     sp$kind <- "cut"; sp$cut <- cuts[j]
@@ -834,7 +860,7 @@ specific_split <- function(ctx, rows, v, cut = NULL, left_levels = NULL) {
   if (sc$nL[1] == 0 || sc$nL[1] == tot$n) stop("That split leaves one side empty.")
   lw <- -(sc$log10p[1]); lw <- if (is.finite(lw)) min(max(lw, 0), LOGWORTH_CAP) else LOGWORTH_CAP
   sp <- list(var = v, xtype = xt, logworth = lw, stat = sc$stat[1], gini = sc$gini[1],
-             miss_left = sc$miss_left[1], has_missing = M$n > 0, n_candidates = 1L,
+             miss_left = sc$miss_left[1], has_missing = M$n > 0, n_missing = M$n, n_candidates = 1L,
              nL = sc$nL[1], nR = tot$n - sc$nL[1], user = TRUE)
   if (xt %in% c("Continuous", "Ordinal")) { sp$kind <- "cut"; sp$cut <- cut } else sp$kind <- "set"
   if (xt != "Continuous") {
@@ -852,7 +878,7 @@ fmt_num <- function(z) {
 }
 
 split_rules <- function(sp) {
-  ml <- if (isTRUE(sp$has_missing)) " (or missing)" else ""
+  ml <- if (isTRUE(sp$has_missing)) paste0(" (or missing", if (!is.null(sp$n_missing)) paste0(", n = ", format(sp$n_missing, big.mark = ",")), ")") else ""
   if (sp$kind == "cut" && sp$xtype == "Continuous") {
     l <- paste0(sp$var, " < ", fmt_num(sp$cut)); r <- paste0(sp$var, " >= ", fmt_num(sp$cut))
   } else {
@@ -1350,8 +1376,12 @@ fit_one <- function(kind, d, yname, xnames) {
   f <- stats::as.formula(paste(yname, "~", rhs))
   if (kind == "OLS") stats::lm(f, data = d)
   else if (kind == "Logistic") stats::glm(f, data = d, family = stats::binomial())
-  else if (kind == "Multinomial") nnet::multinom(f, data = d, trace = FALSE, maxit = 500)
-  else MASS::polr(f, data = d, Hess = TRUE, method = "logistic")
+  else if (kind == "Multinomial") {
+    m <- nnet::multinom(f, data = d, trace = FALSE, maxit = 1000, reltol = 1e-12, abstol = 1e-12)
+    if (m$convergence != 0) m <- nnet::multinom(f, data = d, trace = FALSE, maxit = 10000, reltol = 1e-12, abstol = 1e-12)  # one longer retry
+    m
+  }
+  else MASS::polr(f, data = d, Hess = TRUE, method = "logistic", control = list(reltol = 1e-12, maxit = 1000))
 }
 
 null_loglik <- function(y) { tab <- table(y); tab <- tab[tab > 0]; sum(tab * log(tab / sum(tab))) }
@@ -1375,6 +1405,8 @@ fit_tree_vars_model <- function(prep, train_rows, vars, event = NULL, other_sets
   }
   if (!length(vars)) stop("The tree has no splits yet. Split the tree, or add variables, then Refit.")
   d <- model_frame_tv(prep, train_rows, vars, event)
+  n_drop <- length(train_rows) - nrow(d)
+  if (n_drop > 0) notices <- c(notices, sprintf("%s Training row(s) with missing values in the model variables were left out (model n = %s).", format(n_drop, big.mark = ","), format(nrow(d), big.mark = ",")))
   yname <- names(d)[1]; xn <- names(d)[-1]
   if (nrow(d) < length(xn) + 5) stop("Too few complete Training rows for this model.")
   warn <- character(0)
@@ -1400,6 +1432,11 @@ fit_tree_vars_model <- function(prep, train_rows, vars, event = NULL, other_sets
     if (!m$converged || any(grepl("converge", warn))) notices <- c(notices, "Logistic regression did not converge; the coefficients are unreliable.")
     if (any(grepl("fitted probabilities numerically 0 or 1", warn)) || any(m$fitted.values < 1e-8 | m$fitted.values > 1 - 1e-8))
       notices <- c(notices, "Possible separation: some groups are perfectly predicted, so some coefficients and odds ratios are extreme.")
+  }
+  if (kind %in% c("Multinomial", "Proportional odds")) {
+    if (!is.null(m$convergence) && m$convergence != 0) notices <- c(notices, paste(kind, "fit did not fully converge; the coefficients may be unreliable."))
+    fv <- as.matrix(stats::fitted(m))
+    if (any(apply(fv, 1, max) > 1 - 1e-6)) notices <- c(notices, sprintf("Possible separation: %d Training row(s) are predicted with probability above 0.999999, so some coefficients and odds ratios are extreme.", sum(apply(fv, 1, max) > 1 - 1e-6)))
   }
   stat_name <- if (kind == "OLS") "R-square" else "McFadden pseudo-R-square"
   n <- nrow(d)
@@ -1872,17 +1909,19 @@ tab_help <- function() {
         htmltools::tags$li(htmltools::tags$b("Tree-variables model: "), "a regression on the tree's variables, the relative weights and the prediction profiler.")),
       htmltools::tags$h4("Method notes"),
       htmltools::tags$ul(
-        htmltools::tags$li("LogWorth = -log10(m x p), where p is the F-test (regression) or chi-square G^2 test (classification) p-value of the split and m is the number of cuts or level groupings tried for that variable at that node. This is JMP-like, not identical to JMP."),
-        htmltools::tags$li("Missing predictor values go to the child that gives the better split, shown as (or missing). Unseen categories when scoring go down the larger branch and are flagged."),
+        htmltools::tags$li("LogWorth = -log10(m x p), where p is the F-test (regression) or chi-square G^2 test (classification) p-value of the split and m is the number of cuts or level groupings possible for that variable at that node. For a category variable with L levels m = 2^(L-1) - 1, also above 12 levels where only the L-1 cuts of the outcome-ordered levels are scored, so noise in many-level columns is not reported as significant. This is JMP-like, not identical to JMP."),
+        htmltools::tags$li("Missing predictor values go to the child that gives the better split, shown as (or missing, n = k). Unseen categories when scoring go down the larger branch and are flagged."),
         htmltools::tags$li("Go grows the tree on Training, then picks the number of splits with the best Validation R-square, or the best mean 5-fold cross-validated R-square on Training when there is no Validation set. The Test set is never used to choose anything."),
         htmltools::tags$li("Classification Prob values are (count + overall share) / (n + 1), as in JMP, so they are never exactly 0 or 1."),
         htmltools::tags$li("Relative weights: LMG (relaimpo) for OLS; general dominance of McFadden pseudo-R-square for logistic, multinomial and proportional-odds models. Nominal predictors count as one variable. Ordinal predictors enter as scores 1..k."),
         htmltools::tags$li("Profiler bands: OLS has confidence and prediction bands; binary logistic has a confidence band computed on the log-odds scale; multinomial and ordinal models have no bands in v1.0.")),
+      htmltools::tags$h4("Known limitations / deferred to v1.1"),
+      htmltools::tags$ul(id = "known_limits", lapply(KNOWN_LIMITS, htmltools::tags$li)),
       htmltools::tags$h4("Privacy"),
       htmltools::tags$p("Uploaded data stays in your browser session on the server running the app and is discarded when you close it. Nothing is saved or sent elsewhere."),
       htmltools::tags$h4("Sample data"),
       htmltools::tags$ul(
-        htmltools::tags$li("IBM HR Analytics Employee Attrition: a fictional (synthetic) sample published by IBM; CC0 via Kaggle."),
+        htmltools::tags$li("IBM HR Analytics Employee Attrition: a fictional (synthetic) sample published by IBM; ODbL 1.0 (database) / DbCL 1.0 (contents), as listed on Kaggle."),
         htmltools::tags$li("Palmer penguins: Horst, Hill & Gorman (2020), CC0."),
         htmltools::tags$li("Concrete Compressive Strength: Yeh (1998), UCI Machine Learning Repository, CC BY 4.0."),
         htmltools::tags$li("Wine Quality (red): Cortez et al. (2009), UCI Machine Learning Repository, CC BY 4.0."),
@@ -1916,6 +1955,14 @@ plotly_static_deps <- function() {
   htmltools::attachDependencies(htmltools::tags$span(), c(list(noop), deps))
 }
 
+KNOWN_LIMITS <- c(
+  "Accepted deviation: the picture of the tree itself cannot yet be exported as PNG/SVG (every Plotly chart can, from its toolbar).",
+  "Accepted deviation: missing values in a nominal predictor are not offered as their own group; they go to the better child, and the rule says (or missing, n = k).",
+  "Accepted deviation: ordinal levels are reordered with up/down buttons instead of drag and drop.",
+  "Accepted deviation: node actions use tap-to-select plus an action bar instead of a right-click or long-press menu (the same on desktop and phone).",
+  "Accepted deviation: for a multi-class Y the profiler shows one row of cells per class.",
+  "Deferred to v1.1: animation; goal seeking / optimizer; Shapley values; bootstrap intervals on the weights; calibration plot; tree step-profile in the profiler; extrapolation warning for logistic models; bands for multinomial and ordinal profilers; a Lighthouse accessibility score; a check on a clean R 4.0.x install.")
+
 # ---- R/server.R ----
 # Decision Tree Pro: server logic.
 
@@ -1930,8 +1977,17 @@ sl_layout <- function(p, ...) {
 }
 axis_sl <- function(title, ...) list(title = title, gridcolor = "#EEF0F2", zerolinecolor = LIGHT, linecolor = GREY, ...)
 
-dt_opts <- function(df, page = 10, ...) {
-  DT::datatable(df, container = dt_container(names(df)), rownames = FALSE, selection = "none",
+SMALL_GREYS <- c("#D5D9DE", "#E6E8EB", "#C4C9CF")
+AMBER <- "#B26B00"
+# Metric tables: plain row labels, each with its own glossary tooltip on the label cell.
+metric_dt <- function(df) {
+  DT::datatable(df, container = dt_container(names(df)), rownames = FALSE, selection = "none", options = list(dom = "t", ordering = FALSE, pageLength = 20,
+    rowCallback = DT::JS(sprintf("function(row, data){ var g = %s; var k = g[data[0]]; if(k){ $('td:eq(0)', row).attr('data-gloss', k[0]).attr('data-bs-title', k[1]).addClass('gtip'); } }",
+      jsonlite::toJSON(stats::setNames(lapply(unique(df$Metric), function(m) c(col_key(m), gloss_or_blank(col_key(m)))), unique(df$Metric)), auto_unbox = FALSE)))), class = "compact")
+}
+
+dt_opts <- function(df, page = 10, ..., data_cols = character(0)) {
+  DT::datatable(df, container = dt_container(names(df), data_cols), rownames = FALSE, selection = "none",
                 options = list(pageLength = page, scrollX = TRUE, dom = "tip", ...), class = "compact stripe")
 }
 
@@ -2025,7 +2081,7 @@ app_server <- function(input, output, session) {
       htmltools::tags$tbody(rows)))
   })
 
-  output$preview <- DT::renderDT({ shiny::req(rv$raw); dt_opts(utils::head(rv$raw, 100), 8) })
+  output$preview <- DT::renderDT({ shiny::req(rv$raw); dt_opts(utils::head(rv$raw, 100), 8, data_cols = names(rv$raw)) })
 
   # ---------- modeling frame ----------
   prep <- shiny::reactive({
@@ -2142,9 +2198,8 @@ app_server <- function(input, output, session) {
         }
       }
     }
-    df <- do.call(rbind, rows); names(df)[names(df) == "Flag"] <- "Set"
-    names(df)[ncol(df)] <- "n"
-    dt_opts(df, 8)
+    df <- do.call(rbind, rows)
+    dt_opts(df, 8, data_cols = "Variable")
   })
 
   set_df <- function(which_set) {
@@ -2152,7 +2207,7 @@ app_server <- function(input, output, session) {
     df <- rv$raw[p$kept, , drop = FALSE]; df$Set <- as.character(pt)
     if (which_set == "All") df else df[df$Set == which_set, , drop = FALSE]
   }
-  output$set_rows <- DT::renderDT({ df <- set_df(input$set_filter %||% "All"); df <- df[, c("Set", setdiff(names(df), "Set"))]; dt_opts(df, 8) })
+  output$set_rows <- DT::renderDT({ df <- set_df(input$set_filter %||% "All"); df <- df[, c("Set", setdiff(names(df), "Set"))]; dt_opts(df, 8, data_cols = names(rv$raw)) })
   mk_dl <- function(s, fn) shiny::downloadHandler(filename = fn, content = function(file) utils::write.csv(set_df(s), file, row.names = FALSE))
   output$dl_train <- mk_dl("Training", "Train.csv"); output$dl_valid <- mk_dl("Validation", "Validation.csv")
   output$dl_test <- mk_dl("Test", "Test.csv"); output$dl_all <- mk_dl("All", "All_rows_with_Set.csv")
@@ -2275,7 +2330,7 @@ app_server <- function(input, output, session) {
       body <- if (c0$tree_type == "regression") htmltools::tags$div(class = "nstat", htmltools::tags$span(class = "gtip", `data-gloss` = "mean", `data-bs-title` = gloss("mean"), paste("Mean", fmt_num(s$mean))), " \u00b7 ",
                                                                      htmltools::tags$span(class = "gtip", `data-gloss` = "sd", `data-bs-title` = gloss("sd"), paste("SD", fmt_num(s$sd))))
               else { pr <- leaf_prob(t, id)
-                htmltools::tags$table(class = "ntab", htmltools::tags$tr(htmltools::tags$th(""), htmltools::tags$th(class = "gtip", `data-gloss` = "n", `data-bs-title` = gloss("n"), "Count"),
+                htmltools::tags$table(class = "ntab", htmltools::tags$tr(htmltools::tags$th(class = "gtip", `data-gloss` = "y_var", `data-bs-title` = gloss("y_var"), "Class"), htmltools::tags$th(class = "gtip", `data-gloss` = "n", `data-bs-title` = gloss("n"), "Count"),
                   htmltools::tags$th(class = "gtip", `data-gloss` = "rate", `data-bs-title` = gloss("rate"), "Rate"), htmltools::tags$th(class = "gtip", `data-gloss` = "prob", `data-bs-title` = gloss("prob"), "Prob")),
                   lapply(seq_len(c0$K), function(k) htmltools::tags$tr(htmltools::tags$td(c0$ylev[k]), htmltools::tags$td(s$counts[k]), htmltools::tags$td(sprintf("%.1f%%", 100 * s$counts[k] / max(1, s$n))), htmltools::tags$td(sprintf("%.3f", pr[k]))))) }
       hit <- nzchar(q) && !is.null(nd$split) && grepl(q, tolower(nd$split$var), fixed = TRUE)
@@ -2326,11 +2381,12 @@ app_server <- function(input, output, session) {
     t <- rv$tree; shiny::req(t); c0 <- ctx(); tr <- sets()$Training
     lv <- leaf_ids(t); lv <- lv[order(as.numeric(lv))]
     if (c0$tree_type == "classification") {
-      df <- do.call(rbind, lapply(lv, function(i) { s <- t$nodes[[i]]$summary; data.frame(leaf = paste0("Leaf ", i, " (n=", s$n, ")"), cls = c0$ylev, share = s$counts / max(1, s$n), n = s$n) }))
+      df <- do.call(rbind, lapply(lv, function(i) { s <- t$nodes[[i]]$summary; data.frame(leaf = paste0("Leaf ", i, " (n=", s$n, if (s$n < 30) ", n<30" else "", ")"), small = s$n < 30, cls = c0$ylev, share = s$counts / max(1, s$n), n = s$n) }))
       df$leaf <- factor(df$leaf, levels = unique(df$leaf))
       p <- plotly::plot_ly()
       for (k in seq_len(c0$K)) { d <- df[df$cls == c0$ylev[k], ]
-        p <- plotly::add_bars(p, x = d$leaf, y = d$share, name = c0$ylev[k], marker = list(color = CLASS_COLORS[(k - 1) %% 8 + 1]), hovertemplate = paste0(c0$ylev[k], ": %{y:.1%}<br>%{x}<extra></extra>")) }
+        p <- plotly::add_bars(p, x = d$leaf, y = d$share, name = c0$ylev[k], marker = list(color = ifelse(d$small, SMALL_GREYS[(k - 1) %% 3 + 1], CLASS_COLORS[(k - 1) %% 8 + 1]), pattern = list(shape = ifelse(d$small, "/", ""), fgcolor = AMBER, size = 6)),
+          hovertemplate = paste0(c0$ylev[k], ": %{y:.1%}<br>%{x}<extra></extra>")) }
       sl_layout(p, barmode = "stack", yaxis = axis_sl("Share of rows", tickformat = ".0%"), xaxis = axis_sl(""), legend = list(orientation = "h", y = 1.15))
     } else {
       pr <- predict_tree(t, c0, tr); y <- c0$y[tr]
@@ -2339,7 +2395,8 @@ app_server <- function(input, output, session) {
       xx <- numeric(length(y)); for (k in seq_along(lv)) { w <- which(pr$leaf == lv[k]); xx[w] <- starts[k] + stats::runif(length(w)) * (ends[k] - starts[k]) }
       p <- plotly::plot_ly() %>% plotly::add_markers(x = xx, y = y, marker = list(color = "rgba(154,160,166,0.45)", size = 4), name = "Rows", hoverinfo = "y")
       for (k in seq_along(lv)) p <- plotly::add_segments(p, x = starts[k], xend = ends[k], y = t$nodes[[lv[k]]]$summary$mean, yend = t$nodes[[lv[k]]]$summary$mean,
-          line = list(color = NAVY, width = 3), name = paste0("Leaf ", lv[k]), showlegend = FALSE, hoverinfo = "text", text = sprintf("Leaf %s: mean %s, n = %s", lv[k], fmt_num(t$nodes[[lv[k]]]$summary$mean), fmt_n(ns[k])))
+          line = if (ns[k] < 30) list(color = AMBER, width = 3, dash = "dash") else list(color = NAVY, width = 3), name = paste0("Leaf ", lv[k]), showlegend = FALSE, hoverinfo = "text",
+          text = sprintf("Leaf %s: mean %s, n = %s%s", lv[k], fmt_num(t$nodes[[lv[k]]]$summary$mean), fmt_n(ns[k]), if (ns[k] < 30) " (Very small group, results unreliable)" else ""))
       sl_layout(p, xaxis = axis_sl("Leaves (width = share of rows)", showticklabels = FALSE, range = c(0, 1)), yaxis = axis_sl(c0$y_name), showlegend = FALSE)
     }
   })
@@ -2348,11 +2405,8 @@ app_server <- function(input, output, session) {
   mt <- shiny::reactive({ metrics_table(rv$tree, ctx(), shown_sets(), event_idx(), input$threshold %||% 0.5) })
   output$metrics_table <- DT::renderDT({
     df <- mt(); for (s in setdiff(names(df), "Metric")) df[[s]] <- vapply(seq_len(nrow(df)), function(r) { v <- df[[s]][r]; if (is.na(v)) "" else if (df$Metric[r] %in% c("N", "Splits")) fmt_n(v) else formatC(v, digits = 4, format = "f") }, "")
-    df$Metric <- c(N = "N", RSquare = "RSquare", RMSE = "RMSE", MAE = "MAE", Splits = "Splits", AICc = "AICc", Misclassification = "Misclassification", Accuracy = "Accuracy",
-                   BalancedAccuracy = "BalancedAccuracy", LogLoss = "LogLoss", AUC = "AUC")[df$Metric]
-    DT::datatable(df, container = dt_container(names(df)), rownames = FALSE, selection = "none", options = list(dom = "t", ordering = FALSE, pageLength = 20,
-      rowCallback = DT::JS(sprintf("function(row, data){ var g = %s; var k = g[data[0]]; if(k){ $('td:eq(0)', row).attr('data-gloss', k[0]).attr('data-bs-title', k[1]).addClass('gtip'); } }",
-        jsonlite::toJSON(stats::setNames(lapply(unique(df$Metric), function(m) c(col_key(m), gloss(col_key(m)))), unique(df$Metric)), auto_unbox = FALSE)))), class = "compact")
+    df$Metric <- vapply(df$Metric, metric_label, "", classification = ctx()$tree_type == "classification")
+    metric_dt(df)
   })
 
   hist_df <- shiny::reactive({
@@ -2439,7 +2493,7 @@ app_server <- function(input, output, session) {
       text = ~sprintf("%.1f%% (%d split%s)", 100 * Portion, Splits, ifelse(Splits == 1, "", "s")), textposition = "outside", hoverinfo = "text") %>%
       sl_layout(xaxis = axis_sl("Share of total", tickformat = ".0%", range = c(0, 1.15)), yaxis = axis_sl(""))
   })
-  output$leaf_table <- DT::renderDT({ lr <- leaf_report(rv$tree, ctx()); lr$small <- NULL; for (k in names(lr)) if (is.numeric(lr[[k]]) && k != "n") lr[[k]] <- round(lr[[k]], 4); dt_opts(lr, 8) })
+  output$leaf_table <- DT::renderDT({ lr <- leaf_report(rv$tree, ctx()); lr$Flag <- ifelse(lr$small, "n<30", ""); lr$small <- NULL; for (k in names(lr)) if (is.numeric(lr[[k]]) && k != "n") lr[[k]] <- round(lr[[k]], 4); dt_opts(lr, 8) })
 
   pred_frame <- function() {
     c0 <- ctx(); p <- prep_ok(); pt <- part(); all <- seq_len(nrow(p$data)); pr <- predict_tree(rv$tree, c0, all)
@@ -2504,7 +2558,7 @@ app_server <- function(input, output, session) {
     }
     rv$score <- list(out = out, met = met)
   }))
-  output$score_table <- DT::renderDT({ s <- rv$score; shiny::req(s); dt_opts(s$out, 10) })
+  output$score_table <- DT::renderDT({ s <- rv$score; shiny::req(s); dt_opts(s$out, 10, data_cols = intersect(names(s$out), names(tryCatch(score_raw(), error = function(e) NULL)))) })
   output$score_summary <- shiny::renderUI({
     s <- rv$score; shiny::req(s); o <- s$out; c0 <- ctx()
     dist <- if (c0$tree_type == "regression") sprintf("Predicted %s: mean %s, range %s to %s.", c0$y_name, fmt_num(mean(o$Predicted)), fmt_num(min(o$Predicted)), fmt_num(max(o$Predicted)))
@@ -2549,14 +2603,15 @@ app_server <- function(input, output, session) {
     tv <- tv_ok(); fl <- c(list(Training = tv$fit), tv$set_fit); keys <- names(tv$fit)
     df <- data.frame(Metric = keys, stringsAsFactors = FALSE)
     for (s in names(fl)) df[[s]] <- vapply(keys, function(k) { v <- fl[[s]][[k]]; if (is.null(v)) "" else if (k == "N") fmt_n(v) else formatC(v, digits = 4, format = "f") }, "")
-    dt_opts(df, 10, ordering = FALSE, dom = "t")
+    df$Metric <- vapply(df$Metric, metric_label, "")
+    metric_dt(df)
   })
   output$weights_plot <- plotly::renderPlotly({
     tv <- tv_ok(); w <- tv$weights[order(tv$weights$pct), ]
     plotly::plot_ly(w, x = ~pct, y = ~factor(Variable, levels = Variable), type = "bar", orientation = "h", marker = list(color = NAVY),
       text = ~sprintf("%.1f%%", pct), textposition = "outside", hoverinfo = "text", hovertext = ~sprintf("%s: %.1f%% of total; raw %s share %.4f (Training n = %s)", Variable, pct, tv$stat_name, raw, fmt_n(tv$fit$N))) %>%
       sl_layout(title = list(text = sprintf("Total %s = %.3f (Training n = %s)", tv$stat_name, tv$total, fmt_n(tv$fit$N)), font = list(size = 13)),
-                xaxis = axis_sl("% of total", range = c(0, max(w$pct) * 1.25)), yaxis = axis_sl(""))
+                xaxis = axis_sl("% of total", range = c(0, max(w$pct) * 1.25)), yaxis = axis_sl("")) %>% plotly::config(displayModeBar = FALSE)
   })
   output$weights_readout <- shiny::renderUI({ tv <- tv_ok(); w <- tv$weights[1, ]
     htmltools::tags$p(class = "readout", sprintf("%s accounts for %.0f%% of the explained %s (%s %.2f, Training n = %s).", w$Variable, w$pct, if (tv$kind == "OLS") "variance" else "fit",
@@ -2628,7 +2683,7 @@ app_server <- function(input, output, session) {
     if (tv$kind %in% c("OLS", "Logistic")) row$Prediction <- signif(pp$fit, 6) else for (k in names(pp)) row[[paste0("Prob[", k, "]")]] <- signif(pp[[k]], 6)
     rv$scen <- if (is.null(rv$scen) || !identical(names(rv$scen), names(row))) row else rbind(rv$scen, row)
     shiny::updateTextInput(session, "scen_name", value = paste("Scenario", nrow(rv$scen) + 1)) })
-  output$scen_table <- DT::renderDT({ shiny::req(rv$scen); dt_opts(rv$scen, 8) })
+  output$scen_table <- DT::renderDT({ shiny::req(rv$scen); dt_opts(rv$scen, 8, data_cols = names(rv$scen)[!names(rv$scen) %in% names(COLUMN_KEYS) & !startsWith(names(rv$scen), "Prob[")]) })
   output$dl_scen <- shiny::downloadHandler("scenarios.csv", function(file) utils::write.csv(rv$scen %||% data.frame(), file, row.names = FALSE))
 
   # test hook

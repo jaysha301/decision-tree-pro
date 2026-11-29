@@ -33,5 +33,5 @@ testServer(val, {
   chk("AT18", "test 13 in the single file: weights sorted, sum to 100%", !is.unsorted(rev(w$pct)) && abs(sum(w$pct) - 100) < 0.1)
 })
 setwd(old)
-write_results("docs/at_single_file_results.csv")
+write_results(file.path(Sys.getenv("DTP_TEST_OUT", "test_output"), "at_single_file_results.csv"))
 cat(sprintf("\nSingle-file checks: %d pass, %d fail\n", sum(AT$res$pass), sum(!AT$res$pass)))

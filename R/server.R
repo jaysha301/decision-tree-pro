@@ -11,8 +11,17 @@ sl_layout <- function(p, ...) {
 }
 axis_sl <- function(title, ...) list(title = title, gridcolor = "#EEF0F2", zerolinecolor = LIGHT, linecolor = GREY, ...)
 
-dt_opts <- function(df, page = 10, ...) {
-  DT::datatable(df, container = dt_container(names(df)), rownames = FALSE, selection = "none",
+SMALL_GREYS <- c("#D5D9DE", "#E6E8EB", "#C4C9CF")
+AMBER <- "#B26B00"
+# Metric tables: plain row labels, each with its own glossary tooltip on the label cell.
+metric_dt <- function(df) {
+  DT::datatable(df, container = dt_container(names(df)), rownames = FALSE, selection = "none", options = list(dom = "t", ordering = FALSE, pageLength = 20,
+    rowCallback = DT::JS(sprintf("function(row, data){ var g = %s; var k = g[data[0]]; if(k){ $('td:eq(0)', row).attr('data-gloss', k[0]).attr('data-bs-title', k[1]).addClass('gtip'); } }",
+      jsonlite::toJSON(stats::setNames(lapply(unique(df$Metric), function(m) c(col_key(m), gloss_or_blank(col_key(m)))), unique(df$Metric)), auto_unbox = FALSE)))), class = "compact")
+}
+
+dt_opts <- function(df, page = 10, ..., data_cols = character(0)) {
+  DT::datatable(df, container = dt_container(names(df), data_cols), rownames = FALSE, selection = "none",
                 options = list(pageLength = page, scrollX = TRUE, dom = "tip", ...), class = "compact stripe")
 }
 
@@ -106,7 +115,7 @@ app_server <- function(input, output, session) {
       htmltools::tags$tbody(rows)))
   })
 
-  output$preview <- DT::renderDT({ shiny::req(rv$raw); dt_opts(utils::head(rv$raw, 100), 8) })
+  output$preview <- DT::renderDT({ shiny::req(rv$raw); dt_opts(utils::head(rv$raw, 100), 8, data_cols = names(rv$raw)) })
 
   # ---------- modeling frame ----------
   prep <- shiny::reactive({
@@ -223,9 +232,8 @@ app_server <- function(input, output, session) {
         }
       }
     }
-    df <- do.call(rbind, rows); names(df)[names(df) == "Flag"] <- "Set"
-    names(df)[ncol(df)] <- "n"
-    dt_opts(df, 8)
+    df <- do.call(rbind, rows)
+    dt_opts(df, 8, data_cols = "Variable")
   })
 
   set_df <- function(which_set) {
@@ -233,7 +241,7 @@ app_server <- function(input, output, session) {
     df <- rv$raw[p$kept, , drop = FALSE]; df$Set <- as.character(pt)
     if (which_set == "All") df else df[df$Set == which_set, , drop = FALSE]
   }
-  output$set_rows <- DT::renderDT({ df <- set_df(input$set_filter %||% "All"); df <- df[, c("Set", setdiff(names(df), "Set"))]; dt_opts(df, 8) })
+  output$set_rows <- DT::renderDT({ df <- set_df(input$set_filter %||% "All"); df <- df[, c("Set", setdiff(names(df), "Set"))]; dt_opts(df, 8, data_cols = names(rv$raw)) })
   mk_dl <- function(s, fn) shiny::downloadHandler(filename = fn, content = function(file) utils::write.csv(set_df(s), file, row.names = FALSE))
   output$dl_train <- mk_dl("Training", "Train.csv"); output$dl_valid <- mk_dl("Validation", "Validation.csv")
   output$dl_test <- mk_dl("Test", "Test.csv"); output$dl_all <- mk_dl("All", "All_rows_with_Set.csv")
@@ -356,7 +364,7 @@ app_server <- function(input, output, session) {
       body <- if (c0$tree_type == "regression") htmltools::tags$div(class = "nstat", htmltools::tags$span(class = "gtip", `data-gloss` = "mean", `data-bs-title` = gloss("mean"), paste("Mean", fmt_num(s$mean))), " \u00b7 ",
                                                                      htmltools::tags$span(class = "gtip", `data-gloss` = "sd", `data-bs-title` = gloss("sd"), paste("SD", fmt_num(s$sd))))
               else { pr <- leaf_prob(t, id)
-                htmltools::tags$table(class = "ntab", htmltools::tags$tr(htmltools::tags$th(""), htmltools::tags$th(class = "gtip", `data-gloss` = "n", `data-bs-title` = gloss("n"), "Count"),
+                htmltools::tags$table(class = "ntab", htmltools::tags$tr(htmltools::tags$th(class = "gtip", `data-gloss` = "y_var", `data-bs-title` = gloss("y_var"), "Class"), htmltools::tags$th(class = "gtip", `data-gloss` = "n", `data-bs-title` = gloss("n"), "Count"),
                   htmltools::tags$th(class = "gtip", `data-gloss` = "rate", `data-bs-title` = gloss("rate"), "Rate"), htmltools::tags$th(class = "gtip", `data-gloss` = "prob", `data-bs-title` = gloss("prob"), "Prob")),
                   lapply(seq_len(c0$K), function(k) htmltools::tags$tr(htmltools::tags$td(c0$ylev[k]), htmltools::tags$td(s$counts[k]), htmltools::tags$td(sprintf("%.1f%%", 100 * s$counts[k] / max(1, s$n))), htmltools::tags$td(sprintf("%.3f", pr[k]))))) }
       hit <- nzchar(q) && !is.null(nd$split) && grepl(q, tolower(nd$split$var), fixed = TRUE)
@@ -407,11 +415,12 @@ app_server <- function(input, output, session) {
     t <- rv$tree; shiny::req(t); c0 <- ctx(); tr <- sets()$Training
     lv <- leaf_ids(t); lv <- lv[order(as.numeric(lv))]
     if (c0$tree_type == "classification") {
-      df <- do.call(rbind, lapply(lv, function(i) { s <- t$nodes[[i]]$summary; data.frame(leaf = paste0("Leaf ", i, " (n=", s$n, ")"), cls = c0$ylev, share = s$counts / max(1, s$n), n = s$n) }))
+      df <- do.call(rbind, lapply(lv, function(i) { s <- t$nodes[[i]]$summary; data.frame(leaf = paste0("Leaf ", i, " (n=", s$n, if (s$n < 30) ", n<30" else "", ")"), small = s$n < 30, cls = c0$ylev, share = s$counts / max(1, s$n), n = s$n) }))
       df$leaf <- factor(df$leaf, levels = unique(df$leaf))
       p <- plotly::plot_ly()
       for (k in seq_len(c0$K)) { d <- df[df$cls == c0$ylev[k], ]
-        p <- plotly::add_bars(p, x = d$leaf, y = d$share, name = c0$ylev[k], marker = list(color = CLASS_COLORS[(k - 1) %% 8 + 1]), hovertemplate = paste0(c0$ylev[k], ": %{y:.1%}<br>%{x}<extra></extra>")) }
+        p <- plotly::add_bars(p, x = d$leaf, y = d$share, name = c0$ylev[k], marker = list(color = ifelse(d$small, SMALL_GREYS[(k - 1) %% 3 + 1], CLASS_COLORS[(k - 1) %% 8 + 1]), pattern = list(shape = ifelse(d$small, "/", ""), fgcolor = AMBER, size = 6)),
+          hovertemplate = paste0(c0$ylev[k], ": %{y:.1%}<br>%{x}<extra></extra>")) }
       sl_layout(p, barmode = "stack", yaxis = axis_sl("Share of rows", tickformat = ".0%"), xaxis = axis_sl(""), legend = list(orientation = "h", y = 1.15))
     } else {
       pr <- predict_tree(t, c0, tr); y <- c0$y[tr]
@@ -420,7 +429,8 @@ app_server <- function(input, output, session) {
       xx <- numeric(length(y)); for (k in seq_along(lv)) { w <- which(pr$leaf == lv[k]); xx[w] <- starts[k] + stats::runif(length(w)) * (ends[k] - starts[k]) }
       p <- plotly::plot_ly() %>% plotly::add_markers(x = xx, y = y, marker = list(color = "rgba(154,160,166,0.45)", size = 4), name = "Rows", hoverinfo = "y")
       for (k in seq_along(lv)) p <- plotly::add_segments(p, x = starts[k], xend = ends[k], y = t$nodes[[lv[k]]]$summary$mean, yend = t$nodes[[lv[k]]]$summary$mean,
-          line = list(color = NAVY, width = 3), name = paste0("Leaf ", lv[k]), showlegend = FALSE, hoverinfo = "text", text = sprintf("Leaf %s: mean %s, n = %s", lv[k], fmt_num(t$nodes[[lv[k]]]$summary$mean), fmt_n(ns[k])))
+          line = if (ns[k] < 30) list(color = AMBER, width = 3, dash = "dash") else list(color = NAVY, width = 3), name = paste0("Leaf ", lv[k]), showlegend = FALSE, hoverinfo = "text",
+          text = sprintf("Leaf %s: mean %s, n = %s%s", lv[k], fmt_num(t$nodes[[lv[k]]]$summary$mean), fmt_n(ns[k]), if (ns[k] < 30) " (Very small group, results unreliable)" else ""))
       sl_layout(p, xaxis = axis_sl("Leaves (width = share of rows)", showticklabels = FALSE, range = c(0, 1)), yaxis = axis_sl(c0$y_name), showlegend = FALSE)
     }
   })
@@ -429,11 +439,8 @@ app_server <- function(input, output, session) {
   mt <- shiny::reactive({ metrics_table(rv$tree, ctx(), shown_sets(), event_idx(), input$threshold %||% 0.5) })
   output$metrics_table <- DT::renderDT({
     df <- mt(); for (s in setdiff(names(df), "Metric")) df[[s]] <- vapply(seq_len(nrow(df)), function(r) { v <- df[[s]][r]; if (is.na(v)) "" else if (df$Metric[r] %in% c("N", "Splits")) fmt_n(v) else formatC(v, digits = 4, format = "f") }, "")
-    df$Metric <- c(N = "N", RSquare = "RSquare", RMSE = "RMSE", MAE = "MAE", Splits = "Splits", AICc = "AICc", Misclassification = "Misclassification", Accuracy = "Accuracy",
-                   BalancedAccuracy = "BalancedAccuracy", LogLoss = "LogLoss", AUC = "AUC")[df$Metric]
-    DT::datatable(df, container = dt_container(names(df)), rownames = FALSE, selection = "none", options = list(dom = "t", ordering = FALSE, pageLength = 20,
-      rowCallback = DT::JS(sprintf("function(row, data){ var g = %s; var k = g[data[0]]; if(k){ $('td:eq(0)', row).attr('data-gloss', k[0]).attr('data-bs-title', k[1]).addClass('gtip'); } }",
-        jsonlite::toJSON(stats::setNames(lapply(unique(df$Metric), function(m) c(col_key(m), gloss(col_key(m)))), unique(df$Metric)), auto_unbox = FALSE)))), class = "compact")
+    df$Metric <- vapply(df$Metric, metric_label, "", classification = ctx()$tree_type == "classification")
+    metric_dt(df)
   })
 
   hist_df <- shiny::reactive({
@@ -520,7 +527,7 @@ app_server <- function(input, output, session) {
       text = ~sprintf("%.1f%% (%d split%s)", 100 * Portion, Splits, ifelse(Splits == 1, "", "s")), textposition = "outside", hoverinfo = "text") %>%
       sl_layout(xaxis = axis_sl("Share of total", tickformat = ".0%", range = c(0, 1.15)), yaxis = axis_sl(""))
   })
-  output$leaf_table <- DT::renderDT({ lr <- leaf_report(rv$tree, ctx()); lr$small <- NULL; for (k in names(lr)) if (is.numeric(lr[[k]]) && k != "n") lr[[k]] <- round(lr[[k]], 4); dt_opts(lr, 8) })
+  output$leaf_table <- DT::renderDT({ lr <- leaf_report(rv$tree, ctx()); lr$Flag <- ifelse(lr$small, "n<30", ""); lr$small <- NULL; for (k in names(lr)) if (is.numeric(lr[[k]]) && k != "n") lr[[k]] <- round(lr[[k]], 4); dt_opts(lr, 8) })
 
   pred_frame <- function() {
     c0 <- ctx(); p <- prep_ok(); pt <- part(); all <- seq_len(nrow(p$data)); pr <- predict_tree(rv$tree, c0, all)
@@ -585,7 +592,7 @@ app_server <- function(input, output, session) {
     }
     rv$score <- list(out = out, met = met)
   }))
-  output$score_table <- DT::renderDT({ s <- rv$score; shiny::req(s); dt_opts(s$out, 10) })
+  output$score_table <- DT::renderDT({ s <- rv$score; shiny::req(s); dt_opts(s$out, 10, data_cols = intersect(names(s$out), names(tryCatch(score_raw(), error = function(e) NULL)))) })
   output$score_summary <- shiny::renderUI({
     s <- rv$score; shiny::req(s); o <- s$out; c0 <- ctx()
     dist <- if (c0$tree_type == "regression") sprintf("Predicted %s: mean %s, range %s to %s.", c0$y_name, fmt_num(mean(o$Predicted)), fmt_num(min(o$Predicted)), fmt_num(max(o$Predicted)))
@@ -630,14 +637,15 @@ app_server <- function(input, output, session) {
     tv <- tv_ok(); fl <- c(list(Training = tv$fit), tv$set_fit); keys <- names(tv$fit)
     df <- data.frame(Metric = keys, stringsAsFactors = FALSE)
     for (s in names(fl)) df[[s]] <- vapply(keys, function(k) { v <- fl[[s]][[k]]; if (is.null(v)) "" else if (k == "N") fmt_n(v) else formatC(v, digits = 4, format = "f") }, "")
-    dt_opts(df, 10, ordering = FALSE, dom = "t")
+    df$Metric <- vapply(df$Metric, metric_label, "")
+    metric_dt(df)
   })
   output$weights_plot <- plotly::renderPlotly({
     tv <- tv_ok(); w <- tv$weights[order(tv$weights$pct), ]
     plotly::plot_ly(w, x = ~pct, y = ~factor(Variable, levels = Variable), type = "bar", orientation = "h", marker = list(color = NAVY),
       text = ~sprintf("%.1f%%", pct), textposition = "outside", hoverinfo = "text", hovertext = ~sprintf("%s: %.1f%% of total; raw %s share %.4f (Training n = %s)", Variable, pct, tv$stat_name, raw, fmt_n(tv$fit$N))) %>%
       sl_layout(title = list(text = sprintf("Total %s = %.3f (Training n = %s)", tv$stat_name, tv$total, fmt_n(tv$fit$N)), font = list(size = 13)),
-                xaxis = axis_sl("% of total", range = c(0, max(w$pct) * 1.25)), yaxis = axis_sl(""))
+                xaxis = axis_sl("% of total", range = c(0, max(w$pct) * 1.25)), yaxis = axis_sl("")) %>% plotly::config(displayModeBar = FALSE)
   })
   output$weights_readout <- shiny::renderUI({ tv <- tv_ok(); w <- tv$weights[1, ]
     htmltools::tags$p(class = "readout", sprintf("%s accounts for %.0f%% of the explained %s (%s %.2f, Training n = %s).", w$Variable, w$pct, if (tv$kind == "OLS") "variance" else "fit",
@@ -709,7 +717,7 @@ app_server <- function(input, output, session) {
     if (tv$kind %in% c("OLS", "Logistic")) row$Prediction <- signif(pp$fit, 6) else for (k in names(pp)) row[[paste0("Prob[", k, "]")]] <- signif(pp[[k]], 6)
     rv$scen <- if (is.null(rv$scen) || !identical(names(rv$scen), names(row))) row else rbind(rv$scen, row)
     shiny::updateTextInput(session, "scen_name", value = paste("Scenario", nrow(rv$scen) + 1)) })
-  output$scen_table <- DT::renderDT({ shiny::req(rv$scen); dt_opts(rv$scen, 8) })
+  output$scen_table <- DT::renderDT({ shiny::req(rv$scen); dt_opts(rv$scen, 8, data_cols = names(rv$scen)[!names(rv$scen) %in% names(COLUMN_KEYS) & !startsWith(names(rv$scen), "Prob[")]) })
   output$dl_scen <- shiny::downloadHandler("scenarios.csv", function(file) utils::write.csv(rv$scen %||% data.frame(), file, row.names = FALSE))
 
   # test hook

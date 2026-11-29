@@ -42,6 +42,7 @@ Deployment credentials are never stored in this repository (`rsconnect/`, `.dcf`
 ## Tests
 ```sh
 Rscript tests/run_all.R    # engine + server tests, single-file tests, headless-browser UI tests and screenshots, leak check
+Rscript tests/run_all.R --update-docs    # same, but also refreshes docs/AT_RESULTS.md, docs/*.csv, docs/leak_check.log and screenshots/ (default output: test_output/, gitignored)
 ```
 Results: `docs/AT_RESULTS.md` (acceptance tests AT1-AT22). Screenshots: `screenshots/` (desktop 1366x768 and phone 390x844).
 
@@ -51,13 +52,21 @@ bash tools/leak_check.sh   # must print PASS; log in docs/leak_check.log
 ```
 
 ## Method notes
-- LogWorth = -log10(m x p), with p from the split's F test (regression) or likelihood-ratio chi-square G^2 (classification), and m the number of cuts or level groupings tried for that variable at that node. JMP-like, not identical to JMP.
-- Missing predictor values go to the child that gives the better split, shown as "(or missing)".
+- LogWorth = -log10(m x p), with p from the split's F test (regression) or likelihood-ratio chi-square G^2 (classification), and m the number of cuts or level groupings possible for that variable at that node. For a nominal predictor with L levels, m = 2^(L-1) - 1 (all two-group splits); above 12 levels only the L-1 cuts of the outcome-ordered levels are scored, but m stays 2^(L-1) - 1 so noise in many-level columns is not reported as significant. JMP-like, not identical to JMP.
+- Missing predictor values go to the child that gives the better split, shown as "(or missing, n = k)" with k the number of Training rows sent that way.
 - Classification probabilities: (count + overall share) / (n + 1), as in JMP.
 - Relative weights: relaimpo LMG for OLS; in-house general dominance (all subsets) of McFadden pseudo-R-square otherwise; validated against relaimpo and a brute-force script.
 
+## Known limitations / deferred to v1.1
+- Accepted deviation: the picture of the tree itself cannot yet be exported as PNG/SVG (every Plotly chart can, from its toolbar).
+- Accepted deviation: missing values in a nominal predictor are not offered as their own group; they go to the better child, and the rule says (or missing, n = k).
+- Accepted deviation: ordinal levels are reordered with up/down buttons instead of drag and drop.
+- Accepted deviation: node actions use tap-to-select plus an action bar instead of a right-click or long-press menu (the same on desktop and phone).
+- Accepted deviation: for a multi-class Y the profiler shows one row of cells per class.
+- Deferred to v1.1: animation; goal seeking / optimizer; Shapley values; bootstrap intervals on the weights; calibration plot; tree step-profile in the profiler; extrapolation warning for logistic models; bands for multinomial and ordinal profilers; a Lighthouse accessibility score; a check on a clean R 4.0.x install.
+
 ## Data
-Bundled samples and their licenses are listed in `data/SOURCE.md` (IBM HR attrition, synthetic, CC0; Palmer penguins, CC0; UCI Concrete and Wine Quality, CC BY 4.0; ggplot2 diamonds sample, MIT; a synthetic edge-case file).
+Bundled samples and their licenses are listed in `data/SOURCE.md` (IBM HR attrition, synthetic, ODbL 1.0 (database) / DbCL 1.0 (contents), as listed on Kaggle; Palmer penguins, CC0; UCI Concrete and Wine Quality, CC BY 4.0; ggplot2 diamonds sample, MIT; a synthetic edge-case file).
 
 ## License
 Code: MIT. Data: see `data/SOURCE.md`.

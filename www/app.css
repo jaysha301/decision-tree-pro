@@ -54,7 +54,12 @@ table.mini td { padding: 2px 6px; font-size: .88rem; }
 .nbox.onpath { border-color: #7A8CA3; }
 .nbox.sel { border: 3px solid var(--navy); box-shadow: 0 0 0 3px rgba(31,58,95,.15); }
 .nbox.hit { background: #EEF2F7; }
-.nbox.small { border-style: dashed; }
+.nbox.small { border-style: dashed; border-color: #B26B00; }
+.nbox.small.hit, .nbox.small.onpath { background: #FFF8EC; }
+/* m3: Upload is a large primary button */
+.btn-file { background: #1F3A5F; border-color: #1F3A5F; color: #FFFFFF; font-weight: 600; min-height: 44px; display: inline-flex; align-items: center; padding: 0 18px; }
+.btn-file:hover, .btn-file:focus-within { background: #17304F; color: #FFFFFF; }
+.input-group:has(.btn-file) .form-control { min-height: 44px; }
 .nedge { color: var(--navy); font-weight: 700; font-size: .78rem; margin-bottom: 3px; word-break: break-word; }
 .nhead { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; margin-bottom: 3px; }
 .nid { color: var(--muted); font-weight: 600; }

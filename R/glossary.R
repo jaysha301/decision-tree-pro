@@ -35,7 +35,7 @@ apply_partition|Apply partition|Partition|Re-draw the sets with these settings. 
 kfold|K-fold cross-validation|Partition|Without a Validation set, Go splits the Training rows into K parts, grows a tree on K-1 parts, checks it on the part left out, and repeats.
 set_download|Download set|Partition|Save the rows of this set as a CSV file.
 n|n (row count)|General|The number of rows a number is based on. Small n means less certainty.
-small_n|Small sample warning|General|Shown when a group has fewer than 30 rows. Treat its numbers with caution; it is never highlighted as a finding.
+small_n|Small sample warning (n<30)|General|Very small group, results unreliable. Shown when a group has fewer than 30 rows; it is never highlighted as a finding.
 tree_type|Tree type|Tree|A regression tree predicts a number (each leaf shows an average). A classification tree predicts a class (each leaf shows class shares).
 split|Split|Tree|Make the single best split available anywhere in the tree.
 prune|Prune|Tree|Remove the most recent split whose two children are leaves.
@@ -50,7 +50,7 @@ lock|Lock|Tree|Protect the selected node: Go and Split will not split it further
 node|Node|Tree|A group of rows defined by the splits above it. Click a node to select it.
 leaf|Leaf|Tree|A node with no further splits. Every row ends in exactly one leaf, which gives its prediction.
 candidates|Candidates|Tree|For the selected node, the best possible split on each predictor, ranked by LogWorth.
-logworth|LogWorth|Tree|How convincing a split is: higher means the difference between the two groups is less likely to be chance. 2 means about a 1-in-100 chance; 3 means 1-in-1,000. It is adjusted for how many cuts were tried.
+logworth|LogWorth|Tree|How convincing a split is: higher means the difference between the two groups is less likely to be chance. 2 means about a 1-in-100 chance; 3 means 1-in-1,000. It is adjusted for how many cuts or groupings of categories were possible.
 g2|G^2|Tree|How much better a split separates the classes, measured in likelihood units. Bigger is a stronger split for a classification tree.
 ss|SS (sum of squares)|Tree|How much a split reduces the spread of Y around the group averages. Bigger is a stronger split for a regression tree.
 gini|Gini|Tree|An alternative way to score splits for classes: how mixed the groups are. A split that makes the groups purer scores higher.
@@ -130,6 +130,8 @@ data_points|Data points|Profiler|Show the Training rows on each chart to see whe
 colorize|Colorize by importance|Profiler|Shade each chart by its variable\'s relative weight; darker means more important.
 extrapolation|Extrapolation warning|Profiler|The current settings are far from the Training data (leverage above 3p/n), so the prediction is less trustworthy.
 scenarios|Scenarios|Profiler|Saved settings with their predictions. Download them as a CSV file.
+separation|Separation|Model|Some rows are predicted perfectly (probability 0 or 1), so the model cannot settle on finite effects. Predictions may still be usable, but coefficients and odds ratios become extreme.
+level|Level|Data|One category of a predictor. For a numeric predictor the row shows its average instead.
 current_value|Current value|Profiler|The setting of this variable used for all the other charts.
 sidebar_toggle|Show or hide settings|General|Open or close the side panel with the tree settings.
 menu|Menu|General|Open the list of tabs (on a small screen).
@@ -187,17 +189,32 @@ COLUMN_KEYS <- c(Metric = "metric", N = "n", n = "n", RSquare = "rsquare", RMSE 
   Set = "set_col", Term = "term", Estimate = "estimate", SE = "se", p = "pvalue", OddsRatio = "odds_ratio", VIF = "vif",
   McFadden = "mcfadden", Nagelkerke = "nagelkerke", AdjRSquare = "adj_rsquare", Predicted = "predicted",
   Leaf_ID = "leaf_id", Leaf_rule = "rule", Unseen_level = "unseen_level", Missing_X = "missing_flag",
-  Weight_pct = "weights", Scenario = "scenarios", Prediction = "predicted", column = "data_column", Column = "data_column",
-  Class = "y_var", Count = "n", Percent = "rate", Actual = "y_var", Leaf_n = "n", Leaf_SD = "sd", Level = "data_column")
+  Weight_pct = "weights", Scenario = "scenarios", Prediction = "predicted",
+  Class = "y_var", Count = "n", Percent = "rate", Actual = "y_var", Leaf_n = "n", Leaf_SD = "sd", Level = "level", Flag = "small_n",
+  `R-square` = "rsquare", `R-square (entropy)` = "rsquare", `Misclassification rate` = "misclass", `Balanced accuracy` = "balanced_accuracy",
+  `Log-loss` = "logloss", `Number of splits` = "splits_count", `Adjusted R-square` = "adj_rsquare", `McFadden pseudo-R-square` = "mcfadden",
+  `Nagelkerke R-square` = "nagelkerke", Row = "n")
 
-col_key <- function(nm) {
-  if (startsWith(nm, "Prob[")) return("prob")
-  k <- COLUMN_KEYS[nm]
-  if (is.na(k)) "data_column" else unname(k)
+METRIC_LABELS <- c(N = "N", RMSE = "RMSE", MAE = "MAE", AICc = "AICc", Misclassification = "Misclassification rate", Accuracy = "Accuracy",
+  BalancedAccuracy = "Balanced accuracy", LogLoss = "Log-loss", AUC = "AUC", Splits = "Number of splits", AdjRSquare = "Adjusted R-square",
+  McFadden = "McFadden pseudo-R-square", Nagelkerke = "Nagelkerke R-square")
+metric_label <- function(m, classification = FALSE) {
+  if (m == "RSquare") return(if (classification) "R-square (entropy)" else "R-square")
+  l <- METRIC_LABELS[m]; if (is.na(l)) m else unname(l)
 }
 
+# data_cols: headers that are the user's own columns (raw data). Anything else must be mapped;
+# an unmapped header gets the key "unmapped", which has no glossary entry, so the AT22 audit fails.
+col_key <- function(nm, data_cols = character(0)) {
+  if (startsWith(nm, "Prob[")) return("prob")
+  if (nm %in% data_cols) return("data_column")
+  k <- COLUMN_KEYS[nm]
+  if (is.na(k)) "unmapped" else unname(k)
+}
+gloss_or_blank <- function(k) { d <- GLOSSARY$definition[match(k, GLOSSARY$key)]; if (is.na(d)) "" else d }
+
 # DT container whose header cells carry glossary tooltips.
-dt_container <- function(cols) {
+dt_container <- function(cols, data_cols = character(0)) {
   htmltools::tags$table(class = "display", htmltools::tags$thead(htmltools::tags$tr(
-    lapply(cols, function(cn) { k <- col_key(cn); htmltools::tags$th(class = "gtip", `data-gloss` = k, `data-bs-title` = gloss(k), cn) }))))
+    lapply(cols, function(cn) { k <- col_key(cn, data_cols); htmltools::tags$th(class = "gtip", `data-gloss` = k, `data-bs-title` = gloss_or_blank(k), cn) }))))
 }

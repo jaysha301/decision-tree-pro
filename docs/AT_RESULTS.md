@@ -1,14 +1,14 @@
 # Acceptance test results (Decision Tree Pro v1.0)
 
-Generated 2026-11-29 09:50 HST by tests/run_all.R.
+Generated 2026-11-29 10:21 HST by tests/run_all.R.
 
 | AT | Test | Status | Checks passed | Notes |
 |---|---|---|---|---|
 | AT1 | Any-Y routing | PASS | 10/10 |  |
-| AT2 | Type override | PASS | 3/3 |  |
+| AT2 | Type override | PASS | 4/4 |  |
 | AT3 | Edge-case file | PASS | 8/8 |  |
 | AT4 | Regression engine vs rpart | PASS | 2/2 |  |
-| AT5 | Classification G^2 / LogWorth | PASS | 3/3 |  |
+| AT5 | Classification G^2 / LogWorth | PASS | 5/5 |  |
 | AT6 | Ordinal vs nominal X | PASS | 2/2 |  |
 | AT7 | Interactive controls (desktop + phone) | PASS | 4/4 |  |
 | AT8 | Go (CV / Validation, Test untouched) | PASS | 6/6 |  |
@@ -16,16 +16,16 @@ Generated 2026-11-29 09:50 HST by tests/run_all.R.
 | AT10 | Reports per set | PASS | 4/4 |  |
 | AT11 | Scoring | PASS | 6/6 |  |
 | AT12 | Tree-variables model by Y type | PASS | 10/10 |  |
-| AT13 | Relative weights | PASS | 9/9 |  |
+| AT13 | Relative weights | PASS | 10/10 |  |
 | AT14 | Profiler | PASS | 11/11 |  |
-| AT15 | Labels and fallbacks | PASS | 6/6 |  |
-| AT16 | n and warnings | PASS | 2/2 |  |
+| AT15 | Labels and fallbacks | PASS | 7/7 |  |
+| AT16 | n and warnings | PASS | 4/4 |  |
 | AT17 | Theme and UX | PASS (local part) | 9/9 | Lighthouse accessibility score not measured on the box. |
 | AT18 | Single file | PASS (local part) | 9/9 | Not run on a clean R 4.0.x install (box has R 4.5); syntax/package checks and tests 1/11/13 pass on the single file. |
 | AT19 | Public repo and leak check | PASS (local part) | 1/1 | Local leak check only; the public repo does not exist yet (push waits for QA sign-off and the user). Current app repo untouched. |
 | AT20 | QA sign-off | PENDING | - | Waiting for QA review. |
 | AT21 | Three deliverables | PENDING | - | Repo, shinyapps.io deploy and the e-mailed .txt wait for QA's sign-off and the user's confirmation. |
-| AT22 | Tooltips + shared glossary | PASS | 14/14 |  |
+| AT22 | Tooltips + shared glossary | PASS | 16/16 |  |
 
 ## All checks
 
@@ -45,7 +45,7 @@ Generated 2026-11-29 09:50 HST by tests/run_all.R.
 | AT3 | missing-Y rows dropped and counted | PASS | 15 dropped |
 | AT3 | 120-level column triggers the lump warning | PASS | 'region_code' has over 50 levels; rare levels were lumped into 'Other' (68 levels remain). |
 | AT3 | 120-level column (unlumped) still splits within 3 s | PASS | 0.00 s |
-| AT3 | missing X shows '(or missing)' on the rule | PASS | usage_share < 0.5 / usage_share >= 0.5 (or missing) |
+| AT3 | missing X shows '(or missing, n = k)' on the rule | PASS | usage_share < 0.5 / usage_share >= 0.5 (or missing, n = 174) |
 | AT3 | no unhandled error growing the edge-case tree | PASS |  |
 | AT4 | first split variable and cut match rpart | PASS | age < 21 vs rpart age < 21 |
 | AT4 | SS reduction matches to 1e-6 relative | PASS | 71243.301478 vs 71243.301478 |
@@ -92,7 +92,7 @@ Generated 2026-11-29 09:50 HST by tests/run_all.R.
 | AT14 | ord probabilities equal predict(type='probs') and sum to 1 | PASS |  |
 | AT14 | OLS extrapolation warning when h > 3p/n (and not at the means) | PASS | h 1.352 vs limit 0.017 |
 | AT14 | Set to row copies the row and respects locks | PASS |  |
-| AT15 | polr -> multinom fallback shows a visible notice | PASS | The proportional-odds assumption is violated (LR test p = 4.1e-269), so the model fell back to multinomial logistic. |
+| AT15 | polr -> multinom fallback shows a visible notice | PASS | The proportional-odds assumption is violated (LR test p = 3.3e-269), so the model fell back to multinomial logistic. |
 | AT15 | above the variable cap the top-variables notice appears | PASS |  |
 | AT15 | model and fit statistic are named | PASS |  |
 | AT15 | separation shows a visible notice | PASS | Logistic regression did not converge; the coefficients are unreliable. Possible separation: some groups are perfectly predicted, so some coefficients and odds r |
@@ -105,7 +105,16 @@ Generated 2026-11-29 09:50 HST by tests/run_all.R.
 | AT11 | penguins file returns 3 probability columns | PASS |  |
 | AT11 | regression predictions equal the leaf means | PASS |  |
 | AT14 | setting a factor, Lock, Reset, Set to row, Remember Settings (server) | PASS | TRUE TRUE TRUE TRUE TRUE TRUE |
-| AT14 | a factor change recomputes the prediction within 500 ms (server side) | PASS | 235 ms |
+| AT14 | a factor change recomputes the prediction within 500 ms (server side) | PASS | 254 ms |
+| AT5 | 30-level noise nominal X: LogWorth >= 2 in under 5% of 200 null runs (m = 2^(L-1)-1) | PASS | 0.0% of runs; median LogWorth 0.00 |
+| AT15 | multinomial quasi-separation shows a visible notice | PASS | 1 Training row(s) with missing values in the model variables were left out (model n = 240). Possible separation: 161 Training row(s) are predicted with probabil |
+| AT13 | multinomial McFadden matches a tightly converged independent fit and does not depend on term order (1e-6) | PASS | app 0.620688017 vs 0.620688017; reversed order diff -2.2e-08 |
+| AT5 | 30-level nominal X with a real effect still reaches LogWorth >= 2 | PASS | LogWorth 13.97 |
+| AT16 | Tab 6 notice when Training rows with missing values are left out | PASS | 1 rows dropped; 1 Training row(s) with missing values in the model variables were left out (model n = 240). Possible separation: 161 Training row(s) are predict |
+| AT22 | Flag and Level headers are mapped; unmapped headers get a key outside the glossary | PASS |  |
+| AT22 | plain metric labels | PASS |  |
+| AT16 | small-group wording 'Very small group, results unreliable' | PASS |  |
+| AT2 | Ordinal Y above 20 classes is blocked like Nominal | PASS | simpleError |
 | AT22 | glossary defines every required term | PASS |  |
 | AT22 | every tooltip key in the code and the rendered UI exists in the glossary | PASS | 63 keys in rendered UI; bad:  |
 | AT22 | Help tab renders every glossary term with identical wording | PASS |  |
@@ -121,25 +130,25 @@ Generated 2026-11-29 09:50 HST by tests/run_all.R.
 | AT1 | UI badge: IBM Attrition -> Classification | PASS | Classification tree · Y = Attrition · binary |
 | AT17 | light theme (white/#F5F6F8 background, #333 text) | PASS |  |
 | AT17 | Upload and Load sample visible without scrolling at 1366x768 | PASS |  |
-| AT22 | every control/metric/chart/header has a glossary tooltip - Data tab | PASS | 139 elements checked; 0 missing  |
+| AT22 | every control/metric/chart/header has a glossary tooltip - Data tab | PASS | 138 elements checked; 0 missing  |
 | AT9 | (a) default shows only Training and Test cards | PASS |  |
-| AT22 | every control/metric/chart/header has a glossary tooltip - Partition tab | PASS | 66 elements checked; 0 missing  |
+| AT22 | every control/metric/chart/header has a glossary tooltip - Partition tab | PASS | 64 elements checked; 0 missing  |
 | AT9 | (c) ticking Add a Validation set shows a third card | PASS |  |
 | AT17 | Split / Prune / Go visible without scrolling at 1366x768 | PASS |  |
 | AT7 | desktop: Split, Prune, Undo, Redo, Split Specific, Lock, Prune Below | PASS | 0 1 0 1 0 2 1 TRUE |
 | AT16 | every node shows its n; nodes under 30 in any set carry the n<30 badge | PASS |  |
-| AT22 | every control/metric/chart/header has a glossary tooltip - Tree tab | PASS | 66 elements checked; 0 missing  |
+| AT22 | every control/metric/chart/header has a glossary tooltip - Tree tab | PASS | 65 elements checked; 0 missing  |
 | AT16 | metrics table shows N for every set | PASS |  |
 | AT10 | report shows confusion matrix, ROC and lift for each set (UI) | PASS |  |
-| AT22 | every control/metric/chart/header has a glossary tooltip - Model report tab | PASS | 47 elements checked; 0 missing  |
+| AT22 | every control/metric/chart/header has a glossary tooltip - Model report tab | PASS | 46 elements checked; 0 missing  |
 | AT11 | UI: scored table shows 200 rows | PASS |  |
-| AT22 | every control/metric/chart/header has a glossary tooltip - Score tab | PASS | 50 elements checked; 0 missing  |
+| AT22 | every control/metric/chart/header has a glossary tooltip - Score tab | PASS | 49 elements checked; 0 missing  |
 | AT15 | Tab 6 names the model and the weights statistic | PASS |  |
 | AT13 | (d) weights title shows the total McFadden value | PASS |  |
-| AT14 | UI: changing a factor updates the prediction within 500 ms | PASS | 283 ms |
+| AT14 | UI: changing a factor updates the prediction within 500 ms | PASS | 276 ms |
 | AT14 | profiler has a draggable (editable) current-value line per cell | PASS |  |
-| AT22 | every control/metric/chart/header has a glossary tooltip - Tree-variables model tab | PASS | 75 elements checked; 0 missing  |
-| AT22 | Help tab shows the full glossary | PASS | 132 of 132 terms |
+| AT22 | every control/metric/chart/header has a glossary tooltip - Tree-variables model tab | PASS | 74 elements checked; 0 missing  |
+| AT22 | Help tab shows the full glossary | PASS | 134 of 134 terms |
 | AT22 | a tooltip shows the glossary wording on hover (Go button) | PASS |  |
 | AT1 | UI badge: Concrete strength -> Regression | PASS | Regression tree · Y = strength · continuous |
 | AT15 | Tab 6 shows OLS with LMG for a continuous Y | PASS |  |
@@ -151,9 +160,9 @@ Generated 2026-11-29 09:50 HST by tests/run_all.R.
 | AT17 | no browser console errors (desktop) | PASS |  |
 | AT17 | phone: primary controls reachable with >= 44 px targets | PASS |  |
 | AT7 | phone (390 px): Split, Prune, Undo, Redo, Split Specific, Lock, Prune Below | PASS | 0 1 0 1 0 2 1 TRUE |
-| AT22 | every control/metric/chart/header has a glossary tooltip - phone Tree tab | PASS | 67 elements checked; 0 missing  |
+| AT22 | every control/metric/chart/header has a glossary tooltip - phone Tree tab | PASS | 66 elements checked; 0 missing  |
 | AT17 | phone: one profiler cell per row | PASS |  |
-| AT22 | every control/metric/chart/header has a glossary tooltip - phone Tab 6 | PASS | 76 elements checked; 0 missing  |
+| AT22 | every control/metric/chart/header has a glossary tooltip - phone Tab 6 | PASS | 75 elements checked; 0 missing  |
 | AT17 | no raw R error text (phone) | PASS |  |
 | AT17 | no browser console errors (phone) | PASS |  |
 | AT19 | tools/leak_check.sh passes on the tree and the history | PASS | docs/leak_check.log |

@@ -166,17 +166,19 @@ tab_help <- function() {
         htmltools::tags$li(htmltools::tags$b("Tree-variables model: "), "a regression on the tree's variables, the relative weights and the prediction profiler.")),
       htmltools::tags$h4("Method notes"),
       htmltools::tags$ul(
-        htmltools::tags$li("LogWorth = -log10(m x p), where p is the F-test (regression) or chi-square G^2 test (classification) p-value of the split and m is the number of cuts or level groupings tried for that variable at that node. This is JMP-like, not identical to JMP."),
-        htmltools::tags$li("Missing predictor values go to the child that gives the better split, shown as (or missing). Unseen categories when scoring go down the larger branch and are flagged."),
+        htmltools::tags$li("LogWorth = -log10(m x p), where p is the F-test (regression) or chi-square G^2 test (classification) p-value of the split and m is the number of cuts or level groupings possible for that variable at that node. For a category variable with L levels m = 2^(L-1) - 1, also above 12 levels where only the L-1 cuts of the outcome-ordered levels are scored, so noise in many-level columns is not reported as significant. This is JMP-like, not identical to JMP."),
+        htmltools::tags$li("Missing predictor values go to the child that gives the better split, shown as (or missing, n = k). Unseen categories when scoring go down the larger branch and are flagged."),
         htmltools::tags$li("Go grows the tree on Training, then picks the number of splits with the best Validation R-square, or the best mean 5-fold cross-validated R-square on Training when there is no Validation set. The Test set is never used to choose anything."),
         htmltools::tags$li("Classification Prob values are (count + overall share) / (n + 1), as in JMP, so they are never exactly 0 or 1."),
         htmltools::tags$li("Relative weights: LMG (relaimpo) for OLS; general dominance of McFadden pseudo-R-square for logistic, multinomial and proportional-odds models. Nominal predictors count as one variable. Ordinal predictors enter as scores 1..k."),
         htmltools::tags$li("Profiler bands: OLS has confidence and prediction bands; binary logistic has a confidence band computed on the log-odds scale; multinomial and ordinal models have no bands in v1.0.")),
+      htmltools::tags$h4("Known limitations / deferred to v1.1"),
+      htmltools::tags$ul(id = "known_limits", lapply(KNOWN_LIMITS, htmltools::tags$li)),
       htmltools::tags$h4("Privacy"),
       htmltools::tags$p("Uploaded data stays in your browser session on the server running the app and is discarded when you close it. Nothing is saved or sent elsewhere."),
       htmltools::tags$h4("Sample data"),
       htmltools::tags$ul(
-        htmltools::tags$li("IBM HR Analytics Employee Attrition: a fictional (synthetic) sample published by IBM; CC0 via Kaggle."),
+        htmltools::tags$li("IBM HR Analytics Employee Attrition: a fictional (synthetic) sample published by IBM; ODbL 1.0 (database) / DbCL 1.0 (contents), as listed on Kaggle."),
         htmltools::tags$li("Palmer penguins: Horst, Hill & Gorman (2020), CC0."),
         htmltools::tags$li("Concrete Compressive Strength: Yeh (1998), UCI Machine Learning Repository, CC BY 4.0."),
         htmltools::tags$li("Wine Quality (red): Cortez et al. (2009), UCI Machine Learning Repository, CC BY 4.0."),
@@ -209,3 +211,11 @@ plotly_static_deps <- function() {
   if (exists("INLINE_CSS", inherits = TRUE)) noop <- htmltools::htmlDependency("typedarray", ver, src = c(file = tempdir()), head = "<script>/* no-op */</script>")
   htmltools::attachDependencies(htmltools::tags$span(), c(list(noop), deps))
 }
+
+KNOWN_LIMITS <- c(
+  "Accepted deviation: the picture of the tree itself cannot yet be exported as PNG/SVG (every Plotly chart can, from its toolbar).",
+  "Accepted deviation: missing values in a nominal predictor are not offered as their own group; they go to the better child, and the rule says (or missing, n = k).",
+  "Accepted deviation: ordinal levels are reordered with up/down buttons instead of drag and drop.",
+  "Accepted deviation: node actions use tap-to-select plus an action bar instead of a right-click or long-press menu (the same on desktop and phone).",
+  "Accepted deviation: for a multi-class Y the profiler shows one row of cells per class.",
+  "Deferred to v1.1: animation; goal seeking / optimizer; Shapley values; bootstrap intervals on the weights; calibration plot; tree step-profile in the profiler; extrapolation warning for logistic models; bands for multinomial and ordinal profilers; a Lighthouse accessibility score; a check on a clean R 4.0.x install.")

@@ -1,9 +1,14 @@
-# Run every acceptance check and write docs/AT_RESULTS.md.  Rscript tests/run_all.R
+# Run every acceptance check.  Rscript tests/run_all.R [--update-docs]
+# By default all output goes to test_output/ (gitignored), so a run never dirties tracked files.
+# --update-docs writes docs/AT_RESULTS.md, docs/*.csv, docs/leak_check.log and screenshots/ for a release commit.
+upd <- "--update-docs" %in% commandArgs(TRUE)
+OUT <- if (upd) "docs" else "test_output"; dir.create(OUT, showWarnings = FALSE)
+Sys.setenv(DTP_TEST_OUT = OUT, DTP_SHOT_DIR = if (upd) "screenshots" else "test_output/screenshots", LEAK_LOG = file.path(OUT, "leak_check.log"))
 run <- function(f) { cat("\n=====", f, "=====\n"); system2("Rscript", f) }
 run("tests/test_engine_at.R"); run("tests/test_single_file_at.R"); run("tests/test_ui_at.R")
 lk <- system2("bash", "tools/leak_check.sh", stdout = TRUE); lk_pass <- grepl("PASS", lk[1])
-res <- do.call(rbind, lapply(c("docs/at_engine_results.csv", "docs/at_single_file_results.csv", "docs/at_ui_results.csv"), function(f) if (file.exists(f)) read.csv(f, stringsAsFactors = FALSE)))
-res <- rbind(res, data.frame(at = "AT19", check = "tools/leak_check.sh passes on the tree and the history", pass = lk_pass, detail = "docs/leak_check.log"))
+res <- do.call(rbind, lapply(file.path(OUT, c("at_engine_results.csv", "at_single_file_results.csv", "at_ui_results.csv")), function(f) if (file.exists(f)) read.csv(f, stringsAsFactors = FALSE)))
+res <- rbind(res, data.frame(at = "AT19", check = "tools/leak_check.sh passes on the tree and the history", pass = lk_pass, detail = file.path(OUT, "leak_check.log")))
 title <- c(AT1 = "Any-Y routing", AT2 = "Type override", AT3 = "Edge-case file", AT4 = "Regression engine vs rpart", AT5 = "Classification G^2 / LogWorth",
   AT6 = "Ordinal vs nominal X", AT7 = "Interactive controls (desktop + phone)", AT8 = "Go (CV / Validation, Test untouched)", AT9 = "Partition tab", AT10 = "Reports per set",
   AT11 = "Scoring", AT12 = "Tree-variables model by Y type", AT13 = "Relative weights", AT14 = "Profiler", AT15 = "Labels and fallbacks", AT16 = "n and warnings",
@@ -22,5 +27,5 @@ for (a in names(title)) {
 }
 lines <- c(lines, "", "## All checks", "", "| AT | Check | Result | Detail |", "|---|---|---|---|",
   sprintf("| %s | %s | %s | %s |", res$at, gsub("\\|", "/", res$check), ifelse(res$pass, "PASS", "FAIL"), gsub("\\|", "/", substr(res$detail, 1, 160))))
-writeLines(lines, "docs/AT_RESULTS.md")
+writeLines(lines, file.path(OUT, "AT_RESULTS.md"))
 cat(sprintf("\nTOTAL: %d checks, %d pass, %d fail. Leak check: %s\n", nrow(res), sum(res$pass), sum(!res$pass), if (lk_pass) "PASS" else "FAIL"))

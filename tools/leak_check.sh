@@ -5,7 +5,8 @@
 # local paths, loopback IPs, e-mail addresses, and data files not listed in data/SOURCE.md.
 set -u
 cd "$(git rev-parse --show-toplevel)" || exit 2
-LOG=docs/leak_check.log; mkdir -p docs
+LOG=${LEAK_LOG:-docs/leak_check.log}; mkdir -p "$(dirname "$LOG")"
+DENY=local/denylist.txt   # gitignored; private fixed-string patterns, one per line
 fail=0; out=""
 note() { out+="$1"$'\n'; }
 SELF='^(tools/leak_check\.sh|docs/leak_check\.log)$'
@@ -39,6 +40,19 @@ for f in $(echo "$files" | grep -Ei '\.(csv|tsv|xlsx?|rds|rda|rdata|parquet|sav|
   grep -qF "\`$base\`" data/SOURCE.md 2>/dev/null || { [[ "$f" == tests/fixtures/* ]] && grep -qF 'tests/fixtures/*_score_*.csv' data/SOURCE.md && [[ "$base" == *_score_* ]]; } || data_bad+="$f (not listed in data/SOURCE.md)"$'\n'
 done
 if [ -n "$data_bad" ]; then fail=1; note "FAIL tree [data files]:"; note "$data_bad"; else note "ok   tree [every data file is listed in data/SOURCE.md]"; fi
+
+# Private patterns from the local denylist (never committed). Scans everything, this script included.
+if [ -f "$DENY" ]; then
+  pats=$(mktemp); grep -vE '^[[:space:]]*(#|$)' "$DENY" > "$pats"
+  npat=$(wc -l < "$pats")
+  hits=$(git ls-files -co --exclude-standard | grep -v '^local/' | tr '\n' '\0' | xargs -0 grep -lIiF -f "$pats" 2>/dev/null | head -20)
+  hh=$( { git log --all -p --no-color; git log --all --format='%an %ae %cn %ce %B'; } 2>/dev/null | grep -ciF -f "$pats")
+  rm -f "$pats"
+  if [ -n "$hits" ]; then fail=1; note "FAIL tree [local denylist, $npat pattern(s)] in files:"; note "$hits"; else note "ok   tree [local denylist, $npat pattern(s)]"; fi
+  if [ "$hh" != "0" ]; then fail=1; note "FAIL history [local denylist]: $hh matching line(s)"; else note "ok   history [local denylist, $npat pattern(s)]"; fi
+else
+  note "WARN local/denylist.txt not present: private patterns were NOT checked"
+fi
 
 # History
 if git rev-parse --verify HEAD >/dev/null 2>&1; then

@@ -37,8 +37,12 @@ fit_one <- function(kind, d, yname, xnames) {
   f <- stats::as.formula(paste(yname, "~", rhs))
   if (kind == "OLS") stats::lm(f, data = d)
   else if (kind == "Logistic") stats::glm(f, data = d, family = stats::binomial())
-  else if (kind == "Multinomial") nnet::multinom(f, data = d, trace = FALSE, maxit = 500)
-  else MASS::polr(f, data = d, Hess = TRUE, method = "logistic")
+  else if (kind == "Multinomial") {
+    m <- nnet::multinom(f, data = d, trace = FALSE, maxit = 1000, reltol = 1e-12, abstol = 1e-12)
+    if (m$convergence != 0) m <- nnet::multinom(f, data = d, trace = FALSE, maxit = 10000, reltol = 1e-12, abstol = 1e-12)  # one longer retry
+    m
+  }
+  else MASS::polr(f, data = d, Hess = TRUE, method = "logistic", control = list(reltol = 1e-12, maxit = 1000))
 }
 
 null_loglik <- function(y) { tab <- table(y); tab <- tab[tab > 0]; sum(tab * log(tab / sum(tab))) }
@@ -62,6 +66,8 @@ fit_tree_vars_model <- function(prep, train_rows, vars, event = NULL, other_sets
   }
   if (!length(vars)) stop("The tree has no splits yet. Split the tree, or add variables, then Refit.")
   d <- model_frame_tv(prep, train_rows, vars, event)
+  n_drop <- length(train_rows) - nrow(d)
+  if (n_drop > 0) notices <- c(notices, sprintf("%s Training row(s) with missing values in the model variables were left out (model n = %s).", format(n_drop, big.mark = ","), format(nrow(d), big.mark = ",")))
   yname <- names(d)[1]; xn <- names(d)[-1]
   if (nrow(d) < length(xn) + 5) stop("Too few complete Training rows for this model.")
   warn <- character(0)
@@ -87,6 +93,11 @@ fit_tree_vars_model <- function(prep, train_rows, vars, event = NULL, other_sets
     if (!m$converged || any(grepl("converge", warn))) notices <- c(notices, "Logistic regression did not converge; the coefficients are unreliable.")
     if (any(grepl("fitted probabilities numerically 0 or 1", warn)) || any(m$fitted.values < 1e-8 | m$fitted.values > 1 - 1e-8))
       notices <- c(notices, "Possible separation: some groups are perfectly predicted, so some coefficients and odds ratios are extreme.")
+  }
+  if (kind %in% c("Multinomial", "Proportional odds")) {
+    if (!is.null(m$convergence) && m$convergence != 0) notices <- c(notices, paste(kind, "fit did not fully converge; the coefficients may be unreliable."))
+    fv <- as.matrix(stats::fitted(m))
+    if (any(apply(fv, 1, max) > 1 - 1e-6)) notices <- c(notices, sprintf("Possible separation: %d Training row(s) are predicted with probability above 0.999999, so some coefficients and odds ratios are extreme.", sum(apply(fv, 1, max) > 1 - 1e-6)))
   }
   stat_name <- if (kind == "OLS") "R-square" else "McFadden pseudo-R-square"
   n <- nrow(d)

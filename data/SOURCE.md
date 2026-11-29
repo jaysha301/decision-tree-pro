@@ -4,7 +4,7 @@ Only the files listed here may be committed under `data/` or `tests/fixtures/` (
 
 | File | Rows | Source | License | Notes |
 |---|---|---|---|---|
-| `WA_Fn-UseC_-HR-Employee-Attrition.csv` | 1,470 | IBM HR Analytics Employee Attrition & Performance, published by IBM data scientists; redistributed on Kaggle (`pavansubhasht/ibm-hr-analytics-attrition-dataset`) | CC0 1.0 (as listed on Kaggle) | **Synthetic / fictional** workforce sample, not real employees. BOM removed. |
+| `WA_Fn-UseC_-HR-Employee-Attrition.csv` | 1,470 | IBM HR Analytics Employee Attrition & Performance, published by IBM data scientists; redistributed on Kaggle (`pavansubhasht/ibm-hr-analytics-attrition-dataset`) | ODbL 1.0 (database) / DbCL 1.0 (contents), as listed on Kaggle | **Synthetic / fictional** workforce sample, not real employees. BOM removed. |
 | `penguins.csv` | 344 | Palmer penguins: Horst AM, Hill AP, Gorman KB (2020). palmerpenguins R package; exported from R 4.5 `datasets::penguins` (column names `bill_len`, `bill_dep`, `flipper_len`, `body_mass`) | CC0 1.0 | Includes missing values. |
 | `concrete.csv` | 1,030 | Yeh, I-C. (1998). Concrete Compressive Strength. UCI Machine Learning Repository. https://doi.org/10.24432/C5PK67 | CC BY 4.0 | Columns renamed to short snake_case. |
 | `winequality-red.csv` | 1,599 | Cortez P, Cerdeira A, Almeida F, Matos T, Reis J (2009). Wine Quality. UCI Machine Learning Repository. https://doi.org/10.24432/C56S3T | CC BY 4.0 | Red wine file; semicolons converted to commas; spaces in names replaced by `_`. |

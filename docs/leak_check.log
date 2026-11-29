@@ -1,5 +1,5 @@
 Decision Tree Pro leak check: PASS
-date: 2026-11-29 09:51 HST  commit: bbb4442
+date: 2026-11-29 10:21 HST  commit: 26eadbe
 ok   tree [credentials/tokens]
 ok   tree [local paths]
 ok   tree [loopback IP]
@@ -7,6 +7,8 @@ ok   tree [e-mail addresses]
 ok   tree [private/non-public markers]
 ok   tree [no rsconnect/, .dcf, .Renviron, .env, keys]
 ok   tree [every data file is listed in data/SOURCE.md]
+ok   tree [local denylist, 1 pattern(s)]
+ok   history [local denylist, 1 pattern(s)]
 ok   history [no rsconnect/, .dcf, .Renviron, .env, keys ever committed]
 ok   history [credentials/tokens]
 ok   history [local paths]
