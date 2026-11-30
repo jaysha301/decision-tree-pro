@@ -1,6 +1,6 @@
 # Decision Tree Pro: small UI helpers (cards, badges, n labels).
 
-APP_VERSION <- "1.2.0"
+APP_VERSION <- "1.2.1"
 
 fmt_n <- function(n) format(n, big.mark = ",", trim = TRUE)
 
@@ -21,6 +21,10 @@ gcard <- function(title, key, ..., class = NULL) {
 pbtn <- function(id, label, key, icon_chr = NULL, class = "btn-primary") {
   tip(shiny::actionButton(id, label = htmltools::tagList(if (!is.null(icon_chr)) htmltools::tags$span(class = "bico", `aria-hidden` = "true", icon_chr), label), class = paste("btn-lg-touch", class)), key)
 }
+
+# Inline SVG icons (no font needed, so they render on every system); currentColor follows the button text.
+split_svg <- function() htmltools::HTML('<svg class="svg-ico" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8 1.5v5M8 6.5L3.5 11v3.5M8 6.5l4.5 4.5v3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>')
+lock_svg <- function() htmltools::HTML('<svg class="svg-ico lock-svg" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" focusable="false"><rect x="3" y="7" width="10" height="7.5" rx="1.5" fill="currentColor"/><path d="M5.2 7V5a2.8 2.8 0 0 1 5.6 0v2" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>')
 
 sbtn <- function(id, label, key, class = "btn-outline-primary") pbtn(id, label, key, NULL, class)
 

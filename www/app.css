@@ -126,7 +126,17 @@ table.menu-cands { width: 100%; border-collapse: collapse; font-size: .82rem; }
 .menu-cands td { border-bottom: 1px solid #EEF0F2; padding: 3px 6px; vertical-align: middle; }
 .menu-cands tr.top-cand td { background: #F1F4F8; }
 .menu-cands .menu-split { padding: 2px 0; font-weight: 600; color: #1F3A5F; text-align: left; }
-.menu-cands .rule-cell { max-width: 220px; white-space: normal; word-break: break-word; color: #333333; }
+.menu-cands .rule-cell { max-width: 220px; white-space: normal; word-break: normal; overflow-wrap: break-word; color: #333333; }
+.menu-cands .rule-clamp { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.menu-cands .var-wrap { display: flex; align-items: center; gap: 6px; }
+.menu-cands .var-wrap .menu-split { white-space: nowrap; }
+.menu-cands .var-wrap .menu-custom { white-space: nowrap; padding: 2px 8px; margin-left: auto; }
+.menu-cands .lbl-short { display: none; }
+.menu-cands td.num, .menu-cands td.ncell { white-space: nowrap; text-align: right; }
+.menu-acts .btn, .action-bar .btn { white-space: nowrap; }
+.svg-ico { vertical-align: -2px; }
+.manual-tag { font-size: .7rem; color: #1F3A5F; border: 1px solid #1F3A5F; border-radius: 3px; padding: 0 3px; margin-left: 4px; }
+.lockico { color: #1F3A5F; }
 .node-drawer { position: fixed; z-index: 1040; right: 0; top: 56px; bottom: 0; width: 400px; max-width: 100vw; background: #F5F6F8; border-left: 1px solid #C9CED6;
   box-shadow: -4px 0 16px rgba(0,0,0,.08); transform: translateX(105%); transition: transform .2s ease; overflow-y: auto; }
 .node-drawer.open { transform: none; }
@@ -135,7 +145,7 @@ table.menu-cands { width: 100%; border-collapse: collapse; font-size: .82rem; }
 .drawer-grip { display: none; }
 .drawer-body { padding: 10px; }
 .drawer-body .node-bar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
-@media (min-width: 1200px) { body.drawer-open .bslib-sidebar-layout > .main { margin-right: 400px; } }
+@media (min-width: 992px) { body.drawer-open .bslib-sidebar-layout > .main { margin-right: 400px; } }
 .ss-groups { display: flex; gap: 12px; flex-wrap: wrap; }
 .ss-col { flex: 1 1 220px; background: #FFFFFF; border: 1px solid #C9CED6; border-radius: 6px; padding: 8px; }
 .ss-col ul { list-style: none; padding: 0; margin: 0; }
@@ -147,6 +157,73 @@ table.menu-cands { width: 100%; border-collapse: collapse; font-size: .82rem; }
   .node-drawer.open { transform: none; }
   .drawer-grip { display: block; position: absolute; left: 50%; top: 4px; width: 40px; height: 4px; margin-left: -20px; border-radius: 2px; background: #C9CED6; }
   .drawer-head { padding-top: 14px; }
-  .menu-cands .rule-cell { max-width: 140px; }
+  .menu-cands .rule-cell { max-width: 100px; }
+  .menu-cands th { white-space: normal; vertical-align: bottom; }
+  .menu-cands .lbl-long { display: none; }
+  .menu-cands .lbl-short { display: inline; white-space: nowrap; }
+  .node-menu.as-sheet { padding-left: 8px; padding-right: 8px; }
+  .menu-cands .col-type, .menu-cands .col-stat { display: none; }
+  table.menu-cands { font-size: .78rem; }
+  .menu-cands th, .menu-cands td { padding: 3px 4px; }
+  .menu-cands .var-wrap { flex-direction: column; align-items: flex-start; gap: 2px; }
+  .menu-cands .var-wrap .menu-custom { margin-left: 0; }
+  .menu-cands .ncell .nsep { display: none; }
+  .menu-cands .ncell .nl, .menu-cands .ncell .nr { display: block; }
+  .action-bar .btn-primary { padding: 9px 10px; }
 }
 .tooltip { pointer-events: none; }   /* a tooltip never blocks the control next to it (menu buttons sit side by side) */
+/* ---- v1.2.1: larger resizable node menu (bottom sheet on phone), hint, focus class, branch widths, draggable nodes ---- */
+.node-menu { resize: none; overflow: hidden; min-width: 360px; min-height: 200px; max-width: calc(100vw - 8px); flex-direction: column; }
+.node-menu.open { display: flex; }
+.node-menu > #node_menu_ui { flex: 1 1 auto; min-height: 0; overflow: auto; }
+.node-menu .menu-resize { position: absolute; right: 0; bottom: 0; width: 18px; height: 18px; cursor: nwse-resize; touch-action: none; background: linear-gradient(135deg, transparent 50%, #9AA5B1 50%, #9AA5B1 58%, transparent 58%, transparent 70%, #9AA5B1 70%, #9AA5B1 78%, transparent 78%); border-bottom-right-radius: 8px; }
+.node-menu .menu-head { cursor: move; touch-action: none; }
+.node-menu .menu-scroll { overflow-x: visible; }
+.node-menu.as-sheet { left: 0 !important; right: 0; bottom: 0; top: auto !important; width: 100% !important; max-width: 100%; min-width: 0; max-height: 70vh; resize: none; border-radius: 14px 14px 0 0; border-top: 3px solid #1F3A5F; box-shadow: 0 -6px 18px rgba(0,0,0,.14); }
+.node-menu.as-sheet .menu-head { cursor: default; }
+.node-menu.as-sheet .menu-resize { display: none; }
+.tree-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-bottom: 8px; }
+.tree-tools .focus-pick .form-group, .tree-tools .focus-pick .shiny-input-container { margin-bottom: 0; display: flex; align-items: center; gap: 8px; }
+.tree-tools .focus-pick label { margin-bottom: 0; white-space: nowrap; }
+.node-hint { font-weight: 600; color: #1F3A5F; padding: 2px 8px; border-radius: 12px; background: #EEF2F7; }
+.node-hint .hint-touch { display: none; }
+@media (max-width: 767px), (hover: none) and (pointer: coarse) { .node-hint .hint-mouse { display: none; } .node-hint .hint-touch { display: inline; } }
+.node-hint.pulse { animation: dtp-glow 1.8s ease-in-out infinite; }
+@keyframes dtp-glow { 0%, 100% { text-shadow: 0 0 0 rgba(31,58,95,0); box-shadow: 0 0 0 0 rgba(31,58,95,.0); } 50% { text-shadow: 0 0 8px rgba(31,58,95,.55); box-shadow: 0 0 0 4px rgba(31,58,95,.12); } }
+@media (prefers-reduced-motion: reduce) { .node-hint.pulse { animation: none; } }
+.branch-legend { font-size: .8rem; color: #5F6368; display: inline-flex; align-items: center; gap: 4px; }
+.ntab tr.focus-row td { font-weight: 700; color: #1F3A5F; background: #E3EAF3; }
+.ntab tr.focus-row td.fc-count, .ntab tr.focus-row td.fc-rate { font-size: .95rem; }
+.nstat .focus-val { font-weight: 700; font-size: .95rem; color: #1F3A5F; background: #E3EAF3; padding: 0 4px; border-radius: 3px; }
+.tree-root { position: relative; }
+.tree-root.svg-edges .tkids::before, .tree-root.svg-edges .tkids > .tnode::before { display: none; }
+.tree-root.svg-edges .tkids { padding-top: 26px; }
+svg.tree-edges { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; z-index: 0; }
+svg.tree-edges path.edge { fill: none; stroke: #9AA5B1; stroke-linecap: round; pointer-events: visibleStroke; opacity: .85; }
+svg.tree-edges path.edge:hover { stroke: #1F3A5F; }
+.tree-root .nbox { position: relative; z-index: 1; }
+.nbox .ndrag { float: right; color: #9AA5B1; cursor: grab; padding: 0 2px 0 6px; font-size: .95rem; line-height: 1; touch-action: none; }
+.nbox.moved { box-shadow: 0 2px 8px rgba(31,58,95,.18); }
+body.node-dragging, body.node-dragging .nbox { cursor: grabbing; }
+@media (max-width: 767px) { .nbox .ndrag { font-size: 1.25rem; padding: 2px 4px 2px 10px; } }
+/* ---- v1.2.1 responsive sizing pass: nothing wider than the screen; long content scrolls inside its own box ---- */
+.dataTables_wrapper .dataTables_paginate .pagination { flex-wrap: wrap; }
+.dataTables_wrapper .dataTables_paginate { max-width: 100%; }
+.modal-dialog { max-width: min(900px, calc(100vw - 16px)); }
+.modal-content { max-height: calc(100vh - 2rem); }
+.modal-body { overflow-y: auto; min-height: 0; }
+.node-drawer #cand_table td { white-space: normal; overflow-wrap: break-word; }
+.tree-scroll { max-width: 100%; }
+.tree-root.fit { transform-origin: 0 0; }
+@media (max-width: 767px) {
+  .dataTables_wrapper .dataTables_paginate { float: none; text-align: center; }
+  .dataTables_wrapper .pagination .page-link { padding: 4px 8px; }
+  .dataTables_wrapper .dataTables_info { white-space: normal; }
+  .nbox { min-width: 132px; max-width: 200px; font-size: .74rem; padding: 5px 6px; }
+  .tnode { padding: 0 3px; }
+}
+
+/* v1.2.1: focus picker wide enough for its value and caret; fitted tree box never scrolls */
+.tree-tools .focus-pick .shiny-input-container { width: auto !important; max-width: 100%; }
+.tree-tools .focus-pick select, .tree-tools .focus-pick .selectize-control { min-width: 120px; }
+.tree-scroll.fitted { overflow: hidden; }

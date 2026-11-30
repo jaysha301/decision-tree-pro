@@ -1,4 +1,15 @@
 # Changelog
+## 1.2.1 (2026-11-29)
+- Go keeps manual splits: a split chosen in the node menu, a custom split or Split Best on a selected node is tagged manual; Go keeps it fixed (with the path to it) and still grows below it, and says how many it kept. Manual splits are not locked.
+- Tree tab layout: the leaf graph (mosaic) now sits above the tree. A glowing "Right-click any node" hint ("Long-press any node" on a phone) pulses until the first menu open or a hover, and stays still for reduced-motion users.
+- Focus class: a picker (default: the event or smallest class, kept in sync with the mosaic sort class) makes that class's Count and Rate bold, larger and accent-coloured in every node; for a continuous Y the node mean is highlighted.
+- Branch lines are drawn with a width proportional to n (hover shows n; legend "Branch width = n").
+- Nodes can be dragged to rearrange the picture (with the mouse anywhere on the node, or by the grip on touch screens); branch lines follow, a 6 px threshold keeps clicks, right-clicks and long-presses working, and Reset layout puts everything back.
+- Node menu: larger (up to 980 px), resizable from its corner and movable by its header; a bottom sheet on phones. Custom sits next to each variable, the best split shows only the condition, no mid-word breaks, phone columns fit the screen, and action buttons never wrap. The tap that ends a long-press no longer lands on the sheet.
+- Custom split: the preview shows both the unadjusted LogWorth and the LogWorth adjusted for the number of candidate splits searched; a split with a child under Minimum size split is flagged and blocked, as for the automatic search.
+- Prune Below or Prune that would remove a locked node asks first.
+- Separation flag for numeric terms uses |z| < 2 alone; the Split and lock icons are inline SVG.
+- Responsive sizing: no tab needs sideways page scrolling at 1280x720, 1366x768, 1440x900, 1920x1080 or 375/390 px phones; dialogs and the node menu have a maximum height and scroll inside; table paging wraps; phone node boxes are more compact. New Fit tree button scales the tree picture to its box (on by default when the shrink keeps text readable). Checked automatically for every tab at every size (AT27). On a phone a wide tree opens centred on the root node, leaf graph labels rotate to fit the chart width and its legend sits above the chart, and a tooltip left open never sticks after a tab change.
 ## 1.2.0 (2026-11-29)
 - Tree tab node menu: right-click (desktop) or long-press (phone) any node, including the root, opens a menu anchored to it with every candidate variable sorted by LogWorth (type, best split, LogWorth, G^2 or SS, child n with n<30 flags). Clicking any variable splits on its best split.
 - Custom split per variable with a live preview of child n and rates or means: numeric cut point plus a draggable slider (continuous, ordinal) or Left/Right level groups with tap-to-move buttons (nominal).

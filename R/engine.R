@@ -233,7 +233,13 @@ specific_split <- function(ctx, rows, v, cut = NULL, left_levels = NULL) {
   sc <- score_with_missing(ctx, Lnm, tot, M)
   if (sc$nL[1] == 0 || sc$nL[1] == tot$n) stop("That split leaves one side empty.")
   lw <- -(sc$log10p[1]); lw <- if (is.finite(lw)) min(max(lw, 0), LOGWORTH_CAP) else LOGWORTH_CAP
-  sp <- list(var = v, xtype = xt, logworth = lw, stat = sc$stat[1], gini = sc$gini[1],
+  # The same split as if it had been found by searching every eligible cut of v at this node
+  # (the adjustment the menu and the automatic search use): LogWorth - log10(m).
+  bs <- best_split_var(ctx, rows, v)
+  log10m_search <- if (is.null(bs)) NA_real_ else bs$log10m
+  lw_adj <- if (is.na(log10m_search)) NA_real_ else { la <- -(sc$log10p[1] + log10m_search); if (is.finite(la)) min(max(la, 0), LOGWORTH_CAP) else LOGWORTH_CAP }
+  sp <- list(var = v, xtype = xt, logworth = lw, logworth_adj = lw_adj, log10m_search = log10m_search,
+             n_search = if (is.null(bs)) NA_real_ else bs$n_candidates, stat = sc$stat[1], gini = sc$gini[1],
              miss_left = sc$miss_left[1], has_missing = M$n > 0, n_missing = M$n, n_candidates = 1L,
              nL = sc$nL[1], nR = tot$n - sc$nL[1], user = TRUE)
   if (xt %in% c("Continuous", "Ordinal")) { sp$kind <- "cut"; sp$cut <- cut } else sp$kind <- "set"
@@ -242,6 +248,13 @@ specific_split <- function(ctx, rows, v, cut = NULL, left_levels = NULL) {
     sp$left_levels <- left_levels; sp$right_levels <- setdiff(all_l, left_levels)
   }
   sp
+}
+
+# A user split whose smaller child is under the Minimum size split setting (the automatic search never makes one).
+min_size_issue <- function(ctx, sp) {
+  ms <- ctx$settings$min_size; small <- c(Left = sp$nL, Right = sp$nR); bad <- small[small < ms]
+  if (!length(bad)) return(NULL)
+  sprintf("%s child n = %s is below the Minimum size split (%s).", paste(names(bad), collapse = " and "), paste(fmt_n(bad), collapse = " and "), fmt_n(ms))
 }
 
 # ---- rules -----------------------------------------------------------------
@@ -342,6 +355,19 @@ prune_below <- function(tree, id) {
   tree$nodes[d] <- NULL
   tree$nodes[[id]]$split <- NULL
   tree
+}
+
+# Locked nodes that a prune at id would remove or unsplit (id itself if locked and split, or any locked descendant).
+locks_affected <- function(tree, id) {
+  id <- as.character(id); ids <- c(if (!is.null(tree$nodes[[id]]$split)) id, descendants(tree, id))
+  ids[vapply(ids, function(i) isTRUE(tree$nodes[[i]]$locked), logical(1))]
+}
+prune_last_target <- function(tree) {
+  ints <- internal_ids(tree); if (!length(ints)) return(NULL)
+  lv <- leaf_ids(tree)
+  ok <- ints[vapply(ints, function(i) { n <- as.numeric(i); all(format(c(2 * n, 2 * n + 1), scientific = FALSE, trim = TRUE) %in% lv) }, logical(1))]
+  ord <- vapply(ok, function(i) tree$nodes[[i]]$split$order, numeric(1))
+  ok[which.max(ord)]
 }
 
 # Prune: remove the most recent split whose children are both leaves.
@@ -486,9 +512,16 @@ skeleton_splits <- function(tree) {
     # a locked node keeps its own split and everything below it
     sub <- c(id, descendants(tree, id)); keep <- c(keep, sub[vapply(sub, function(i) !is.null(tree$nodes[[i]]$split), logical(1))])
   }
+  # a manual split (user = TRUE: custom, menu or Split Best on a chosen node) stays fixed, with the path to it;
+  # the nodes below it stay growable
+  user <- names(tree$nodes)[vapply(tree$nodes, function(nd) isTRUE(nd$split$user), logical(1))]
+  for (id in user) {
+    num <- as.numeric(id); keep <- c(keep, id)
+    while (num > 1) { num <- floor(num / 2); keep <- c(keep, format(num, scientific = FALSE, trim = TRUE)) }
+  }
   keep <- unique(keep)
   keep <- keep[order(as.numeric(keep))]
-  list(splits = lapply(keep, function(i) tree$nodes[[i]]$split), ids = keep, locked = locked)
+  list(splits = lapply(keep, function(i) tree$nodes[[i]]$split), ids = keep, locked = locked, user = user)
 }
 
 rebuild_skeleton <- function(ctx, rows, skel) {
@@ -534,7 +567,7 @@ tree_go <- function(ctx, train_rows, valid_rows = integer(0), current = NULL, k 
   best <- sizes[which(crit2 == max(crit2))[1]]
   chosen <- prune_to_order(full, base_order + best)
   hist <- data.frame(splits = sizes + length(skel$ids), training = train_r2, criterion = crit, criterion_sd = cv_sd)
-  list(tree = chosen, history = hist, method = method, chosen = best + length(skel$ids))
+  list(tree = chosen, history = hist, method = method, chosen = best + length(skel$ids), kept_user = length(skel$user), kept = length(skel$ids))
 }
 
 # Split history for the current tree (prefixes by split order).

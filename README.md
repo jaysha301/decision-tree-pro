@@ -62,6 +62,12 @@ Both tabs always use the full data (every row with a Y value), labelled "Full da
 - The menu also offers Prune below, Lock (Go, Split and auto-split never grow a locked node or anything below it; a lock icon shows) and Show node details.
 - The tree is the main canvas; the selected-node details and the candidate table live in a Node panel drawer (a bottom sheet on a phone). Validation and Test rows follow forced and custom splits exactly like any other split.
 
+## v1.2.1: Manual splits, focus class, layout
+- Splits you choose (menu, custom split, Split Best on a selected node) are tagged manual and kept fixed by Go, which still grows below them.
+- The leaf graph sits above the tree; pick a Focus class to highlight its Count and Rate in every node (the node mean for a continuous Y); branch widths show n.
+- Drag nodes to rearrange the picture (grip on touch screens); Reset layout restores it. The node menu is larger, resizable and movable (a bottom sheet on phones).
+- Every tab fits the screen without sideways scrolling from 375 px phones to 1920 px desktops; Fit tree scales a wide tree to its box.
+
 ## Method notes
 - LogWorth = -log10(m x p), with p from the split's F test (regression) or likelihood-ratio chi-square G^2 (classification), and m the number of cuts or level groupings possible for that variable at that node. For a nominal predictor with L levels, m = 2^(L-1) - 1 (all two-group splits); above 12 levels only the L-1 cuts of the outcome-ordered levels are scored, but m stays 2^(L-1) - 1 so noise in many-level columns is not reported as significant. JMP-like, not identical to JMP.
 - Missing predictor values go to the child that gives the better split, shown as "(or missing, n = k)" with k the number of Training rows sent that way.
@@ -72,7 +78,8 @@ Both tabs always use the full data (every row with a Y value), labelled "Full da
 - Accepted deviation: the picture of the tree itself cannot yet be exported as PNG/SVG (every Plotly chart can, from its toolbar).
 - Accepted deviation: missing values in a nominal predictor are not offered as their own group; they go to the better child, and the rule says (or missing, n = k).
 - Accepted deviation: ordinal levels are reordered with up/down buttons instead of drag and drop.
-- Node menu (v1.2): the custom cut point is dragged on a slider in the custom split dialog, not on the tree picture itself; Go still regrows everything except locked nodes, the path to them and their own subtrees.
+- Node menu: the custom cut point is dragged on a slider in the custom split dialog, not on the tree picture itself.
+- Small screens: very wide data tables (for example a 35-column preview) and large trees on a phone scroll inside their own box rather than the page; Fit tree shrinks a wide tree to the box width.
 - Accepted deviation: for a multi-class Y the profiler shows one row of cells per class.
 - Many-level categories are tested cautiously: for a categorical predictor with many levels, LogWorth is strongly adjusted and can miss moderate real effects, so lump levels or use a custom split to test a grouping you expect.
 - Hierarchical regression: main effects only (no interaction terms); an ordinal Y with 3+ classes uses multinomial steps (the order is not used); every step uses one common complete-case sample.

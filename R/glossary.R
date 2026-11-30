@@ -136,6 +136,15 @@ level|Level|Data|One category of a predictor. For a numeric predictor the row sh
 unreliable|Unreliable|Hierarchical|A coefficient row greyed out because its groups are perfectly separated; its estimate, SE and p-value should not be trusted.
 unstable_coef|Unstable: SE inflated by separation elsewhere in the model|Hierarchical|This term is not itself separated, but separation by another term makes its standard error (and so its p-value) blow up. Treat its estimate and p-value with caution.
 separated_coef|Unreliable: groups perfectly separated|Hierarchical|A category or value that perfectly sorts the rows into classes, so the model pushes its effect toward infinity. Its estimate, SE and p-value are not trustworthy; merge categories or drop the variable.
+focus_class|Focus class|Tree|The outcome class to watch: its Count and Rate are bold and highlighted in every node, and the leaf graph sorts by it. It starts at the event class (or the smallest class). For a continuous Y the node mean is highlighted.
+branch_width|Branch width = n|Tree|Each branch line is drawn wider when more Training rows go down it, like column widths in the mosaic. Hover a branch to see its n.
+drag_node|Drag a node|Tree|Drag a node (on a phone, drag this grip) to move it and the nodes below it; the branch lines follow. It only changes the picture, never the tree. Reset layout puts every node back.
+resize_menu|Resize the menu|Tree|Drag this corner to make the node menu larger or smaller. Drag the menu header to move it.
+fit_tree|Fit tree|Tree|Shrink the tree picture so the whole tree fits the width of the screen (it turns on by itself when a small shrink is enough). Press again for full size, where a wide tree scrolls inside its box.
+reset_layout|Reset layout|Tree|Put every node you dragged back in its automatic place. The tree itself does not change.
+manual_split|Manual split|Tree|A split you chose yourself: from the node menu, a custom split or Split Best on a selected node. It is tagged manual. Go keeps it fixed, with the path to it, and still grows below it. Prune it to let Go choose again.
+logworth_unadj|Unadjusted LogWorth|Tree|LogWorth of this exact split, with no allowance for searching: right when you chose the cut or groups in advance.
+logworth_adj|Adjusted LogWorth|Tree|LogWorth as if this split had been found by searching every eligible cut or grouping of the variable at this node, as the menu and the automatic search report it. Use it when you picked the split after looking at the data.
 node_menu|Node menu|Tree|Right-click a node (long-press on a phone) to open its menu: the candidate splits from most to least significant, a custom split, Prune below, Lock and the node details.
 node_drawer|Node panel|Tree|A side panel (a bottom sheet on a phone) with the selected node details, its actions and the full candidate table. Open or close it with the Node panel button.
 menu_split|Split on this variable|Tree|Splits this node on the variable at its best cut or grouping, even when it is not the top candidate.

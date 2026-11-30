@@ -22,7 +22,7 @@
       if (el._dtpTip) return;
       var isCtl = el.matches("button, .btn, .form-group, .shiny-input-container, select, a");
       var trig = coarse() ? (isCtl ? "manual" : "click") : "hover focus";
-      try { el._dtpTip = new bootstrap.Tooltip(el, { trigger: trig, container: "body", placement: "auto", html: false }); } catch (e) {}
+      try { el._dtpTip = new bootstrap.Tooltip(el, { trigger: trig, container: "body", placement: el.getAttribute("data-bs-placement") || "auto", html: false }); } catch (e) {}
       if (coarse() && isCtl) {
         var t;
         el.addEventListener("touchstart", function () { t = setTimeout(function () { el._dtpTip.show(); setTimeout(function () { el._dtpTip.hide(); }, 2500); }, 450); }, { passive: true });
@@ -49,23 +49,36 @@
     if (s.classList && s.classList.contains("spec-sel")) send("spec_edit", { col: s.getAttribute("data-col"), field: s.getAttribute("data-field"), value: s.value, nonce: Math.random() });
   });
   // ---- v1.2 node menu (right-click / long-press), drawer / bottom sheet ----
-  var menuAnchor = null, suppressClick = false;
+  var menuAnchor = null, suppressClick = false, suppressAllUntil = 0;
   function menuEl() { return document.getElementById("node-menu"); }
+  function phoneView() { return window.innerWidth <= 767; }
+  // Desktop: a large popover anchored at the node (resizable; drag it by its header). Phone: a bottom sheet.
   function placeMenu() {
     var m = menuEl(); if (!m || !m.classList.contains("open") || !menuAnchor) return;
     var a = document.getElementById("node-" + menuAnchor); if (!a) return;
     var r = a.getBoundingClientRect(), vw = window.innerWidth, vh = window.innerHeight;
-    var w = Math.min(620, vw - 16); m.style.width = w + "px";
-    var left = Math.max(8, Math.min(r.left, vw - w - 8));
-    var h = m.offsetHeight || 320, below = vh - r.bottom - 12, above = r.top - 12;
-    var top = (below >= Math.min(h, 260) || below >= above) ? r.bottom + 6 : Math.max(8, r.top - Math.min(h, above) - 6);
-    m.style.left = left + "px"; m.style.top = top + "px";
-    m.style.maxHeight = Math.max(220, (top > r.top ? vh - top - 8 : r.top - top - 6)) + "px";
     m.setAttribute("data-anchor", JSON.stringify({ node: menuAnchor, left: r.left, top: r.top, bottom: r.bottom, right: r.right }));
+    if (phoneView()) { m.classList.add("as-sheet"); m.style.left = ""; m.style.top = ""; m.style.width = ""; m.style.height = ""; m.style.maxHeight = ""; return; }
+    m.classList.remove("as-sheet");
+    var w = m.offsetWidth || Math.min(980, vw - 16);
+    if (m.getAttribute("data-moved") === "1") {   // the user dragged it: keep it where they put it, only clamp to the window
+      m.style.left = Math.max(0, Math.min(parseFloat(m.style.left) || 0, vw - Math.min(w, vw))) + "px";
+      m.style.top = Math.max(0, Math.min(parseFloat(m.style.top) || 0, vh - 60)) + "px"; return;
+    }
+    var left = Math.max(8, Math.min(r.left, vw - w - 8));
+    var sized = m.getAttribute("data-sized") === "1", below = vh - r.bottom - 14, above = r.top - 14, natural;
+    if (sized) natural = m.offsetHeight; else { m.style.maxHeight = "none"; natural = m.scrollHeight + 2; }
+    var placeBelow = below >= Math.min(natural, 300) || below >= above, avail = Math.max(160, placeBelow ? below : above);
+    if (!sized) m.style.maxHeight = avail + "px";
+    var h = Math.min(natural, avail), top = placeBelow ? r.bottom + 6 : Math.max(8, r.top - h - 6);
+    m.style.left = left + "px"; m.style.top = top + "px";
   }
   function openMenu(nodeEl) {
     var id = nodeEl.getAttribute("data-node"), m = menuEl(); if (!m) return;
-    menuAnchor = id; m.setAttribute("data-node", id); m.classList.add("open"); m.setAttribute("aria-hidden", "false");
+    menuAnchor = id; m.setAttribute("data-node", id); m.removeAttribute("data-moved"); m.removeAttribute("data-sized");
+    m.style.height = ""; m.style.width = phoneView() ? "" : Math.min(980, window.innerWidth - 16) + "px";
+    m.classList.add("open"); m.setAttribute("aria-hidden", "false");
+    stopHint();
     placeMenu(); send("ctx_node", { id: id, nonce: Math.random() });
   }
   function closeMenu() { var m = menuEl(); if (!m) return; m.classList.remove("open"); m.setAttribute("aria-hidden", "true"); menuAnchor = null; }
@@ -83,13 +96,14 @@
   var lp = null;
   document.addEventListener("touchstart", function (e) {
     var n = e.target.closest && e.target.closest(".nbox[data-node]"); if (!n || e.touches.length !== 1) return;
-    var t0 = e.touches[0]; lp = { x: t0.clientX, y: t0.clientY, timer: setTimeout(function () { lp = null; suppressClick = true; openMenu(n); setTimeout(function () { suppressClick = false; }, 700); }, 550) };
+    var t0 = e.touches[0]; lp = { x: t0.clientX, y: t0.clientY, timer: setTimeout(function () { lp = null; suppressClick = true; suppressAllUntil = Date.now() + 700; openMenu(n); setTimeout(function () { suppressClick = false; }, 700); }, 550) };
   }, { passive: true });
   document.addEventListener("touchmove", function (e) { if (!lp) return; var t = e.touches[0]; if (Math.abs(t.clientX - lp.x) > 10 || Math.abs(t.clientY - lp.y) > 10) { clearTimeout(lp.timer); lp = null; } }, { passive: true });
   document.addEventListener("touchend", function () { if (lp) { clearTimeout(lp.timer); lp = null; } }, { passive: true });
   document.addEventListener("click", function (e) {
     var t = e.target;
-    if (suppressClick && t.closest && t.closest(".nbox")) { e.stopPropagation(); e.preventDefault(); return; }
+    // the tap that ends a long-press must not land on the sheet that just opened under the finger
+    if (Date.now() < suppressAllUntil || (suppressClick && t.closest && t.closest(".nbox"))) { e.stopPropagation(); e.preventDefault(); return; }
     var m = menuEl(), node = m && m.getAttribute("data-node");
     var b = t.closest && t.closest(".menu-split[data-var]");
     if (b && !b.disabled) { send("menu_split", { node: node, var: b.getAttribute("data-var"), nonce: Math.random() }); return; }
@@ -117,6 +131,127 @@
       Shiny.addCustomMessageHandler("dtp_menu", function (msg) { if (!msg.open) closeMenu(); });
       Shiny.addCustomMessageHandler("dtp_drawer", function (msg) { setDrawer(!!msg.open); });
     }
+  });
+
+  // ---- v1.2.1: glowing hint, menu drag/resize, tree edges scaled by n, draggable nodes ----
+  function stopHint() { var h = document.getElementById("node-hint"); if (h) h.classList.remove("pulse"); try { localStorage.setItem("dtp_menu_seen", "1"); } catch (e) {} document.body.classList.add("menu-seen"); }
+  document.addEventListener("mouseover", function (e) { if (e.target.closest && e.target.closest("#node-hint")) { var h = document.getElementById("node-hint"); if (h) h.classList.remove("pulse"); } });
+  function hintInit() { var h = document.getElementById("node-hint"); var seen = false; try { seen = localStorage.getItem("dtp_menu_seen") === "1"; } catch (e) {} if (h && seen) h.classList.remove("pulse"); }
+  // drag the menu by its header
+  var mdrag = null;
+  document.addEventListener("pointerdown", function (e) {
+    var head = e.target.closest && e.target.closest("#node-menu .menu-head"); if (!head || phoneView() || e.button !== 0) return;
+    if (e.target.closest("button")) return;
+    var m = menuEl(), r = m.getBoundingClientRect(); mdrag = { x: e.clientX, y: e.clientY, l: r.left, t: r.top }; e.preventDefault();
+  });
+  document.addEventListener("pointermove", function (e) {
+    if (!mdrag) return; var m = menuEl();
+    m.style.left = (mdrag.l + e.clientX - mdrag.x) + "px"; m.style.top = Math.max(0, mdrag.t + e.clientY - mdrag.y) + "px"; m.setAttribute("data-moved", "1");
+  });
+  var mres = null;
+  document.addEventListener("pointerdown", function (e) {
+    var g = e.target.closest && e.target.closest("#node-menu .menu-resize"); if (!g || phoneView()) return;
+    var m = menuEl(); mres = { x: e.clientX, y: e.clientY, w: m.offsetWidth, h: m.offsetHeight }; e.preventDefault(); e.stopPropagation();
+  }, true);
+  document.addEventListener("pointermove", function (e) {
+    if (!mres) return; var m = menuEl();
+    m.style.width = Math.max(360, mres.w + e.clientX - mres.x) + "px"; m.style.height = Math.max(200, mres.h + e.clientY - mres.y) + "px"; m.style.maxHeight = "none"; m.setAttribute("data-sized", "1");
+  });
+  document.addEventListener("pointerup", function () { mdrag = null; mres = null; });
+  // node offsets from dragging (screen layout only; kept across re-renders by node id)
+  var offsets = {};
+  function isBelow(d, id) { d = Number(d); id = Number(id); while (d > id) d = Math.floor(d / 2); return d === id; }
+  function applyOffsets() {
+    Array.prototype.forEach.call(document.querySelectorAll(".tree-root .nbox[data-node]"), function (b) {
+      var o = offsets[b.getAttribute("data-node")]; b.style.transform = o ? "translate(" + o.dx + "px," + o.dy + "px)" : ""; b.classList.toggle("moved", !!o);
+    });
+  }
+  function drawEdges() {
+    var root = document.querySelector(".tree-root"); if (!root) return;
+    root.classList.add("svg-edges");
+    var svg = root.querySelector("svg.tree-edges");
+    if (!svg) { svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"); svg.setAttribute("class", "tree-edges"); svg.setAttribute("aria-hidden", "true"); root.insertBefore(svg, root.firstChild); }
+    var rr = root.getBoundingClientRect(), boxes = {}, nroot = 0, k = fitScale || 1;
+    Array.prototype.forEach.call(root.querySelectorAll(".nbox[data-node]"), function (b) { boxes[b.getAttribute("data-node")] = b; });
+    if (boxes["1"]) nroot = Number(boxes["1"].getAttribute("data-n")) || 1;
+    svg.setAttribute("width", root.scrollWidth); svg.setAttribute("height", root.scrollHeight);
+    var out = [];
+    Object.keys(boxes).forEach(function (id) {
+      if (id === "1") return; var pid = String(Math.floor(Number(id) / 2)), p = boxes[pid], c = boxes[id]; if (!p) return;
+      var pr = p.getBoundingClientRect(), cr = c.getBoundingClientRect(), n = Number(c.getAttribute("data-n")) || 0;
+      var x1 = (pr.left + pr.width / 2 - rr.left) / k, y1 = (pr.bottom - rr.top) / k, x2 = (cr.left + cr.width / 2 - rr.left) / k, y2 = (cr.top - rr.top) / k, my = (y1 + y2) / 2;
+      var w = Math.max(1.5, 16 * n / nroot);
+      out.push('<path class="edge" data-child="' + id + '" data-n="' + n + '" stroke-width="' + w.toFixed(2) + '" d="M' + x1.toFixed(1) + ',' + y1.toFixed(1) + ' C' + x1.toFixed(1) + ',' + my.toFixed(1) + ' ' + x2.toFixed(1) + ',' + my.toFixed(1) + ' ' + x2.toFixed(1) + ',' + y2.toFixed(1) +
+        '"><title>Branch to node ' + id + ': n = ' + n.toLocaleString("en-US") + ' (' + (100 * n / nroot).toFixed(1) + '% of Training)</title></path>');
+    });
+    svg.innerHTML = out.join("");
+  }
+  // Fit tree: scale the picture to the box width. Auto: on when a shrink to 60% or more is enough; the button toggles it.
+  var fitScale = 1, fitMode = "auto";
+  function applyFit() {
+    var root = document.querySelector(".tree-root"), box = document.querySelector(".tree-scroll"); if (!root || !box) return;
+    root.style.transform = ""; root.classList.remove("fit"); box.style.height = ""; fitScale = 1;
+    var need = root.scrollWidth, have = box.clientWidth; if (!have || !need) return;
+    var k = Math.min(1, have / need), on = fitMode === "on" || (fitMode === "auto" && k >= 0.6);
+    if (on && k < 1) { fitScale = k; root.classList.add("fit"); root.style.transform = "scale(" + k.toFixed(4) + ")"; box.style.height = Math.ceil(root.scrollHeight * k + 4) + "px"; }
+    box.classList.toggle("fitted", fitScale < 1); if (fitScale < 1) box.scrollLeft = 0;
+    // A tree wider than its box starts centred on the root node rather than at its left edge.
+    if (fitScale === 1 && need > have && box.scrollLeft === 0) {
+      var n1 = document.getElementById("node-1");
+      if (n1) { var br = box.getBoundingClientRect(), nr = n1.getBoundingClientRect(); box.scrollLeft = Math.max(0, nr.left + nr.width / 2 - br.left - have / 2); }
+    }
+    var bt = document.getElementById("btn_fit_tree"); if (bt) { bt.setAttribute("aria-pressed", fitScale < 1 ? "true" : "false"); bt.classList.toggle("active", fitScale < 1); }
+  }
+  function relayout() { applyOffsets(); applyFit(); drawEdges(); if (menuAnchor) placeMenu(); }
+  document.addEventListener("click", function (e) { if (e.target.closest && e.target.closest("#btn_fit_tree")) { fitMode = fitScale < 1 ? "off" : "on"; relayout(); } });
+  window.DTP_LAYOUT = { offsets: function () { return offsets; }, redraw: relayout, scale: function () { return fitScale; } };
+  var ndrag = null, DRAG_PX = 6;
+  document.addEventListener("pointerdown", function (e) {
+    var b = e.target.closest && e.target.closest(".tree-root .nbox[data-node]"); if (!b) return;
+    var grip = e.target.closest(".ndrag");
+    if (e.pointerType === "mouse" ? e.button !== 0 : !grip) return;   // mouse: anywhere on the node; touch/pen: the grip only (the rest scrolls)
+    ndrag = { id: b.getAttribute("data-node"), x: e.clientX, y: e.clientY, moved: false, pid: e.pointerId, start: {} };
+    Object.keys(offsets).forEach(function (k) { ndrag.start[k] = { dx: offsets[k].dx, dy: offsets[k].dy }; });
+    if (grip) e.preventDefault();
+  });
+  document.addEventListener("pointermove", function (e) {
+    if (!ndrag || e.pointerId !== ndrag.pid) return;
+    var dx = e.clientX - ndrag.x, dy = e.clientY - ndrag.y;
+    if (!ndrag.moved && Math.abs(dx) < DRAG_PX && Math.abs(dy) < DRAG_PX) return;
+    if (!ndrag.moved) { ndrag.moved = true; document.body.classList.add("node-dragging"); if (lp) { clearTimeout(lp.timer); lp = null; } }
+    Array.prototype.forEach.call(document.querySelectorAll(".tree-root .nbox[data-node]"), function (b) {
+      var id = b.getAttribute("data-node"); if (!isBelow(id, ndrag.id)) return;
+      var s0 = ndrag.start[id] || { dx: 0, dy: 0 }; offsets[id] = { dx: s0.dx + dx / (fitScale || 1), dy: s0.dy + dy / (fitScale || 1) };
+    });
+    relayout(); e.preventDefault();
+  });
+  function endDrag() {
+    if (!ndrag) return; var moved = ndrag.moved; ndrag = null; document.body.classList.remove("node-dragging");
+    if (moved) { suppressClick = true; setTimeout(function () { suppressClick = false; }, 350); }
+  }
+  document.addEventListener("pointerup", endDrag); document.addEventListener("pointercancel", endDrag);
+  document.addEventListener("contextmenu", function (e) { if (suppressClick && e.target.closest && e.target.closest(".nbox")) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+  document.addEventListener("click", function (e) { if (e.target.closest && e.target.closest("#btn_reset_layout")) { offsets = {}; relayout(); } });
+  document.addEventListener("shiny:value", function (e) { if (e.name === "tree_html") setTimeout(relayout, 40); });
+  window.addEventListener("resize", function () { setTimeout(relayout, 60); });
+  document.addEventListener("shown.bs.tab", function () { setTimeout(relayout, 80); hideTips(); });
+  // A tooltip left open on a control of the previous tab would otherwise stay stuck on screen.
+  function hideTips() {
+    Array.prototype.forEach.call(document.querySelectorAll("[aria-describedby^='tooltip']"), function (el) {
+      var t = window.bootstrap && bootstrap.Tooltip && bootstrap.Tooltip.getInstance(el); if (t) t.hide();
+    });
+    Array.prototype.forEach.call(document.querySelectorAll(".tooltip"), function (t) { t.remove(); });
+  }
+  document.addEventListener("DOMContentLoaded", hintInit);
+  // redraw the branch lines whenever the tree is re-rendered
+  document.addEventListener("DOMContentLoaded", function () {
+    var t = document.getElementById("tree_html"); if (!t || !window.MutationObserver) return; var q = false;
+    new MutationObserver(function (recs) { if (q) return; if (recs.every(function (r) { return r.target.closest && r.target.closest("svg.tree-edges"); })) return; q = true; requestAnimationFrame(function () { q = false; relayout(); }); }).observe(t, { childList: true, subtree: true });
+  });
+  // re-place the menu whenever its content changes (Shiny fills it after the open)
+  document.addEventListener("DOMContentLoaded", function () {
+    var m = menuEl(); if (!m || !window.MutationObserver) return; var queued = false;
+    new MutationObserver(function () { if (queued) return; queued = true; requestAnimationFrame(function () { queued = false; placeMenu(); }); }).observe(m, { childList: true, subtree: true });
   });
   var pending = false;
   var mo = new MutationObserver(function () { if (pending) return; pending = true; setTimeout(function () { pending = false; initTips(document); }, 150); });

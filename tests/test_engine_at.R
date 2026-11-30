@@ -253,8 +253,8 @@ try_chk("AT11", "scoring via server", {
     session$setInputs(btn_undo = 2, sel_node = "2", btn_split_specific = 1, ss_var = "Age", ss_cut = 30, ss_apply = 1)
     n5 <- n_splits(rv$tree); spec_ok <- rv$tree$nodes[["2"]]$split$var == "Age" && rv$tree$nodes[["2"]]$split$cut == 30
     session$setInputs(sel_node = "2", btn_lock = 1); locked <- isTRUE(rv$tree$nodes[["2"]]$locked)
-    session$setInputs(btn_prune_below = 1); n6 <- n_splits(rv$tree)
-    chk("AT7", "Split, Prune, Undo, Redo, Split Specific, Lock, Prune Below (server)", n0 == 0 && n1 == 1 && n2 == 0 && n3 == 1 && n4 == 0 && n5 == 2 && spec_ok && locked && n6 == 1, paste(n0, n1, n2, n3, n4, n5, n6, locked))
+    session$setInputs(btn_prune_below = 1); session$setInputs(prune_confirm = 1); n6 <- n_splits(rv$tree)   # pruning a locked node asks first (v1.2.1)
+    chk("AT7", "Split, Prune, Undo, Redo, Split Specific, Lock, Prune Below after confirming (server)", n0 == 0 && n1 == 1 && n2 == 0 && n3 == 1 && n4 == 0 && n5 == 2 && spec_ok && locked && n6 == 1, paste(n0, n1, n2, n3, n4, n5, n6, locked))
     session$setInputs(btn_go = 2)
     chk("AT7", "Lock: Go keeps the path to the locked node and does not split it", "2" %in% names(rv$tree$nodes) && is.null(rv$tree$nodes[["2"]]$split))
   })
@@ -605,6 +605,75 @@ testServer(app_server, {
   chk("AT26", "server: Lock from the menu locks the node, shows the lock icon, and blocks splitting it", isTRUE(rv$tree$nodes[["2"]]$locked) && is.null(rv$tree$nodes[["2"]]$split) && grepl("lockico", as.character(output$tree_html$html)))
   session$setInputs(btn_go = 1)
   chk("AT26", "server: Go after a menu lock does not grow the locked node", "2" %in% names(rv$tree$nodes) && is.null(rv$tree$nodes[["2"]]$split))
+})
+
+# ---- AT27 v1.2.1: manual splits through Go, separation rule, icons, custom-split minimum size, two LogWorths, prune confirmation ----
+try_chk("AT27", "v1.2.1 engine", {
+  pc3 <- prep_for(D("concrete.csv"), "strength"); c3 <- make_ctx(pc3)
+  P3 <- make_partition(pc3$data$strength, "regression", train = 0.6, valid = 0.2, test = 0.2); tr3 <- which(P3 == "Training"); va3 <- which(P3 == "Validation")
+  u0 <- apply_split(new_tree(c3, tr3), c3, "1", best_split_var(c3, tr3, "cement"))
+  u1 <- apply_split(u0, c3, "2", specific_split(c3, u0$nodes[["2"]]$rows, "water", cut = 180))
+  sa <- best_split_var(c3, u1$nodes[["3"]]$rows, "age"); sa$user <- TRUE; u2 <- apply_split(u1, c3, "3", sa)
+  for (mode in c("validation", "cv")) {
+    g <- if (mode == "validation") tree_go(c3, tr3, va3, current = u2) else tree_go(c3, tr3, current = u2, k = 5, seed = 3)
+    gt <- g$tree; below2 <- setdiff(descendants(gt, "2"), c("4", "5")); below3 <- setdiff(descendants(gt, "3"), c("6", "7"))
+    chk("AT27", sprintf("S5: Go (%s) keeps manual splits fixed (custom water < 180 at node 2, menu-chosen age at node 3, the path to them) and still grows below them, without locking", mode),
+      identical(gt$nodes[["1"]]$split$var, "cement") && gt$nodes[["1"]]$split$cut == u0$nodes[["1"]]$split$cut && identical(gt$nodes[["2"]]$split$var, "water") && gt$nodes[["2"]]$split$cut == 180 && isTRUE(gt$nodes[["2"]]$split$user) &&
+      identical(gt$nodes[["3"]]$split$var, "age") && gt$nodes[["3"]]$split$cut == sa$cut && g$kept_user == 2 && length(below2) + length(below3) > 0 && !any(vapply(gt$nodes, function(nd) isTRUE(nd$locked), logical(1))) && !node_frozen(gt, "4"),
+      sprintf("kept %d manual; %d nodes grown below node 2, %d below node 3; Go chose %d splits", g$kept_user, length(below2), length(below3), g$chosen))
+  }
+  ga <- tree_go(c3, tr3, va3, current = u0)
+  chk("AT27", "S5: an automatic split (Split button, not manual) is still re-chosen by Go; Go history counts the kept splits", is.null(u0$nodes[["1"]]$split$user) && ga$kept_user == 0 && ga$kept == 0)
+  # m18: |z| < 2 alone
+  set.seed(20); nn <- 3000; xs <- stats::rnorm(nn); ys <- ifelse(stats::runif(nn) < stats::plogis(-1 + 20 * xs), "yes", "no")
+  tf20 <- tempfile(fileext = ".csv"); utils::write.csv(data.frame(y = ys, x = xs), tf20, row.names = FALSE); r20 <- hier_fit(prep_for(tf20, "y"), list("x"), event = "yes")
+  xsep <- stats::runif(400); ysep <- ifelse(xsep > 0.3, "yes", "no"); tfs2 <- tempfile(fileext = ".csv"); utils::write.csv(data.frame(y = ysep, x = xsep), tfs2, row.names = FALSE)
+  rsep <- suppressWarnings(hier_fit(prep_for(tfs2, "y"), list("x"), event = "yes"))
+  z20 <- with(r20$coefs[[1]][r20$coefs[[1]]$Term == "x", ], Estimate / SE)
+  chk("AT27", "m18: a 20 log-odds/SD predictor (z about 14, not separated) is not flagged; complete separation still is", max(xs[ys == "no"]) > min(xs[ys == "yes"]) && abs(z20) > 2 && !any(r20$coefs[[1]]$Unreliable) && any(rsep$coefs[[1]]$Unreliable[rsep$coefs[[1]]$Term == "x"]),
+      sprintf("z = %.1f", z20))
+  # m21 / m22 on IBM
+  pi <- prep_for(IBM, "Attrition"); ci <- make_ctx(pi); ri <- seq_len(nrow(pi$data))
+  sm <- specific_split(ci, ri, "MonthlyIncome", cut = 1051)
+  chk("AT27", "m21: a custom split with a child under the Minimum size split is reported (n = 1 < 5); a normal one is not", grepl("below the Minimum size split \\(5\\)", min_size_issue(ci, sm)) && grepl("Left child n = 1", min_size_issue(ci, sm)) &&
+      is.null(min_size_issue(ci, specific_split(ci, ri, "Age", cut = 33.5))), min_size_issue(ci, sm))
+  mc1 <- menu_candidates(ci, ri)
+  lw_ok <- vapply(c("MonthlyIncome", "Age", "JobRole", "OverTime"), function(v) { b <- mc1$splits[[v]]
+    cs <- if (is.null(b$left_levels) || ci$xtypes[[v]] == "Ordinal") specific_split(ci, ri, v, cut = b$cut) else specific_split(ci, ri, v, left_levels = b$left_levels)
+    abs(cs$logworth_adj - b$logworth) < 1e-9 && abs((cs$logworth - cs$logworth_adj) - b$log10m) < 1e-9 && cs$n_search == b$n_candidates }, logical(1))
+  chk("AT27", "m22: the custom split reports both LogWorths; for the best split the adjusted one equals the menu value and the gap is log10(m)", all(lw_ok), paste(names(lw_ok)[!lw_ok], collapse = ","))
+  # m23 helper
+  tl <- u2; tl$nodes[["2"]]$locked <- TRUE
+  chk("AT27", "m23: prunes that would remove or unsplit a locked node are detected (node itself, an ancestor, the Prune target)", identical(locks_affected(tl, "2"), "2") && identical(locks_affected(tl, "1"), "2") && length(locks_affected(tl, "3")) == 0 &&
+      identical(prune_last_target(u2), "3"))
+  # m19 static
+  ui_src <- paste(readLines("R/ui_main.R"), collapse = "\n"); srv_src <- paste(readLines("R/server.R"), collapse = "\n"); bh <- as.character(htmltools::tagList(app_ui()))
+  chk("AT27", "m19: the Split and lock icons are inline SVG (no U+2442 or emoji font needed)", !grepl("\\u2442", ui_src, fixed = TRUE) && !grepl("\\U0001F512", srv_src, fixed = TRUE) && grepl('id="btn_split"[^>]*>\\s*<span class="bico"[^>]*>\\s*<svg', bh))
+})
+testServer(app_server, {
+  session$setInputs(sample = "ibm", load_sample = 1, lump = TRUE, criterion = "logworth", min_size = 5, max_depth = 6, min_logworth = 2, kfold = 5, threshold = 0.5)
+  session$setInputs(y_var = "Attrition", event_level = "Yes", btn_reset = 1)
+  mc <- menu_candidates(ctx(), rv$tree$nodes[["1"]]$rows); third <- mc$table$Variable[3]
+  session$setInputs(ctx_node = list(id = "1", nonce = 1)); session$setInputs(menu_split = list(node = "1", var = third, nonce = 1))
+  session$setInputs(btn_go = 1)
+  chk("AT27", "S5 server: a menu-click split is marked manual (user = TRUE), Go keeps it at the root, grows below it, says so, and the node shows a manual tag", isTRUE(rv$tree$nodes[["1"]]$split$user) && identical(rv$tree$nodes[["1"]]$split$var, third) && n_splits(rv$tree) > 1 &&
+      grepl("kept your 1 manual split", as.character(output$go_status$html)) && grepl("manual-tag", as.character(output$tree_html$html)), sprintf("%s; %d splits", third, n_splits(rv$tree)))
+  session$setInputs(btn_reset = 2); session$setInputs(menu_custom = list(node = "1", var = "MonthlyIncome", nonce = 1), ss_var = "MonthlyIncome"); session$setInputs(ss_cut = 1051)
+  ctl <- as.character(output$ss_controls$html)
+  chk("AT27", "server: the custom split controls render (numeric cut and a slider with its tooltip placed above the preview)", grepl('id="ss_cut_slider"', ctl, fixed = TRUE) && grepl('data-bs-placement="top"', ctl, fixed = TRUE) && grepl('id="ss_cut"', ctl, fixed = TRUE))
+  pv <- as.character(output$ss_preview$html); session$setInputs(ss_apply = 1)
+  chk("AT27", "m21 server: the custom preview says the child is below the Minimum size split and Apply is blocked", grepl("ss_minsize", pv) && grepl("below the Minimum size split (5)", pv, fixed = TRUE) && n_splits(rv$tree) == 0)
+  session$setInputs(ss_cut = 5000); pv2 <- as.character(output$ss_preview$html)
+  chk("AT27", "m22 server: the custom preview shows both LogWorths, each labelled (unadjusted; adjusted with the number of candidate splits searched)", grepl("unadjusted (this exact split)", pv2, fixed = TRUE) && grepl("adjusted (as if found by searching", pv2, fixed = TRUE) && grepl("logworth_adj", pv2) && grepl("logworth_unadj", pv2))
+  session$setInputs(ss_apply = 2); session$setInputs(menu_split = list(node = "2", var = "Age", nonce = 3)); session$setInputs(menu_action = list(node = "2", act = "lock", nonce = 3))
+  ns0 <- n_splits(rv$tree); session$setInputs(menu_action = list(node = "1", act = "prune_below", nonce = 4))
+  asked <- identical(rv$prune_pending, "1") && n_splits(rv$tree) == ns0
+  session$setInputs(prune_confirm = 1)
+  chk("AT27", "m23 server: Prune below over a locked subtree asks first (nothing removed), and prunes only after Prune anyway", asked && n_splits(rv$tree) == 0 && is.null(rv$prune_pending), sprintf("%d splits before", ns0))
+  session$setInputs(btn_undo = 1); ns1 <- n_splits(rv$tree); session$setInputs(btn_prune = 1)
+  chk("AT27", "m23 server: the Prune button asks too when its target is a locked node; an unlocked prune runs at once", identical(rv$prune_pending, "2") && n_splits(rv$tree) == ns1, sprintf("pending %s", rv$prune_pending %||% "none"))
+  session$setInputs(menu_action = list(node = "2", act = "lock", nonce = 5)); session$setInputs(btn_prune = 2)
+  chk("AT27", "m23 server: after unlocking, Prune removes the split at once", n_splits(rv$tree) == ns1 - 1)
 })
 
 # ---- AT22 static glossary checks ----

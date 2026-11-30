@@ -106,7 +106,7 @@ UNSTABLE_NOTE <- "Unstable: SE inflated by separation elsewhere in the model"
 # Category dummies: separated when the level, or the reference level, has a zero cell in the level x outcome-class
 #   table for the classes the coefficient compares (binary: either class; multinomial: its class or the base class).
 # Numeric terms: separated when the standardized estimate |estimate x SD(x)| > 10 together with a weak Wald statistic
-#   (|z| < 2 or standardized SE > 1), or when the SE is not finite.
+#   (|z| < 2), or when the SE is not finite.
 # Other rows whose standardized SE (SE x SD(x); SE for 0/1 dummies) exceeds 10 are marked unstable, not separated.
 separation_flags <- function(ct, kind, full, yname, xn) {
   out <- rep("", nrow(ct)); if (!length(xn)) return(out)
@@ -129,7 +129,7 @@ separation_flags <- function(ct, kind, full, yname, xn) {
       sdx <- stats::sd(x)
       z <- ct$Estimate[i] / ct$SE[i]
       # separation shows as a huge standardized estimate whose Wald statistic collapses; a strong, well-estimated effect is not flagged
-      if (!is.finite(ct$SE[i]) || (abs(ct$Estimate[i] * sdx) > 10 && (abs(z) < 2 || ct$SE[i] * sdx > 1))) out[i] <- SEPARATED_NOTE
+      if (!is.finite(ct$SE[i]) || (abs(ct$Estimate[i] * sdx) > 10 && abs(z) < 2)) out[i] <- SEPARATED_NOTE
       else if (ct$SE[i] * sdx > 10) out[i] <- UNSTABLE_NOTE
     }
   }

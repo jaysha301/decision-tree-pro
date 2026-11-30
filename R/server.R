@@ -291,7 +291,7 @@ app_server <- function(input, output, session) {
     if (!isTRUE(attr(t2, "split_made"))) shiny::showNotification("No leaf has a split that meets the stopping rules (minimum size, depth, LogWorth).", type = "warning")
     else { attr(t2, "split_made") <- NULL; set_tree(t2) }
   }))
-  shiny::observeEvent(input$btn_prune, act({ if (n_splits(rv$tree) == 0) shiny::showNotification("The tree has no splits to prune.", type = "warning") else set_tree(prune_last(rv$tree)) }))
+  shiny::observeEvent(input$btn_prune, act({ if (n_splits(rv$tree) == 0) shiny::showNotification("The tree has no splits to prune.", type = "warning") else prune_or_confirm(prune_last_target(rv$tree), "last") }))
   shiny::observeEvent(input$btn_go, act({
     if (rv$part$mode == "off") { shiny::showNotification("Go needs a partition (Validation or cross-validation). Turn partitioning on.", type = "warning"); return() }
     s <- sets()
@@ -311,9 +311,22 @@ app_server <- function(input, output, session) {
     sps <- Filter(Negate(is.null), node_candidates(ctx(), nd$rows))
     if (!length(sps)) { shiny::showNotification("No eligible split at this node (check the minimum size split).", type = "warning"); return() }
     sp <- sps[[which.max(vapply(sps, function(s) split_rank_key(ctx(), s), numeric(1)))]]
+    sp$user <- TRUE   # a split the user asked for at this node: Go keeps it
     set_tree(apply_split(rv$tree, ctx(), rv$sel, sp))
   }))
-  shiny::observeEvent(input$btn_prune_below, act({ if (is.null(rv$tree$nodes[[rv$sel]]$split)) shiny::showNotification("The selected node has no split below it.", type = "warning") else set_tree(prune_below(rv$tree, rv$sel)) }))
+  # Pruning that would remove or unsplit a locked node asks first (Undo also restores it).
+  prune_or_confirm <- function(id, how = c("below", "last")) {
+    how <- match.arg(how); lk <- locks_affected(rv$tree, id)
+    if (!length(lk)) { set_tree(prune_below(rv$tree, id)); return(invisible(TRUE)) }
+    rv$prune_pending <- id
+    shiny::showModal(shiny::modalDialog(title = "Prune a locked part of the tree?", easyClose = TRUE,
+      htmltools::tags$p(id = "prune_confirm_msg", sprintf("This prune removes the split%s of locked node%s %s. Lock keeps a node safe from Go, Split and auto-split, not from a prune you confirm. Undo restores it.",
+        if (length(lk) > 1) "s" else "", if (length(lk) > 1) "s" else "", paste(lk, collapse = ", "))),
+      footer = htmltools::tagList(tip(shiny::modalButton("Keep it"), "cancel"), tip(shiny::actionButton("prune_confirm", "Prune anyway", class = "btn-primary"), "prune_below"))))
+    invisible(FALSE)
+  }
+  shiny::observeEvent(input$prune_confirm, act({ id <- rv$prune_pending; rv$prune_pending <- NULL; shiny::removeModal(); if (!is.null(id) && id %in% names(rv$tree$nodes)) set_tree(prune_below(rv$tree, id)) }))
+  shiny::observeEvent(input$btn_prune_below, act({ if (is.null(rv$tree$nodes[[rv$sel]]$split)) shiny::showNotification("The selected node has no split below it.", type = "warning") else prune_or_confirm(rv$sel) }))
   shiny::observeEvent(input$btn_lock, { t <- rv$tree; t$nodes[[rv$sel]]$locked <- !isTRUE(t$nodes[[rv$sel]]$locked); set_tree(t, keep_go = TRUE) })
 
   # ---------- node menu (right-click / long-press) and custom split ----------
@@ -326,23 +339,26 @@ app_server <- function(input, output, session) {
     th <- function(txt, key) htmltools::tags$th(class = "gtip", `data-gloss` = key, `data-bs-title` = gloss(key), txt)
     nflag <- function(n) htmltools::tagList(fmt_n(n), if (n < 30) htmltools::tags$span(class = "badge-small gtip", `data-gloss` = "small_n", `data-bs-title` = gloss("small_n"), "n<30"))
     mbtn <- function(label, act, key, extra = NULL) htmltools::tags$button(type = "button", class = paste("btn btn-outline-primary btn-sm menu-act gtip", extra), `data-act` = act, `data-gloss` = key, `data-bs-title` = gloss(key), label)
-    rows <- if (is.null(mc$table)) htmltools::tags$tr(htmltools::tags$td(colspan = 8, "No eligible split at this node (check the minimum size split).")) else
+    rows <- if (is.null(mc$table)) htmltools::tags$tr(htmltools::tags$td(colspan = 6, "No eligible split at this node (check the minimum size split).")) else
       lapply(seq_len(nrow(mc$table)), function(i) { r <- mc$table[i, ]
+        rule <- r$`Best split`; cond <- if (startsWith(rule, paste0(r$Variable, " "))) substring(rule, nchar(r$Variable) + 2L) else rule
         htmltools::tags$tr(class = if (i == 1) "top-cand",
-          htmltools::tags$td(htmltools::tags$button(type = "button", class = "btn btn-link menu-split gtip", `data-var` = r$Variable, `data-gloss` = "menu_split", `data-bs-title` = gloss("menu_split"), disabled = if (frozen) "disabled", r$Variable)),
-          htmltools::tags$td(r$Type), htmltools::tags$td(class = "rule-cell", r$`Best split`), htmltools::tags$td(sprintf("%.2f", r$LogWorth)), htmltools::tags$td(fmt_num(r[[stn]])),
-          htmltools::tags$td(nflag(r$n_left)), htmltools::tags$td(nflag(r$n_right)),
-          htmltools::tags$td(htmltools::tags$button(type = "button", class = "btn btn-outline-primary btn-sm menu-custom gtip", `data-var` = r$Variable, `data-gloss` = "split_specific", `data-bs-title` = gloss("split_specific"), disabled = if (frozen) "disabled", "Custom\u2026"))) })
+          htmltools::tags$td(class = "var-cell", htmltools::tags$div(class = "var-wrap",
+            htmltools::tags$button(type = "button", class = "btn btn-link menu-split gtip", `data-var` = r$Variable, `data-gloss` = "menu_split", `data-bs-title` = gloss("menu_split"), disabled = if (frozen) "disabled", r$Variable),
+            htmltools::tags$button(type = "button", class = "btn btn-outline-primary btn-sm menu-custom gtip", `data-var` = r$Variable, `data-gloss` = "split_specific", `data-bs-title` = gloss("split_specific"), `aria-label` = paste("Custom split on", r$Variable), disabled = if (frozen) "disabled", "Custom\u2026"))),
+          htmltools::tags$td(class = "col-type", r$Type), htmltools::tags$td(class = "rule-cell", title = rule, htmltools::tags$span(class = "rule-clamp", htmltools::HTML(gsub("([_,])", "\\1<wbr>", htmltools::htmlEscape(cond))))), htmltools::tags$td(class = "num", sprintf("%.2f", r$LogWorth)), htmltools::tags$td(class = "col-stat num", fmt_num(r[[stn]])),
+          htmltools::tags$td(class = "num ncell", htmltools::tags$span(class = "nl", nflag(r$n_left)), htmltools::tags$span(class = "nsep", " / "), htmltools::tags$span(class = "nr", nflag(r$n_right)))) })
     htmltools::tags$div(class = "menu-inner", `data-node` = id,
       htmltools::tags$div(class = "menu-head", htmltools::tags$b(paste0(if (is.null(nd$split)) "Leaf " else "Node ", id)), " ", n_badge(s$n),
-        if (frozen) htmltools::tags$span(class = "lockico gtip", `data-gloss` = "lock", `data-bs-title` = gloss("lock"), "\U0001F512 locked"),
+        if (frozen) htmltools::tags$span(class = "lockico gtip", `data-gloss` = "lock", `data-bs-title` = gloss("lock"), lock_svg(), " locked"),
         htmltools::tags$button(type = "button", class = "btn btn-outline-primary btn-sm menu-close gtip", `aria-label` = "Close the menu", `data-gloss` = "node_menu", `data-bs-title` = gloss("node_menu"), "\u00d7")),
       htmltools::tags$div(class = "menu-acts", mbtn("Prune below", "prune_below", "prune_below"), mbtn(if (isTRUE(nd$locked)) "Unlock" else "Lock", "lock", "lock"),
         mbtn("Show node details", "details", "show_details")),
       htmltools::tags$p(class = "menu-sub", tip(htmltools::tags$span(sprintf("Candidates, most to least significant by %s. Click a variable to split on its best split.", "LogWorth")), "menu_candidates")),
       htmltools::tags$div(class = "menu-scroll", htmltools::tags$table(class = "menu-cands",
-        htmltools::tags$thead(htmltools::tags$tr(th("Variable", "x_vars"), th("Type", "modeling_type"), th("Best split", "rule"), th("LogWorth", "logworth"), th(stn, if (stn == "SS") "ss" else "g2"),
-          th("n left", "n"), th("n right", "n"), th("Custom", "split_specific"))), htmltools::tags$tbody(rows))))
+        htmltools::tags$thead(htmltools::tags$tr(th("Variable", "x_vars"), htmltools::tags$th(class = "col-type gtip", `data-gloss` = "modeling_type", `data-bs-title` = gloss("modeling_type"), "Type"), th("Best split (left)", "rule"), th("LogWorth", "logworth"),
+          htmltools::tags$th(class = "col-stat gtip", `data-gloss` = if (stn == "SS") "ss" else "g2", `data-bs-title` = gloss(if (stn == "SS") "ss" else "g2"), stn),
+          th(htmltools::tagList(htmltools::tags$span(class = "lbl-long", "n left / right"), htmltools::tags$span(class = "lbl-short", "n L/R")), "n"))), htmltools::tags$tbody(rows))))
   })
   locked_msg <- function() shiny::showNotification("This node is locked (or sits below a locked node). Unlock it first.", type = "warning")
   shiny::observeEvent(input$menu_split, act({
@@ -350,11 +366,12 @@ app_server <- function(input, output, session) {
     if (node_frozen(rv$tree, id)) { locked_msg(); return() }
     sp <- best_split_var(ctx(), rv$tree$nodes[[id]]$rows, v)
     if (is.null(sp)) { shiny::showNotification("That variable has no eligible split here.", type = "warning"); return() }
+    sp$user <- TRUE   # chosen in the menu: Go keeps it fixed and grows below it
     close_menu(); rv$sel <- id; set_tree(apply_split(rv$tree, ctx(), id, sp))
   }))
   shiny::observeEvent(input$menu_action, act({
     id <- as.character(input$menu_action$node); a <- input$menu_action$act; shiny::req(id %in% names(rv$tree$nodes)); rv$sel <- id
-    if (a == "prune_below") { if (is.null(rv$tree$nodes[[id]]$split)) shiny::showNotification("This node has no split below it.", type = "warning") else { close_menu(); set_tree(prune_below(rv$tree, id)) } }
+    if (a == "prune_below") { if (is.null(rv$tree$nodes[[id]]$split)) shiny::showNotification("This node has no split below it.", type = "warning") else { close_menu(); prune_or_confirm(id) } }
     else if (a == "lock") { t <- rv$tree; t$nodes[[id]]$locked <- !isTRUE(t$nodes[[id]]$locked); close_menu(); set_tree(t, keep_go = TRUE) }
     else if (a == "details") { close_menu(); session$sendCustomMessage("dtp_drawer", list(open = TRUE)) }
   }))
@@ -379,14 +396,14 @@ app_server <- function(input, output, session) {
       if (xt == "Ordinal") { lv <- c0$levels[[v]]; k0 <- if (!is.null(best)) floor(best$cut) else 1L
         return(htmltools::tagList(
           tinput(shiny::numericInput("ss_cut", lab(sprintf("Left branch: levels 1 to k (k from 1 to %d)", length(lv) - 1), "cut_point"), value = k0, min = 1, max = length(lv) - 1, step = 1), "cut_point"),
-          tinput(shiny::sliderInput("ss_cut_slider", lab("Drag the cut point", "cut_slider"), min = 1, max = length(lv) - 1, value = k0, step = 1, width = "100%", ticks = FALSE), "cut_slider"),
+          htmltools::tagAppendAttributes(tinput(shiny::sliderInput("ss_cut_slider", lab("Drag the cut point", "cut_slider"), min = 1, max = length(lv) - 1, value = k0, step = 1, width = "100%", ticks = FALSE), "cut_slider"), `data-bs-placement` = "top"),
           htmltools::tags$p(class = "note", paste0("Levels in order: ", paste(seq_along(lv), lv, sep = " = ", collapse = ", ")))))
       }
       c_init <- if (!is.null(best)) signif(best$cut, 6) else stats::median(x, na.rm = TRUE)
       stp <- signif((rg[2] - rg[1]) / 200, 2); if (!is.finite(stp) || stp <= 0) stp <- 1
       htmltools::tagList(
         tinput(shiny::numericInput("ss_cut", lab(sprintf("Cut point (left is < cut; range %s to %s)", fmt_num(rg[1]), fmt_num(rg[2])), "cut_point"), value = c_init), "cut_point"),
-        tinput(shiny::sliderInput("ss_cut_slider", lab("Drag the cut point", "cut_slider"), min = signif(rg[1], 6), max = signif(rg[2], 6), value = c_init, step = stp, width = "100%", ticks = FALSE), "cut_slider"))
+        htmltools::tagAppendAttributes(tinput(shiny::sliderInput("ss_cut_slider", lab("Drag the cut point", "cut_slider"), min = signif(rg[1], 6), max = signif(rg[2], 6), value = c_init, step = stp, width = "100%", ticks = FALSE), "cut_slider"), `data-bs-placement` = "top"))
     } else {
       shiny::uiOutput("ss_groups")
     }
@@ -432,11 +449,17 @@ app_server <- function(input, output, session) {
         htmltools::tags$tbody(lapply(seq_len(nrow(pv)), function(i) htmltools::tags$tr(htmltools::tags$td(pv$Child[i]), htmltools::tags$td(class = "rule-cell", pv$Rule[i]),
           htmltools::tags$td(class = "prev-n", fmt_n(pv$n[i]), if (pv$n[i] < 30) htmltools::tags$span(class = "badge-small gtip", `data-gloss` = "small_n", `data-bs-title` = gloss("small_n"), "n<30")),
           lapply(vcols, function(k) htmltools::tags$td(if (startsWith(k, "Rate")) sprintf("%.1f%%", 100 * pv[[k]][i]) else fmt_num(pv[[k]][i]))))))),
-      htmltools::tags$p(htmltools::tags$span("LogWorth ", info("logworth")), sprintf(" %.2f (unadjusted, a user-chosen split); %s %s", sp$logworth, if (c0$tree_type == "regression") "SS" else "G^2", fmt_num(sp$stat))))
+      htmltools::tags$p(id = "ss_lw", htmltools::tags$span("LogWorth ", info("logworth")),
+        htmltools::tags$span(class = "lw-unadj gtip", `data-gloss` = "logworth_unadj", `data-bs-title` = gloss("logworth_unadj"), sprintf(" %.2f unadjusted (this exact split)", sp$logworth)), "; ",
+        htmltools::tags$span(class = "lw-adj gtip", `data-gloss` = "logworth_adj", `data-bs-title` = gloss("logworth_adj"),
+          if (is.na(sp$logworth_adj)) "adjusted: not available (no eligible cut of this variable here)" else sprintf("%.2f adjusted (as if found by searching %s candidate split%s of %s here)", sp$logworth_adj, fmt_n(sp$n_search), if (isTRUE(sp$n_search == 1)) "" else "s", sp$var)),
+        sprintf("; %s %s", if (c0$tree_type == "regression") "SS" else "G^2", fmt_num(sp$stat))),
+      { mi <- min_size_issue(c0, sp); if (!is.null(mi)) htmltools::tags$p(class = "warn", id = "ss_minsize", tip(htmltools::tags$span(paste(mi, "Apply is blocked, as for the automatic search. Lower Minimum size split in Tree settings to allow it.")), "min_size")) })
   })
   shiny::observeEvent(input$ss_apply, act({
     sp <- ss_split(); if (inherits(sp, "ss_err")) { shiny::showNotification(sp$msg, type = "error"); return() }
     if (node_frozen(rv$tree, rv$sel)) { locked_msg(); return() }
+    mi <- min_size_issue(ctx(), sp); if (!is.null(mi)) { shiny::showNotification(paste(mi, "Lower Minimum size split in Tree settings to allow it."), type = "warning"); return() }
     shiny::removeModal(); set_tree(apply_split(rv$tree, ctx(), rv$sel, sp))
   }))
 
@@ -454,7 +477,7 @@ app_server <- function(input, output, session) {
   })
 
   output$tree_html <- shiny::renderUI({
-    t <- rv$tree; shiny::req(t); c0 <- ctx(); nc <- node_counts()
+    t <- rv$tree; shiny::req(t); c0 <- ctx(); nc <- node_counts(); fk <- match(focus_level(), c0$ylev)
     q <- tolower(trimws(input$search_var %||% ""))
     path <- c(); a <- as.numeric(rv$sel); while (a >= 1) { path <- c(path, format(a, scientific = FALSE, trim = TRUE)); a <- floor(a / 2) }
     render_node <- function(id) {
@@ -462,21 +485,22 @@ app_server <- function(input, output, session) {
       edge <- if (id == "1") "All Training rows" else { par <- format(floor(as.numeric(id) / 2), scientific = FALSE, trim = TRUE); r <- split_rules(t$nodes[[par]]$split); if (as.numeric(id) %% 2 == 0) r$left else r$right }
       others <- vapply(names(nc), function(sn) { v <- nc[[sn]][id]; if (is.na(v)) 0 else v }, numeric(1))
       small <- s$n < 30 || any(others < 30)
-      body <- if (c0$tree_type == "regression") htmltools::tags$div(class = "nstat", htmltools::tags$span(class = "gtip", `data-gloss` = "mean", `data-bs-title` = gloss("mean"), paste("Mean", fmt_num(s$mean))), " \u00b7 ",
+      body <- if (c0$tree_type == "regression") htmltools::tags$div(class = "nstat", htmltools::tags$span(class = "nmean focus-val gtip", `data-gloss` = "focus_class", `data-bs-title` = gloss("focus_class"), paste("Mean", fmt_num(s$mean))), " \u00b7 ",
                                                                      htmltools::tags$span(class = "gtip", `data-gloss` = "sd", `data-bs-title` = gloss("sd"), paste("SD", fmt_num(s$sd))))
               else { pr <- leaf_prob(t, id)
                 htmltools::tags$table(class = "ntab", htmltools::tags$tr(htmltools::tags$th(class = "gtip", `data-gloss` = "y_var", `data-bs-title` = gloss("y_var"), "Class"), htmltools::tags$th(class = "gtip", `data-gloss` = "n", `data-bs-title` = gloss("n"), "Count"),
                   htmltools::tags$th(class = "gtip", `data-gloss` = "rate", `data-bs-title` = gloss("rate"), "Rate"), htmltools::tags$th(class = "gtip", `data-gloss` = "prob", `data-bs-title` = gloss("prob"), "Prob")),
-                  lapply(seq_len(c0$K), function(k) htmltools::tags$tr(htmltools::tags$td(c0$ylev[k]), htmltools::tags$td(s$counts[k]), htmltools::tags$td(sprintf("%.1f%%", 100 * s$counts[k] / max(1, s$n))), htmltools::tags$td(sprintf("%.3f", pr[k]))))) }
+                  lapply(seq_len(c0$K), function(k) htmltools::tags$tr(class = if (isTRUE(k == fk)) "focus-row", `data-class` = c0$ylev[k], htmltools::tags$td(c0$ylev[k]), htmltools::tags$td(class = "fc-count", s$counts[k]), htmltools::tags$td(class = "fc-rate", sprintf("%.1f%%", 100 * s$counts[k] / max(1, s$n))), htmltools::tags$td(sprintf("%.3f", pr[k]))))) }
       hit <- nzchar(q) && !is.null(nd$split) && grepl(q, tolower(nd$split$var), fixed = TRUE)
       box <- htmltools::tags$div(class = paste("nbox", if (id == rv$sel) "sel", if (id %in% path) "onpath", if (hit) "hit", if (is.null(nd$split)) "leaf", if (small) "small"),
-        id = paste0("node-", id), `data-node` = id, role = "button", tabindex = "0", `aria-label` = paste("Node", id),
-        htmltools::tags$div(class = "nedge", edge),
+        id = paste0("node-", id), `data-node` = id, `data-n` = s$n, role = "button", tabindex = "0", `aria-label` = paste("Node", id),
+        htmltools::tags$div(class = "nedge", edge, htmltools::tags$span(class = "ndrag gtip", `data-gloss` = "drag_node", `data-bs-title` = gloss("drag_node"), `aria-hidden` = "true", "\u2237")),
         htmltools::tags$div(class = "nhead", htmltools::tags$span(class = "nid", paste0(if (is.null(nd$split)) "Leaf " else "Node ", id)),
           htmltools::tags$span(class = "nlab gtip", `data-gloss` = "training", `data-bs-title` = gloss("training"), paste0("n = ", fmt_n(s$n))),
           lapply(names(others), function(sn) htmltools::tags$span(class = "nother gtip", `data-gloss` = tolower(sn), `data-bs-title` = gloss(tolower(sn)), paste0(substr(sn, 1, 1), " ", fmt_n(others[[sn]])))),
           if (small) htmltools::tags$span(class = "badge-small gtip", `data-gloss` = "small_n", `data-bs-title` = gloss("small_n"), "n<30"),
-          if (isTRUE(nd$locked)) htmltools::tags$span(class = "lockico gtip", `data-gloss` = "lock", `data-bs-title` = gloss("lock"), "\U0001F512")),
+          if (isTRUE(nd$locked)) htmltools::tags$span(class = "lockico gtip", `data-gloss` = "lock", `data-bs-title` = gloss("lock"), lock_svg()),
+          if (isTRUE(nd$split$user)) htmltools::tags$span(class = "manual-tag gtip", `data-gloss` = "manual_split", `data-bs-title` = gloss("manual_split"), "manual")),
         body)
       kids <- if (!is.null(nd$split)) { n <- as.numeric(id); htmltools::tags$div(class = "tkids", render_node(format(2 * n, scientific = FALSE, trim = TRUE)), render_node(format(2 * n + 1, scientific = FALSE, trim = TRUE))) }
       htmltools::tags$div(class = "tnode", box, kids)
@@ -494,7 +518,9 @@ app_server <- function(input, output, session) {
 
   output$go_status <- shiny::renderUI({
     g <- rv$go; if (is.null(g)) return(NULL)
-    htmltools::tags$p(class = "note", sprintf("Go chose %d split(s) using %s. The Test set was not used.", g$chosen, g$method))
+    htmltools::tags$p(class = "note", sprintf("Go chose %d split(s) using %s. The Test set was not used.", g$chosen, g$method),
+      if (isTRUE(g$kept_user > 0)) htmltools::tags$span(class = "go-kept gtip", `data-gloss` = "manual_split", `data-bs-title` = gloss("manual_split"),
+        sprintf(" It kept your %d manual split%s fixed and grew below them.", g$kept_user, if (g$kept_user == 1) "" else "s")))
   })
 
   output$node_readout <- shiny::renderUI({
@@ -515,10 +541,21 @@ app_server <- function(input, output, session) {
   output$dl_cand <- shiny::downloadHandler(filename = function() paste0("candidates_node_", rv$sel, ".csv"), content = function(file) utils::write.csv(cand(), file, row.names = FALSE))
 
   # JMP-style partition graph: mosaic (classification) or jittered plot (regression).
+  # Focus class: highlighted in every node; defaults to the event (or minority) class and mirrors the mosaic sort class.
+  default_focus <- function(c0) { ev <- input$event_level; if (isTRUE(ev %in% c0$ylev)) ev else c0$ylev[which.min(tabulate(c0$y, c0$K))] }
+  focus_level <- shiny::reactive({ c0 <- ctx(); if (c0$tree_type != "classification") return(NULL)
+    f <- input$focus_class; if (isTRUE(f %in% c0$ylev)) f else if (isTRUE(input$leaf_sort_level %in% c0$ylev)) input$leaf_sort_level else default_focus(c0) })
+  output$focus_ui <- shiny::renderUI({
+    c0 <- ctx(); if (c0$tree_type != "classification") return(htmltools::tags$span(class = "focus-note gtip", `data-gloss` = "focus_class", `data-bs-title` = gloss("focus_class"), "Node means are highlighted"))
+    cur <- shiny::isolate(focus_level())
+    htmltools::tags$div(class = "focus-pick", tinput(shiny::selectInput("focus_class", lab("Focus class", "focus_class"), c0$ylev, selected = cur, width = "180px"), "focus_class"))
+  })
+  shiny::observeEvent(input$focus_class, { if (!identical(input$focus_class, input$leaf_sort_level)) shiny::updateSelectInput(session, "leaf_sort_level", selected = input$focus_class) }, ignoreInit = TRUE)
+  shiny::observeEvent(input$leaf_sort_level, { if (!identical(input$focus_class, input$leaf_sort_level)) shiny::updateSelectInput(session, "focus_class", selected = input$leaf_sort_level) }, ignoreInit = TRUE)
   output$leaf_sort_ui <- shiny::renderUI({
     c0 <- ctx(); if (c0$tree_type != "classification") return(NULL)
     cur <- shiny::isolate(input$leaf_sort_level); ev <- shiny::isolate(input$event_level)
-    sel <- if (isTRUE(cur %in% c0$ylev)) cur else if (isTRUE(ev %in% c0$ylev)) ev else c0$ylev[event_idx() %||% 1L]
+    sel <- if (isTRUE(cur %in% c0$ylev)) cur else if (isTRUE(input$focus_class %in% c0$ylev)) shiny::isolate(input$focus_class) else default_focus(c0)
     tinput(shiny::selectInput("leaf_sort_level", lab("Sort columns by the share of", "leaf_sort_level"), c0$ylev, selected = sel, width = "100%"), "leaf_sort_level")
   })
   leaf_gd <- shiny::reactive({
@@ -532,9 +569,10 @@ app_server <- function(input, output, session) {
     tip_base <- sprintf("<b>Leaf %s</b><br>%s<br>n = %s (%.1f%% of Training rows)", d$leaf, d$rule, fmt_n(d$n), 100 * d$pct)
     tip_base <- paste0(tip_base, ifelse(d$small, "<br>n<30: Very small group, results unreliable", ""))
     # Every column keeps its label and n (and * for n<30); crowded labels are rotated, never blanked.
+    pw <- shiny::isolate(session$clientData$output_leaf_plot_width); pw <- if (is.null(pw) || !is.numeric(pw) || pw < 100) 900 else pw - 70   # plot area width
     tick <- list(tickvals = d$xmid, ticktext = sprintf("L%s%s / n=%s", d$leaf, ifelse(d$small, "*", ""), fmt_n(d$n)),
-                 tickangle = if (any(d$pct * 900 < 6.5 * nchar(sprintf("L%s* / n=%s", d$leaf, fmt_n(d$n))))) -90 else 0, tickfont = list(size = 10), automargin = TRUE)
-    xa <- c(axis_sl(paste0("Leaves, sorted", if (c0$tree_type == "classification") paste0(" by share of ", attr(d, "sort_level")) else " by mean", " (width = n)"), range = c(0, 1), showgrid = FALSE, fixedrange = TRUE), tick)
+                 tickangle = if (any(d$pct * pw < 6.5 * nchar(sprintf("L%s* / n=%s", d$leaf, fmt_n(d$n))))) -90 else 0, tickfont = list(size = 10), automargin = TRUE)
+    xa <- c(axis_sl(paste0("Leaves by ", if (c0$tree_type == "classification") paste0("share of ", attr(d, "sort_level")) else "mean", " (width = n)"), range = c(0, 1), showgrid = FALSE, fixedrange = TRUE), tick)
     if (c0$tree_type == "classification") {
       sl <- attr(d, "sort_level"); lv_order <- c(sl, setdiff(c0$ylev, sl))
       greys <- c("#9AA0A6", "#C9CED6", "#5F6368", "#DADCE0", "#7A8088", "#B0B7C3", "#E8EAED")
@@ -546,7 +584,7 @@ app_server <- function(input, output, session) {
                         pattern = list(shape = ifelse(d$small, "/", ""), fgcolor = AMBER, size = 6)),
           hovertext = paste0(tip_base, sprintf("<br>%s: %.1f%%", k, 100 * y)), hoverinfo = "text", textposition = "none") }
       p <- sl_layout(p, barmode = "stack", bargap = 0, xaxis = xa, yaxis = axis_sl("Share of rows", tickformat = ".0%", range = c(0, 1), fixedrange = TRUE),
-                     legend = list(orientation = "h", y = -0.3), hovermode = "closest")
+                     legend = list(orientation = "h", x = 0, xanchor = "left", y = 1.02, yanchor = "bottom"), hovermode = "closest")
     } else {
       tr <- sets()$Training; pr <- predict_tree(t, c0, tr); y <- c0$y[tr]
       xx <- with_local_seed(1, { xx <- numeric(length(y))

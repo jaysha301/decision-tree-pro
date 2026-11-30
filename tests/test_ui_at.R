@@ -99,8 +99,39 @@ MENU_JS <- "(function(){ var m = document.getElementById('node-menu'), r = m.get
     rows: rows.length, vars: rows.map(function(t){ return t.querySelector('.menu-split').getAttribute('data-var'); }), lws: rows.map(function(t){ return parseFloat(t.cells[3].innerText); }), vw: window.innerWidth}); })()"
 menu_state <- function(b) jsonlite::fromJSON(js(b, MENU_JS))
 anchored <- function(ms, r) isTRUE(ms$open) && ((ms$top >= r$bottom - 1 && ms$top <= r$bottom + 14) || (ms$bottom <= r$top + 1 && ms$bottom >= r$top - 14)) && ms$left <= r$right && ms$left + ms$width >= r$left && ms$left >= 0 && ms$left + ms$width <= ms$vw + 1
-vshot <- function(b, name) { img <- b$Page$captureScreenshot(format = "png"); writeBin(jsonlite::base64_dec(img$data), file.path(SHOT_DIR, paste0(tag, name, ".png"))) }
+vshot <- function(b, name) { js(b, "document.querySelectorAll('.tooltip').forEach(function(t){ t.remove(); }); 1"); img <- b$Page$captureScreenshot(format = "png"); writeBin(jsonlite::base64_dec(img$data), file.path(SHOT_DIR, paste0(tag, name, ".png"))) }
 wait_for <- function(b, cond, secs = 8) { t0 <- Sys.time(); while (!isTRUE(js(b, cond)) && as.numeric(Sys.time() - t0, units = "secs") < secs) Sys.sleep(0.25); isTRUE(js(b, cond)) }
+jsj <- function(b, code) tryCatch(jsonlite::fromJSON(js(b, code)), error = function(e) list(err = conditionMessage(e)))
+set_vp <- function(b, w, h, mobile = FALSE) { b$Emulation$setDeviceMetricsOverride(width = w, height = h, deviceScaleFactor = 1, mobile = mobile); Sys.sleep(0.8); js(b, "window.dispatchEvent(new Event('resize')); 1"); ui_wait_idle(b, 1) }
+mouse_drag <- function(b, x, y, dx, dy, steps = 8) {
+  b$Input$dispatchMouseEvent(type = "mouseMoved", x = x, y = y); b$Input$dispatchMouseEvent(type = "mousePressed", x = x, y = y, button = "left", buttons = 1, clickCount = 1)
+  for (k in seq_len(steps)) { b$Input$dispatchMouseEvent(type = "mouseMoved", x = x + dx * k / steps, y = y + dy * k / steps, button = "left", buttons = 1); Sys.sleep(0.03) }
+  b$Input$dispatchMouseEvent(type = "mouseReleased", x = x + dx, y = y + dy, button = "left", buttons = 0, clickCount = 1); ui_wait_idle(b, 1) }
+touch_drag <- function(m, x, y, dx, dy, steps = 8) {
+  m$Input$dispatchTouchEvent(type = "touchStart", touchPoints = list(list(x = x, y = y)))
+  for (k in seq_len(steps)) { m$Input$dispatchTouchEvent(type = "touchMove", touchPoints = list(list(x = x + dx * k / steps, y = y + dy * k / steps))); Sys.sleep(0.03) }
+  m$Input$dispatchTouchEvent(type = "touchEnd", touchPoints = list()); ui_wait_idle(m, 1) }
+HINT_JS <- "JSON.stringify((function(){ var h = document.getElementById('node-hint'), cs = getComputedStyle(h), vis = function(s){ var e = h.querySelector(s); return !!e && getComputedStyle(e).display !== 'none'; }; var r = h.getBoundingClientRect(), t = document.querySelector('.tree-root').getBoundingClientRect();
+  return {pulse: h.classList.contains('pulse'), anim: cs.animationName, mouse: vis('.hint-mouse'), touch: vis('.hint-touch'), text: h.innerText, gloss: h.getAttribute('data-gloss'), near: r.height > 0 && t.top - r.bottom < 120 && t.top >= r.bottom - 1}; })())"
+FOC_JS <- "JSON.stringify((function(){ var bs = Array.from(document.querySelectorAll('.tree-root .nbox')); var rows = bs.map(function(b){ return b.querySelector('tr.focus-row'); }); var r0 = rows[0];
+  var other = r0 ? Array.from(r0.parentNode.querySelectorAll('tr')).filter(function(t){ return t !== r0 && t.querySelector('td'); })[0] : null;
+  var cs = r0 ? getComputedStyle(r0.querySelector('td.fc-rate')) : null, cc = r0 ? getComputedStyle(r0.querySelector('td.fc-count')) : null, co = other ? getComputedStyle(other.querySelector('td.fc-rate')) : null;
+  return {all: rows.every(function(r){ return !!r; }), n: bs.length, cls: rows.map(function(r){ return r ? r.getAttribute('data-class') : ''; }), fw: cs ? cs.fontWeight : '', cfw: cc ? cc.fontWeight : '', color: cs ? cs.color : '', bg: cs ? cs.backgroundColor : '',
+    size: cs ? parseFloat(cs.fontSize) : 0, osize: co ? parseFloat(co.fontSize) : 0, ofw: co ? co.fontWeight : '', focus: (document.getElementById('focus_class')||{}).value || '', sort: (document.getElementById('leaf_sort_level')||{}).value || ''}; })())"
+BR_JS <- "JSON.stringify((function(){ var ps = Array.from(document.querySelectorAll('svg.tree-edges path.edge')); var n1 = Number(document.getElementById('node-1').dataset.n), rr = document.querySelector('.tree-root').getBoundingClientRect(), k = (window.DTP_LAYOUT && window.DTP_LAYOUT.scale()) || 1;
+  return {np: ps.length, nb: document.querySelectorAll('.tree-root .nbox').length,
+    ok: ps.every(function(p){ var n = Number(p.dataset.n); return Math.abs(Number(p.getAttribute('stroke-width')) - Math.max(1.5, 16 * n / n1)) < 0.01 && /n = [0-9,]+/.test(p.querySelector('title').textContent); }),
+    mono: ps.every(function(p){ return ps.every(function(q){ return Number(p.dataset.n) <= Number(q.dataset.n) || Number(p.getAttribute('stroke-width')) >= Number(q.getAttribute('stroke-width')); }); }),
+    ends: ps.every(function(p){ var c = document.getElementById('node-' + p.dataset.child).getBoundingClientRect(); var m = p.getAttribute('d').match(/(-?[0-9.]+),(-?[0-9.]+)$/); return Math.abs(Number(m[1]) - (c.left + c.width / 2 - rr.left) / k) < 1.5 && Math.abs(Number(m[2]) - (c.top - rr.top) / k) < 1.5; }),
+    legend: !!document.querySelector('.branch-legend[data-gloss=branch_width]'), title: ps.length ? ps[0].querySelector('title').textContent : ''}; })())"
+POS_JS <- "JSON.stringify((function(){ var r = function(id){ var e = document.getElementById('node-' + id); if (!e) return null; var b = e.getBoundingClientRect(); return {x: b.left, y: b.top}; }; return {n2: r('2'), n4: r('4'), n5: r('5'), sel: (document.querySelector('.nbox.sel')||{dataset:{}}).dataset.node || '', splits: Number(document.querySelector('.tree-root').dataset.splits), menu: document.getElementById('node-menu').classList.contains('open'), tf: document.getElementById('node-2').style.transform, tf4: (document.getElementById('node-4')||{style:{}}).style.transform || '', k: window.DTP_LAYOUT.scale()}; })())"
+MENU_FIT_JS <- "JSON.stringify((function(){ var m = document.getElementById('node-menu'), mr = m.getBoundingClientRect(), vw = document.documentElement.clientWidth, vh = window.innerHeight;
+  var cust = Array.from(m.querySelectorAll('.menu-custom')); var t = m.querySelector('table.menu-cands'); var bad = [];
+  m.querySelectorAll('.rule-cell, .var-cell, th, .menu-acts .btn').forEach(function(el){ var w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), tn; while ((tn = w.nextNode())) { var re = /[^\\s_,]+/g, mm; while ((mm = re.exec(tn.data))) { var rg = document.createRange(); rg.setStart(tn, mm.index); rg.setEnd(tn, mm.index + mm[0].length); var tops = {}; Array.from(rg.getClientRects()).forEach(function(x){ if (x.width > 0) tops[Math.round(x.top)] = 1; }); if (Object.keys(tops).length > 1) bad.push(mm[0]); } } });
+  var acts = Array.from(m.querySelectorAll('.menu-acts .btn')).map(function(e){ return e.offsetHeight; });
+  return {left: mr.left, right: mr.right, top: mr.top, bottom: mr.bottom, width: mr.width, height: mr.height, vw: vw, vh: vh, sheet: m.classList.contains('as-sheet'), resize: getComputedStyle(m).resize, moved: m.getAttribute('data-moved') || '',
+    custom_in: cust.length > 0 && cust.every(function(c){ var r = c.getBoundingClientRect(); return r.left >= mr.left && r.right <= mr.right - 1 && r.right <= vw && r.width > 20; }),
+    hscroll: t ? (t.getBoundingClientRect().width > m.clientWidth + 1) : true, broken: bad.slice(0, 5), nbroken: bad.length, acts_one_line: acts.length > 0 && Math.max.apply(null, acts) - Math.min.apply(null, acts) <= 1}; })())"
 cdp_click <- function(b, sel) { r <- jsonlite::fromJSON(js(b, sprintf("(function(){ var e = document.querySelector(%s); e.scrollIntoView({block: 'nearest'}); var r = e.getBoundingClientRect(); return JSON.stringify({x: r.left + r.width / 2, y: r.top + r.height / 2}); })()", jsonlite::toJSON(sel, auto_unbox = TRUE))))
   b$Input$dispatchMouseEvent(type = "mouseMoved", x = r$x, y = r$y); b$Input$dispatchMouseEvent(type = "mousePressed", x = r$x, y = r$y, button = "left", buttons = 1, clickCount = 1)
   b$Input$dispatchMouseEvent(type = "mouseReleased", x = r$x, y = r$y, button = "left", buttons = 0, clickCount = 1); ui_wait_idle(b, 1.2) }
@@ -118,12 +149,28 @@ js(b, "Shiny.setInputValue('test_pct', 20); Shiny.setInputValue('add_valid', tru
 chk("AT9", "(c) ticking Add a Validation set shows a third card", js(b, "document.getElementById('set-cards').dataset.nsets") == "3")
 js(b, "Shiny.setInputValue('test_pct', 30); Shiny.setInputValue('add_valid', false); Shiny.setInputValue('valid_pct', 20);"); ui_wait_idle(b); click(b, "apply_part"); ui_wait_idle(b, 2)
 tab(b, "tree")
+# ---- v1.2.1: glowing hint above the tree (before any menu has been opened), SVG Split icon ----
+h0 <- jsj(b, HINT_JS)
+chk("AT27", "UI: a glowing, pulsing 'Right-click any node' hint sits just above the tree, with its glossary tooltip", isTRUE(h0$pulse) && identical(h0$anim, "dtp-glow") && isTRUE(h0$mouse) && !isTRUE(h0$touch) && identical(h0$gloss, "node_menu") && isTRUE(h0$near), js(b, HINT_JS))
+set_vp(b, 1280, 800); js(b, "document.getElementById('node-hint').scrollIntoView({block: 'center'}); 1"); vshot(b, "v121_d1280_hint")
+set_vp(b, 1024, 768); js(b, "document.getElementById('node-hint').scrollIntoView({block: 'center'}); 1"); vshot(b, "v121_d1024_hint"); set_vp(b, 1366, 768); js(b, "window.scrollTo(0, 0); 1")
+b$Emulation$setEmulatedMedia(features = list(list(name = "prefers-reduced-motion", value = "reduce"))); Sys.sleep(0.3); hr <- jsj(b, HINT_JS)
+b$Emulation$setEmulatedMedia(media = "", features = list()); Sys.sleep(0.3)   # back to the browser default
+chk("AT27", "UI: the hint does not animate when the user prefers reduced motion", identical(hr$anim, "none") && isTRUE(hr$pulse), hr$anim)
+js(b, "document.getElementById('node-hint').scrollIntoView({block: 'center'}); 1"); Sys.sleep(0.8)
+hh <- jsonlite::fromJSON(js(b, "(function(){ var r = document.getElementById('node-hint').getBoundingClientRect(); return JSON.stringify({x: r.left + r.width / 2, y: r.top + r.height / 2}); })()"))
+Sys.sleep(0.3); b$Input$dispatchMouseEvent(type = "mouseMoved", x = hh$x, y = hh$y); Sys.sleep(0.4); hv <- jsj(b, HINT_JS); b$Input$dispatchMouseEvent(type = "mouseMoved", x = 2, y = 2); js(b, "window.scrollTo({top: 0, behavior: 'instant'}); 1"); Sys.sleep(0.5)
+chk("AT27", "UI: hovering the hint stops the pulse", !isTRUE(hv$pulse))
+js(b, "document.getElementById('node-hint').classList.add('pulse'); document.querySelectorAll('.tooltip').forEach(function(t){ t.remove(); }); 1")   # re-armed to check that the first menu open stops it too
+chk("AT27", "UI m19: the Split button icon is an inline SVG that renders (no font glyph needed)", isTRUE(js(b, "(function(){ var s = document.querySelector('#btn_split svg'); return !!s && s.getBoundingClientRect().width >= 12 && document.getElementById('btn_split').innerText.indexOf('\u2442') < 0; })()")))
+chk("AT27", "UI: the leaf graph (mosaic) sits above the tree", isTRUE(js(b, "document.getElementById('leaf_plot').getBoundingClientRect().bottom <= document.querySelector('.tree-root').getBoundingClientRect().top")))
 chk("AT17", "Split / Prune / Go visible without scrolling at 1366x768", js(b, "['btn_split','btn_prune','btn_go'].every(function(id){var r=document.getElementById(id).getBoundingClientRect(); return r.bottom<=768 && r.top>=0 && r.height>=44})"))
 s0 <- splits(b); click(b, "btn_split"); s1 <- splits(b); click(b, "btn_prune"); s2 <- splits(b); click(b, "btn_undo"); s3 <- splits(b); click(b, "btn_redo"); s4 <- splits(b)
 click(b, "btn_undo"); js(b, "document.getElementById('node-2').click()"); ui_wait_idle(b)
 click(b, "btn_split_specific"); ui_wait_idle(b, 1.5); js(b, "Shiny.setInputValue('ss_var','Age')"); ui_wait_idle(b); js(b, "Shiny.setInputValue('ss_cut', 30)"); ui_wait_idle(b); click(b, "ss_apply"); s5 <- splits(b)
 js(b, "document.getElementById('node-2').click()"); ui_wait_idle(b); click(b, "btn_lock"); lk <- js(b, "!!document.querySelector('#node-2 .lockico')")
-click(b, "btn_prune_below"); s6 <- splits(b)
+click(b, "btn_prune_below"); ui_wait_idle(b, 1); pm <- wait_for(b, "!!document.getElementById('prune_confirm_msg')", 4); pm_n <- splits(b); click(b, "prune_confirm"); ui_wait_idle(b, 1); s6 <- splits(b)
+chk("AT27", "UI m23: Prune Below on a locked node asks first (nothing removed until Prune anyway)", isTRUE(pm) && pm_n == s5, sprintf("asked %s; splits while asking %d", pm, pm_n))
 chk("AT7", "desktop: Split, Prune, Undo, Redo, Split Specific, Lock, Prune Below", identical(c(s0, s1, s2, s3, s4, s5, s6), c(0L, 1L, 0L, 1L, 0L, 2L, 1L)) && isTRUE(lk), paste(s0, s1, s2, s3, s4, s5, s6, lk))
 click(b, "btn_lock"); click(b, "btn_reset"); click(b, "btn_go")
 real_leaf_clicks(b, "mosaic"); shot_graph(b, "desktop_graph_mosaic")
@@ -133,6 +180,7 @@ SS(b, "desktop_3_tree"); audit(b, "Tree tab")
 # ---- v1.2 node menu (desktop): right-click the root, split on a non-top variable, custom splits, drawer, prune, lock ----
 click(b, "btn_reset"); js(b, "window.scrollTo(0, 0); 1")
 r1 <- right_click(b, "1"); ms <- menu_state(b)
+chk("AT27", "UI: the hint stops pulsing after the first menu open", !isTRUE(js(b, "document.getElementById('node-hint').classList.contains('pulse')")))
 chk("AT26", "UI: a real right-click on the root opens the node menu anchored at that node", anchored(ms, r1) && ms$node == "1" && ms$content_node == "1", sprintf("menu at (%.0f, %.0f), node bottom %.0f, left %.0f", ms$left, ms$top, r1$bottom, r1$left))
 chk("AT26", "UI: the menu lists every candidate variable, most to least significant by LogWorth", ms$rows >= 10 && !is.unsorted(rev(ms$lws)), paste(utils::head(ms$vars, 4), collapse = " > "))
 audit(b, "node menu (open)")
@@ -147,6 +195,8 @@ for (dx in seq(10, 90, by = 10)) { b$Input$dispatchMouseEvent(type = "mouseMoved
 b$Input$dispatchMouseEvent(type = "mouseReleased", x = hd$x + 90, y = hd$y, button = "left", buttons = 0, clickCount = 1); ui_wait_idle(b, 2)
 cs <- jsonlite::fromJSON(js(b, "JSON.stringify({num: parseFloat(document.getElementById('ss_cut').value), sl: parseFloat($('#ss_cut_slider').data('ionRangeSlider').result.from), n: (document.querySelector('#ss_preview_box td.prev-n')||{}).innerText||'', rule: (document.querySelector('#ss_preview_box td.rule-cell')||{}).innerText||''})"))
 chk("AT26", "UI: custom continuous split: dragging the cut point updates the numeric box and the live child-n preview", abs(cs$num - cs$sl) < 1e-6 && !identical(cs$n, pv0) && grepl(paste("Age <", fmt_num(cs$num)), cs$rule, fixed = TRUE), sprintf("cut %.3f; left n %s -> %s", cs$num, pv0, cs$n))
+lwt <- js(b, "(document.getElementById('ss_lw')||{}).innerText||''")
+chk("AT27", "UI m22: the custom split preview shows both LogWorths, each labelled", grepl("unadjusted (this exact split)", lwt, fixed = TRUE) && grepl("adjusted (as if found by searching", lwt, fixed = TRUE), lwt)
 audit(b, "custom split dialog (continuous)")
 vshot(b, "v12_desktop_custom_continuous")
 click(b, "ss_apply"); ui_wait_idle(b, 1.5)
@@ -176,6 +226,56 @@ lkm <- js(b, MENU_JS); cdp_click(b, ".menu-act[data-act='lock']"); ui_wait_idle(
 lk2 <- wait_for(b, "!!document.querySelector('#node-2 .lockico')"); click(b, "btn_go"); ui_wait_idle(b, 3)
 chk("AT26", "UI: Lock from the menu shows the lock icon and Go does not grow the locked node", isTRUE(lk2) && !js(b, "!!document.getElementById('node-4')") && splits(b) >= 2L, sprintf("%d splits after Go; lock icon %s; node 4 %s; menu before lock %s", splits(b), lk2, js(b, "!!document.getElementById('node-4')"), substr(lkm, 1, 120)))
 invisible(right_click(b, "2")); cdp_click(b, ".menu-act[data-act='lock']"); ui_wait_idle(b, 1); click(b, "btn_reset"); js(b, "window.scrollTo(0, 0); 1"); click(b, "btn_go")
+
+# ---- v1.2.1 (desktop 1280 and 1024): manual splits through Go, focus class, branch widths, draggable nodes, larger menu ----
+set_vp(b, 1280, 800)
+click(b, "btn_reset"); js(b, "window.scrollTo(0, 0); 1"); invisible(right_click(b, "1")); m1 <- menu_state(b); third <- m1$vars[3]
+cdp_click(b, sprintf(".menu-split[data-var='%s']", third)); ui_wait_idle(b, 1.5); click(b, "btn_go"); ui_wait_idle(b, 3)
+gm <- jsj(b, "JSON.stringify({edge: (document.querySelector('#node-2 .nedge')||{}).innerText||'', tag: !!document.querySelector('#node-1 .manual-tag'), status: (document.getElementById('go_status')||{}).innerText||'', splits: Number(document.querySelector('.tree-root').dataset.splits)})")
+chk("AT27", "UI S5: a menu-chosen root split survives Go (tagged manual); Go grows below it and says it kept it", grepl(third, gm$edge, fixed = TRUE) && isTRUE(gm$tag) && gm$splits > 1 && grepl("kept your 1 manual split", gm$status, fixed = TRUE), sprintf("%s; %d splits; %s", third, gm$splits, gm$status))
+js(b, "document.getElementById('go_status').scrollIntoView({block: 'start'}); 1"); Sys.sleep(0.4); vshot(b, "v121_d1280_go_manual")
+f1 <- jsj(b, FOC_JS)
+chk("AT27", "UI: focus class defaults to the event class (Yes); its Count and Rate are bold, larger and accent-coloured in every node; the mosaic sorts by it", isTRUE(f1$all) && all(f1$cls == "Yes") && f1$fw == "700" && f1$cfw == "700" && f1$color == "rgb(31, 58, 95)" && f1$size > f1$osize && f1$ofw != "700" && f1$focus == "Yes" && f1$sort == "Yes",
+    sprintf("%d nodes; weight %s; colour %s; size %.1f vs %.1f; focus %s sort %s", f1$n, f1$fw, f1$color, f1$size, f1$osize, f1$focus, f1$sort))
+sel_set(b, "focus_class", "No"); ui_wait_idle(b, 2); f2 <- jsj(b, FOC_JS)
+TOOLS_JS <- "(function(){ var els = Array.from(document.querySelectorAll('.tree-tools > *')).filter(function(e){ return e.offsetParent !== null; }).map(function(e){ return e.getBoundingClientRect(); }); for (var i = 0; i < els.length; i++) for (var j = i + 1; j < els.length; j++) { var a = els[i], c = els[j]; if (a.width && c.width && a.left < c.right - 1 && c.left < a.right - 1 && a.top < c.bottom - 1 && c.top < a.bottom - 1) return false; } return true; })()"
+chk("AT27", "UI: the tree toolbar items (Focus class, hint, legend, Reset layout, Fit tree) never overlap (1366 px)", isTRUE(js(b, TOOLS_JS)))
+sel_set(b, "leaf_sort_level", "Yes"); ui_wait_idle(b, 2); f3 <- jsj(b, FOC_JS)
+chk("AT27", "UI: the focus-class picker and the mosaic sort class stay in sync both ways", all(f2$cls == "No") && f2$sort == "No" && all(f3$cls == "Yes") && f3$focus == "Yes", paste(f2$focus, f2$sort, f3$focus, f3$sort))
+br <- jsj(b, BR_JS)
+chk("AT27", "UI: branch lines are drawn for every child, width scales with n (1.5 + up to 16 px, mosaic-style), hover shows n, with a legend", br$np == br$nb - 1 && isTRUE(br$ok) && isTRUE(br$mono) && isTRUE(br$ends) && isTRUE(br$legend), sprintf("%d branches for %d nodes; %s", br$np, br$nb, br$title))
+audit(b, "Tree tab (v1.2.1 tools)")
+js(b, "document.querySelector('.tree-root').scrollIntoView({block: 'start'}); window.scrollBy(0, -90); 1"); Sys.sleep(0.4); vshot(b, "v121_d1280_tree")
+r2 <- node_rect(b, "2"); Sys.sleep(0.3); r2 <- node_rect(b, "2"); p0 <- jsj(b, POS_JS)
+mouse_drag(b, r2$x, r2$y + 12, 90, 40); p1 <- jsj(b, POS_JS); br1 <- jsj(b, BR_JS)
+tfv <- as.numeric(regmatches(p1$tf, gregexpr("-?[0-9.]+", p1$tf))[[1]])
+chk("AT27", "UI: dragging a node (mouse) moves it and the nodes below it by the pointer distance; branch lines follow; no split, no menu, no selection change", length(tfv) == 2 && abs(tfv[1] * p1$k - 90) < 1 && abs(tfv[2] * p1$k - 40) < 1 && (is.null(p0$n4) || identical(p1$tf4, p1$tf)) &&
+    p1$splits == p0$splits && !isTRUE(p1$menu) && identical(p1$sel, p0$sel) && isTRUE(br1$ends), sprintf("transform %s (scale %.2f); sel %s -> %s; splits %d -> %d", p1$tf, p1$k, p0$sel, p1$sel, p0$splits, p1$splits))
+vshot(b, "v121_d1280_dragged")
+r2b <- node_rect(b, "2"); mouse_drag(b, r2b$x, r2b$y + 12, 3, 0, steps = 2); p2 <- jsj(b, POS_JS)
+chk("AT27", "UI: a press that moves less than the threshold is still a click (selects the node)", identical(p2$sel, "2") && p2$splits == p0$splits, p2$sel)
+js(b, "document.getElementById('btn_reset_layout').click(); 1"); Sys.sleep(0.5); p3 <- jsj(b, POS_JS); br3 <- jsj(b, BR_JS)
+chk("AT27", "UI: Reset layout puts every node back and the branches follow", identical(p3$tf, "") && isTRUE(br3$ends) && !isTRUE(js(b, "!!document.querySelector('.nbox.moved')")))
+js(b, "window.scrollTo(0, 0); 1"); invisible(right_click(b, "1")); mf <- jsj(b, MENU_FIT_JS)
+chk("AT27", "UI m20 (1280 px): the larger menu shows the whole candidate table with every Custom button, no sideways scroll, no mid-word breaks, one-line action buttons", isTRUE(mf$custom_in) && !isTRUE(mf$hscroll) && mf$nbroken == 0 && isTRUE(mf$acts_one_line) && mf$width >= 900,
+    sprintf("menu %.0f px wide; broken: %s", mf$width, paste(mf$broken, collapse = ",")))
+chk("AT27", "UI: the menu has a resize grip in its corner (with its glossary tooltip)", isTRUE(js(b, "!!document.querySelector('#node-menu .menu-resize[data-gloss=resize_menu]') && document.querySelector('#node-menu .menu-resize').getBoundingClientRect().width > 0")))
+audit(b, "node menu (v1.2.1)")
+vshot(b, "v121_d1280_menu")
+w0 <- mf$width; rg <- jsonlite::fromJSON(js(b, "(function(){ var r = document.querySelector('#node-menu .menu-resize').getBoundingClientRect(); return JSON.stringify({x: r.left + r.width / 2, y: r.top + r.height / 2}); })()"))
+mouse_drag(b, rg$x, rg$y, -160, -40); mr <- jsj(b, MENU_FIT_JS)
+chk("AT27", "UI: dragging the menu corner resizes it", mr$width < w0 - 100, sprintf("%.0f -> %.0f px", w0, mr$width))
+hd <- jsonlite::fromJSON(js(b, "(function(){ var r = document.querySelector('#node-menu .menu-head b').getBoundingClientRect(); return JSON.stringify({x: r.left + 4, y: r.top + r.height / 2}); })()"))
+mouse_drag(b, hd$x, hd$y, 120, 50); mh <- jsj(b, MENU_FIT_JS); js(b, "window.scrollBy(0, 30); 1"); Sys.sleep(0.4); mh2 <- jsj(b, MENU_FIT_JS)
+chk("AT27", "UI: the menu can be dragged by its header and stays where it was put", abs(mh$left - mr$left - 120) < 3 && abs(mh$top - mr$top - 50) < 3 && identical(mh$moved, "1") && abs(mh2$top - mh$top) < 2, sprintf("moved (%.0f, %.0f)", mh$left - mr$left, mh$top - mr$top))
+js(b, "window.DTP.closeMenu(); window.scrollTo(0, 0); 1")
+set_vp(b, 1024, 768); invisible(right_click(b, "1")); mf2 <- jsj(b, MENU_FIT_JS)
+chk("AT27", "UI m20 (1024 px): every Custom button is fully visible, no sideways scroll, no mid-word breaks", isTRUE(mf2$custom_in) && !isTRUE(mf2$hscroll) && mf2$nbroken == 0 && isTRUE(mf2$acts_one_line), sprintf("menu %.0f of %.0f px; broken: %s", mf2$width, mf2$vw, paste(mf2$broken, collapse = ",")))
+vshot(b, "v121_d1024_menu"); js(b, "window.DTP.closeMenu(); 1")
+r2c <- node_rect(b, "2"); mouse_drag(b, r2c$x, r2c$y + 12, -60, 50); br4 <- jsj(b, BR_JS)
+chk("AT27", "UI (1024 px): dragging works and branches follow", isTRUE(br4$ends) && isTRUE(js(b, "!!document.querySelector('.nbox.moved')")))
+js(b, "document.querySelector('.tree-root').scrollIntoView({block: 'start'}); window.scrollBy(0, -90); 1"); Sys.sleep(0.4); vshot(b, "v121_d1024_tree")
+js(b, "document.getElementById('btn_reset_layout').click(); 1"); set_vp(b, 1366, 768); click(b, "btn_reset"); click(b, "btn_go"); js(b, "window.scrollTo(0, 0); 1")
 
 tab(b, "report")
 chk("AT16", "metrics table shows N for every set", js(b, "Array.from(document.querySelectorAll('#metrics_table tbody tr')).some(function(r){return r.cells[0].innerText==='N' && r.cells.length>=3})"))
@@ -235,6 +335,7 @@ tab(b, "data"); load_sample(b, "concrete")
 chk("AT1", "UI badge: Concrete strength -> Regression", grepl("^Regression tree", badge(b)), badge(b))
 tab(b, "tree"); click(b, "btn_go"); real_leaf_clicks(b, "jittered plot"); shot_graph(b, "desktop_graph_jitter")
 click(b, "btn_reset"); for (i in 1:4) click(b, "btn_split"); js(b, "window.scrollTo(0,0); 1"); SS(b, "desktop_3b_tree_regression")
+chk("AT27", "UI: for a continuous Y every node highlights its mean (bold, accent colour)", isTRUE(js(b, "Array.from(document.querySelectorAll('.tree-root .nbox')).every(function(n){ var e = n.querySelector('.nmean.focus-val'); return !!e && getComputedStyle(e).fontWeight === '700' && getComputedStyle(e).color === 'rgb(31, 58, 95)'; })")))
 tab(b, "model"); ui_wait_idle(b, 4)
 chk("AT15", "Tab 6 shows OLS with LMG for a continuous Y", grepl("Model: OLS", js(b, "document.getElementById('model-badge').innerText")))
 SS(b, "desktop_6b_model_regression"); audit(b, "Tab 6 (regression)")
@@ -252,6 +353,35 @@ chk("AT24", "UI: no e-notation in the separated-step tables", isTRUE(js(b, "(fun
 js(b, "document.getElementById('hier_coef_table').scrollIntoView({block: 'end'}); 1"); Sys.sleep(0.6)
 img <- b$Page$captureScreenshot(format = "png")   # the viewport, scrolled so the greyed coefficient rows are visible
 writeBin(jsonlite::base64_dec(img$data), file.path(SHOT_DIR, paste0(tag, "desktop_hier_warning.png"))); js(b, "window.scrollTo(0, 0); 1")
+
+# ---- v1.2.1 responsive sizing pass: no page-level sideways scroll on any tab at 6 screen sizes; viewport screenshots ----
+TABS <- c("data", "partition", "tree", "report", "score", "model", "hier", "eda", "help")
+WIDE_JS <- "JSON.stringify((function(){ var vw = document.documentElement.clientWidth; var off = []; function clipped(el){ for (var p = el.parentElement; p && p !== document.body; p = p.parentElement) { var o = getComputedStyle(p).overflowX; if (o !== 'visible') return true; } return false; }
+  document.querySelectorAll('.tab-pane.active *, .navbar *, .bslib-sidebar-layout *').forEach(function(el){ if (el.closest('.tab-pane:not(.active)')) return; var r = el.getBoundingClientRect(); if (!r.width || !r.height || getComputedStyle(el).position === 'fixed') return; if (r.right > vw + 1 && !clipped(el)) off.push(el.id || el.className || el.tagName); });
+  var small = Array.from(document.querySelectorAll('.tab-pane.active p, .tab-pane.active td, .tab-pane.active label, .tab-pane.active .btn')).filter(function(e){ var r = e.getBoundingClientRect(); return r.width > 0 && e.innerText && e.innerText.trim() && parseFloat(getComputedStyle(e).fontSize) < 11; }).length;
+  return {sw: document.documentElement.scrollWidth, vw: vw, off: off.slice(0, 4), small: small}; })())"
+for (sz in list(c(1280, 720), c(1366, 768), c(1440, 900), c(1920, 1080), c(375, 812), c(390, 844))) {
+  set_vp(b, sz[1], sz[2], mobile = sz[1] < 500); bad <- character(0)
+  for (t in TABS) {
+    js(b, sprintf("var a = document.querySelector('a[data-value=\"%s\"]'); if (a) a.click(); 1", t)); ui_wait_idle(b, 1.2); js(b, "window.dispatchEvent(new Event('resize')); window.scrollTo({top: 0, behavior: 'instant'}); 1"); Sys.sleep(0.5)
+    w <- jsj(b, WIDE_JS); if (w$sw > w$vw + 1 || length(w$off) || w$small > 0) bad <- c(bad, sprintf("%s (page %d > %d; %s; %d small texts)", t, w$sw, w$vw, paste(w$off, collapse = ","), w$small))
+    if (sz[1] == 1366) vshot(b, paste0("v121_resp_1366_", t)) else if (sz[1] == 390) vshot(b, paste0("v121_resp_phone390_", t))
+  }
+  chk("AT27", sprintf("UI responsive: at %dx%d no tab is wider than the screen (no sideways page scroll, nothing cut off) and no text under 11 px", sz[1], sz[2]), !length(bad), paste(bad, collapse = "; "))
+}
+set_vp(b, 390, 844, mobile = TRUE); tab(b, "tree"); click(b, "btn_go"); ui_wait_idle(b, 3)
+ctr <- jsj(b, "JSON.stringify((function(){ var s = document.querySelector('.tree-scroll').getBoundingClientRect(), n = document.getElementById('node-1').getBoundingClientRect(), f = document.querySelector('.focus-pick .selectize-control') || document.querySelector('.focus-pick select'); var lg = document.querySelector('#leaf_plot .legend'), xt = document.querySelector('#leaf_plot .xtitle'); var a = lg ? lg.getBoundingClientRect() : null, c = xt ? xt.getBoundingClientRect() : null;
+  return {centred: n.left >= s.left && n.right <= s.right, fw: f ? f.getBoundingClientRect().width : 0, overlap: !!(a && c && a.left < c.right && c.left < a.right && a.top < c.bottom && c.top < a.bottom), xtw: c ? c.width : 0, plotw: document.getElementById('leaf_plot').getBoundingClientRect().width}; })())")
+chk("AT27", "UI phone: the tree toolbar items never overlap", isTRUE(js(b, TOOLS_JS)))
+chk("AT27", "UI phone: a tree wider than the screen opens centred on the root node; the Focus class picker shows its value; the leaf graph legend does not overlap its axis title, which fits the chart", isTRUE(ctr$centred) && ctr$fw >= 100 && !isTRUE(ctr$overlap) && ctr$xtw <= ctr$plotw, sprintf("picker %.0f px; axis title %.0f of %.0f px", ctr$fw, ctr$xtw, ctr$plotw))
+fz0 <- jsj(b, "JSON.stringify({k: window.DTP_LAYOUT.scale(), w: document.querySelector('.tree-root').getBoundingClientRect().width, box: document.querySelector('.tree-scroll').clientWidth})")
+js(b, "document.getElementById('btn_fit_tree').click(); 1"); Sys.sleep(0.5)
+fz1 <- jsj(b, "JSON.stringify({k: window.DTP_LAYOUT.scale(), w: document.querySelector('.tree-root').getBoundingClientRect().width, box: document.querySelector('.tree-scroll').clientWidth, ends: true})"); br5 <- jsj(b, BR_JS)
+js(b, "document.querySelector('.tree-tools').scrollIntoView({block: 'start', behavior: 'instant'}); 1"); Sys.sleep(0.6)
+chk("AT27", "UI: no tooltip is left stuck on screen after changing tabs", isTRUE(js(b, "document.querySelectorAll('.tooltip.show').length === 0")))
+js(b, "document.querySelector('.tree-scroll').scrollIntoView({block: 'center', behavior: 'instant'}); 1"); Sys.sleep(0.5); vshot(b, "v121_resp_phone390_tree_fit"); js(b, "document.getElementById('btn_fit_tree').click(); 1"); Sys.sleep(0.4); fz2 <- jsj(b, "JSON.stringify({k: window.DTP_LAYOUT.scale()})")
+chk("AT27", "UI: Fit tree shrinks a tree wider than the phone screen to the box width (branches still meet the nodes); pressing again returns to full size", fz1$w <= fz1$box + 1 && fz1$k < 1 && isTRUE(br5$ends) && fz2$k == 1, sprintf("full %.0f px in a %d px box -> scale %.2f", fz0$w, fz0$box, fz1$k))
+set_vp(b, 1366, 768); js(b, "window.scrollTo({top: 0, behavior: 'instant'}); 1")
 chk("AT17", "no raw R error text on any visited tab (desktop)", !isTRUE(raw_err_text(b)) && !nzchar(visible_errors(b)), visible_errors(b))
 chk("AT17", "no browser console errors (desktop)", length(attr(b, "errs")$list) == 0, paste(attr(b, "errs")$list, collapse = " | "))
 b$close()
@@ -265,13 +395,18 @@ chk("AT17", "phone: primary controls reachable with >= 44 px targets", js(m, "['
 s0 <- splits(m); click(m, "btn_split"); s1 <- splits(m); click(m, "btn_prune"); s2 <- splits(m); click(m, "btn_undo"); s3 <- splits(m); click(m, "btn_redo"); s4 <- splits(m)
 click(m, "btn_undo"); js(m, "document.getElementById('node-2').click()"); ui_wait_idle(m); click(m, "btn_split_specific"); ui_wait_idle(m, 1.5)
 js(m, "Shiny.setInputValue('ss_var','Age')"); ui_wait_idle(m); js(m, "Shiny.setInputValue('ss_cut', 30)"); ui_wait_idle(m); click(m, "ss_apply"); s5 <- splits(m)
-js(m, "document.getElementById('node-2').click()"); ui_wait_idle(m); click(m, "btn_lock"); lk <- js(m, "!!document.querySelector('#node-2 .lockico')"); click(m, "btn_prune_below"); s6 <- splits(m)
+js(m, "document.getElementById('node-2').click()"); ui_wait_idle(m); click(m, "btn_lock"); lk <- js(m, "!!document.querySelector('#node-2 .lockico')"); click(m, "btn_prune_below"); ui_wait_idle(m, 1); click(m, "prune_confirm"); ui_wait_idle(m, 1); s6 <- splits(m)
 chk("AT7", "phone (390 px): Split, Prune, Undo, Redo, Split Specific, Lock, Prune Below", identical(c(s0, s1, s2, s3, s4, s5, s6), c(0L, 1L, 0L, 1L, 0L, 2L, 1L)) && isTRUE(lk), paste(s0, s1, s2, s3, s4, s5, s6, lk))
 click(m, "btn_lock"); click(m, "btn_go"); SS(m, "phone_3_tree"); audit(m, "phone Tree tab")
 # ---- v1.2 node menu (phone): long-press opens the menu at the node; details open a bottom sheet ----
 m$Emulation$setTouchEmulationEnabled(enabled = TRUE, maxTouchPoints = 1); click(m, "btn_reset"); js(m, "window.scrollTo(0, 0); 1")
-rp1 <- long_press(m, "1"); mp <- menu_state(m)
-chk("AT26", "phone: a long-press on the root opens the node menu anchored at the node, within the 390 px screen", anchored(mp, rp1) && mp$node == "1" && mp$rows >= 10, sprintf("menu at (%.0f, %.0f) w %.0f; node bottom %.0f", mp$left, mp$top, mp$width, rp1$bottom))
+ph <- jsj(m, HINT_JS)
+chk("AT27", "phone: the hint reads 'Long-press any node'", isTRUE(ph$touch) && !isTRUE(ph$mouse) && grepl("Long-press any node", ph$text), ph$text)
+rp1 <- long_press(m, "1"); mp <- menu_state(m); mfp <- jsj(m, MENU_FIT_JS)
+chk("AT26", "phone: a long-press on the root opens that node's menu as a bottom sheet (full width, docked at the bottom)", isTRUE(mp$open) && mp$node == "1" && mp$content_node == "1" && mp$rows >= 10 && isTRUE(mfp$sheet) && abs(mfp$bottom - mfp$vh) < 2 && mfp$left <= 0.5 && abs(mfp$width - mfp$vw) < 2,
+    sprintf("sheet %.0f-%.0f, width %.0f of %.0f", mfp$top, mfp$bottom, mfp$width, mfp$vw))
+chk("AT27", "phone m20: the menu columns fit the screen (no sideways scroll), no mid-word breaks, Custom visible, one-line action buttons", !isTRUE(mfp$hscroll) && mfp$nbroken == 0 && isTRUE(mfp$custom_in) && isTRUE(mfp$acts_one_line), paste(mfp$broken, collapse = ","))
+chk("AT27", "phone m20: Split, Prune and Go are the same height (Prune label does not wrap)", isTRUE(js(m, "(function(){ var h = ['btn_split','btn_prune','btn_go'].map(function(i){ return document.getElementById(i).offsetHeight; }); return Math.max.apply(null, h) - Math.min.apply(null, h) <= 1; })()")))
 audit(m, "phone node menu (open)")
 vshot(m, "v12_phone_menu")
 cdp_click(m, ".menu-act[data-act='details']"); ui_wait_idle(m, 1.5)
@@ -279,6 +414,24 @@ sh <- jsonlite::fromJSON(js(m, "(function(){ var d = document.getElementById('no
 chk("AT26", "phone: the node panel is a bottom sheet (full width, docked at the bottom, at most 70% of the screen)", isTRUE(sh$open) && abs(sh$bottom - sh$vh) < 2 && abs(sh$w - sh$vw) < 2 && sh$top >= 0.29 * sh$vh, sprintf("sheet %.0f-%.0f of %.0f", sh$top, sh$bottom, sh$vh))
 vshot(m, "v12_phone_sheet")
 js(m, "document.querySelector('.drawer-close').click(); 1"); Sys.sleep(0.5)
+
+# ---- v1.2.1 (phone): Go keeps a manual split, touch drag by the grip ----
+click(m, "btn_reset"); js(m, "window.scrollTo({top: 0, behavior: 'instant'}); 1"); ui_wait_idle(m, 1)
+MENU1 <- "!!document.querySelector('#node-menu .menu-inner') && document.querySelector('#node-menu .menu-inner').getAttribute('data-node') === '1' && document.getElementById('node-menu').classList.contains('open')"
+for (try_i in 1:3) { invisible(long_press(m, "1")); if (wait_for(m, MENU1)) break; js(m, "window.scrollTo({top: 0, behavior: 'instant'}); 1"); Sys.sleep(0.5) }
+mpp <- menu_state(m); third_p <- mpp$vars[3]
+vshot(m, "v121_phone_menu_sheet")
+cdp_click(m, sprintf(".menu-split[data-var='%s']", third_p)); ui_wait_idle(m, 1.5); sp_tap <- splits(m); click(m, "btn_go"); ui_wait_idle(m, 3)
+gp <- jsj(m, "JSON.stringify({edge: (document.querySelector('#node-2 .nedge')||{}).innerText||'', tag: !!document.querySelector('#node-1 .manual-tag'), status: (document.getElementById('go_status')||{}).innerText||''})")
+chk("AT27", "phone S5: a tap on a variable in the sheet splits on it; Go keeps that manual root split (tagged manual) and says so", sp_tap == 1L && grepl(third_p, gp$edge, fixed = TRUE) && isTRUE(gp$tag) && grepl("kept your 1 manual split", gp$status, fixed = TRUE), sprintf("%s; splits after the tap %d; menu open %s", third_p, sp_tap, mpp$open))
+js(m, "document.getElementById('go_status').scrollIntoView({block: 'start'}); 1"); Sys.sleep(0.4); vshot(m, "v121_phone_go_manual")
+js(m, "document.querySelector('#node-2 .ndrag').scrollIntoView({block: 'center', inline: 'center'}); 1"); Sys.sleep(0.9)
+gr2 <- jsonlite::fromJSON(js(m, "(function(){ var r = document.querySelector('#node-2 .ndrag').getBoundingClientRect(); return JSON.stringify({x: r.left + r.width / 2, y: r.top + r.height / 2}); })()"))
+q0 <- jsj(m, POS_JS); touch_drag(m, gr2$x, gr2$y, 40, 60); q1 <- jsj(m, POS_JS); brp <- jsj(m, BR_JS)
+chk("AT27", "phone: dragging a node by its grip (touch) moves it; branches follow; no split, no menu", abs(q1$n2$x - q0$n2$x - 40) < 3 && abs(q1$n2$y - q0$n2$y - 60) < 3 && q1$splits == q0$splits && !isTRUE(q1$menu) && isTRUE(brp$ends), sprintf("moved (%.0f, %.0f)", q1$n2$x - q0$n2$x, q1$n2$y - q0$n2$y))
+audit(m, "phone Tree tab (v1.2.1)")
+vshot(m, "v121_phone_dragged")
+js(m, "document.getElementById('btn_reset_layout').click(); window.scrollTo(0, 0); 1"); Sys.sleep(0.4)
 
 tab(m, "report"); SS(m, "phone_4_report")
 tab(m, "model"); ui_wait_idle(m, 4)
