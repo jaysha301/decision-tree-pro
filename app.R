@@ -1,9 +1,9 @@
-# Decision Tree Pro v1.0: JMP-style classification and regression trees for any Y.
+# Decision Tree Pro v1.1: JMP-style classification and regression trees for any Y.
 # Run with shiny::runApp(). Packages: see install.R.
 library(shiny)
 library(magrittr)
 for (f in c("glossary.R", "data_prep.R", "partition_sets.R", "engine.R", "metrics.R", "dominance.R",
-            "regression_lmg.R", "profiler.R", "export.R", "samples.R", "ui_helpers.R", "ui_main.R", "server.R")) {
+            "regression_lmg.R", "hier.R", "eda.R", "profiler.R", "export.R", "samples.R", "ui_helpers.R", "ui_main.R", "server.R", "server_hier_eda.R")) {
   source(file.path("R", f), local = TRUE)
 }
 options(shiny.maxRequestSize = 50 * 1024^2)

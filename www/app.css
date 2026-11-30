@@ -96,3 +96,14 @@ table.dataTable thead th { color: var(--ink); }
 
 .leaf-legend { color: #5F6368; font-size: .8rem; margin: 4px 0 0; }
 .leaf-legend .gtip { border-bottom: 1px dotted #9AA0A6; cursor: help; }
+
+/* v1.1: Hierarchical regression and Explore data */
+.full-data-label { margin: 0 0 10px; }
+.full-data-badge { display: inline-block; background: #FFFFFF; border: 1px solid #C9CED6; color: #333333; border-radius: 14px; padding: 3px 12px; font-weight: 600; font-size: .9rem; }
+.hier-btns { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 12px; }
+.verdicts { margin: 0; padding-left: 1.1rem; }
+.verdicts li { margin-bottom: 6px; line-height: 1.45; }
+.inline-ctrls { display: flex; flex-wrap: wrap; gap: 4px 18px; align-items: flex-end; }
+.inline-ctrls .form-group { margin-bottom: 6px; }
+.pair-stat { color: #5F6368; font-size: .85rem; margin: 6px 0 0; }
+@media (max-width: 576px) { .inline-ctrls { display: block; } .inline-ctrls .form-group, .inline-ctrls .shiny-input-container { width: 100% !important; } }

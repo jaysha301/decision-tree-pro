@@ -1,4 +1,9 @@
 # Changelog
+## 1.1.0 (2026-11-29)
+- New tab 7 Hierarchical regression (full data): unlimited editable blocks (Block 1 defaults to the tree's variables), OLS R-square / adjusted R-square / R-square change / F change with p, or logistic / multinomial McFadden change / LR test / Nagelkerke; coefficient table per step; plain-language verdicts; common complete-case sample with per-step complete cases; n<30, rows-per-term, events-per-variable, separation and redundancy warnings. Main effects only.
+- New tab 8 Explore data (full data): correlation heatmap (Pearson/Spearman, sorted/clustered, hover r and n), distributions, type-adaptive pairwise views (scatter + fit line, box/violin, mosaic + Cramer's V), missing-data summary, Cramer's V table, variable picker and row filter.
+- 43 new glossary entries (tooltips and Help); Help renumbered to tab 9.
+- Tests: AT24 and AT25 (statistics checked against anova(), glm LR tests, independent multinom fits, cor() and chisq.test()).
 ## 1.0.0 (2026-11-29)
 - First release: any-Y JMP-style partition (LogWorth, Split/Prune/Go/Split Specific/Lock/Undo/Redo), Training/Validation/Test partition with K-fold Go, per-set reports, scoring, tree-variables model (OLS+LMG; logistic/multinomial/proportional odds + general dominance), prediction profiler, shared glossary tooltips, single-file build, leak check.
 - QA fixes: LogWorth adjustment m = 2^(L-1)-1 for nominal X above 12 levels; tighter multinomial/ordinal fits with non-convergence and separation notices; notice for rows dropped from the Tab 6 model; small-group flag in the leaf report and leaf graph; missing counts on split rules; plain metric labels; stricter tooltip audit; private leak-check patterns moved to a local denylist.

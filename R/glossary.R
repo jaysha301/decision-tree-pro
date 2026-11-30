@@ -133,6 +133,49 @@ scenarios|Scenarios|Profiler|Saved settings with their predictions. Download the
 separation|Separation|Model|Some rows are predicted perfectly (probability 0 or 1), so the model cannot settle on finite effects. Predictions may still be usable, but coefficients and odds ratios become extreme.
 row|Row|Data|The position of a row in the data used for modeling, counted after rows with a missing Y are dropped (1 = the first row kept).
 level|Level|Data|One category of a predictor. For a numeric predictor the row shows its average instead.
+full_data|Full data|General|These views use every row in your file that has a Y value, not only the Training set, so n is larger than on the tree tabs.
+hier_blocks|Blocks|Hierarchical|Groups of variables entered one after another. Block 1 is the base model; each later block is added on top, so you can see what it adds beyond the earlier ones.
+hier_block|Block variables|Hierarchical|The variables entered at this step. A variable can be in only one block.
+hier_add_block|Add block|Hierarchical|Add another block of variables. There is no limit on the number of blocks.
+hier_remove_block|Remove last block|Hierarchical|Delete the last block and its variables.
+hier_fit|Fit steps|Hierarchical|Fit one model per step: step 1 uses Block 1, step 2 adds Block 2, and so on. All steps use the same rows.
+hier_kind|Model type|Hierarchical|OLS for a numeric Y, logistic for a two-class Y, multinomial for three or more classes.
+hier_verdict|Plain-language verdict|Hierarchical|What each block adds, in words: how much more it explains and whether that gain is larger than chance would give.
+hier_steps|Model fit by step|Hierarchical|One row per step with how well the model fits and how much the newest block added.
+hier_plot|Fit by step chart|Hierarchical|The fit statistic after each step. The navy bar is the step shown in the coefficient table.
+hier_step|Step|Hierarchical|A model that includes Block 1 up to this block.
+hier_added|Added terms|Hierarchical|The variables that entered at this step.
+hier_coef|Coefficients by step|Hierarchical|The estimated effect of each term in the model at the chosen step.
+n_used|n used|Hierarchical|The rows every step uses: those with no missing value in Y or in any block variable.
+complete_cases|Complete cases|Hierarchical|Rows with no missing value in Y or in the variables up to this step. Steps still use the smaller common set (n used) so they can be compared.
+r2_change|R-square change|Hierarchical|How much more of the variation in Y this step explains than the step before (for step 1, than no predictors).
+f_change|F change|Hierarchical|A test of whether the R-square gain is bigger than chance would give. Larger F means a more convincing gain.
+df1|df1|Hierarchical|The number of new terms added at this step (a category variable with k levels adds k-1).
+df2|df2|Hierarchical|The rows left over after fitting this step\'s model: n minus the number of terms minus 1.
+p_change|p (change)|Hierarchical|The chance of a gain at least this large if the new block truly added nothing. Below 0.05 is called significant here.
+mcfadden_change|McFadden change|Hierarchical|How much the McFadden pseudo-R-square rose at this step.
+lr_test|LR chi-square|Hierarchical|Likelihood-ratio test of the new block: twice the gain in log-likelihood. Larger means a more convincing gain.
+lr_df|df|Hierarchical|The number of new parameters the block added (for a multinomial model, one per term per extra class).
+epv|Events per variable|Hierarchical|For a class outcome: rows in the smallest class divided by the number of terms. Below about 10, estimates can be biased.
+eda_vars|Variables|Explore|The columns to show in the heatmap, the missing-data table and the Cramer\'s V table.
+eda_filter|Filter rows|Explore|Show only some rows: pick a column, then the categories or the number range to keep.
+eda_filter_values|Filter values|Explore|The categories, or the range of numbers, to keep.
+corr_heatmap|Correlation heatmap|Explore|How strongly each pair of numeric columns moves together, from -1 (grey: one goes up as the other goes down) to +1 (navy: they go up together). Hover for the value and n.
+cor_method|Correlation method|Explore|Pearson measures straight-line association. Spearman uses ranks, so it also catches curved but steady patterns and is less affected by outliers.
+cor_order|Order|Explore|Sorted puts the most strongly related columns first. Clustered places columns that move together next to each other.
+distribution|Distribution|Explore|How the values of one column are spread: a histogram or density for numbers, bars sorted by count for categories.
+eda_dist_var|Variable|Explore|The column whose distribution is shown.
+dist_type|Numeric view|Explore|Histogram counts rows in ranges of values; density is a smoothed outline of the same shape.
+pairwise|Pairwise view|Explore|Two columns together. Number by number: scatter with a straight fit line. Number by category: box or violin plots. Category by category: a mosaic and Cramer\'s V.
+pair_x|X|Explore|The first column of the pair (horizontal axis).
+pair_y|Y|Explore|The second column of the pair (vertical axis).
+box_violin|Number by group|Explore|A box shows the middle half of the values and the median; a violin shows the full shape of the spread.
+cramers_v|Cramer\'s V|Explore|How strongly two category columns are related, from 0 (unrelated) to 1 (one fully decides the other).
+chisq_p|Chi-square p|Explore|The chance of a relation at least this strong if the two columns were unrelated.
+missing_summary|Missing-data summary|Explore|How many values are blank in each chosen column, and how many rows are complete.
+missing_count|Missing|Explore|The number of blank values in this column.
+nonmissing_n|Non-missing n|Explore|The number of rows with a value in this column.
+pair_var|Variable 1 / Variable 2|Explore|The two category columns compared.
 current_value|Current value|Profiler|The setting of this variable used for all the other charts.
 sidebar_toggle|Show or hide settings|General|Open or close the side panel with the tree settings.
 menu|Menu|General|Open the list of tabs (on a small screen).
@@ -194,7 +237,11 @@ COLUMN_KEYS <- c(Metric = "metric", N = "n", n = "n", RSquare = "rsquare", RMSE 
   Class = "y_var", Count = "n", Percent = "rate", Actual = "y_var", Leaf_n = "n", Leaf_SD = "sd", Level = "level", Flag = "small_n",
   `R-square` = "rsquare", `R-square (entropy)` = "rsquare", `Misclassification rate` = "misclass", `Balanced accuracy` = "balanced_accuracy",
   `Log-loss` = "logloss", `Number of splits` = "splits_count", `Adjusted R-square` = "adj_rsquare", `McFadden pseudo-R-square` = "mcfadden",
-  `Nagelkerke R-square` = "nagelkerke", Row = "row")
+  `Nagelkerke R-square` = "nagelkerke", Row = "row",
+  Step = "hier_step", `Added terms` = "hier_added", `n used` = "n_used", `Complete cases` = "complete_cases", `Adj. R-square` = "adj_rsquare",
+  `R-square change` = "r2_change", `F change` = "f_change", df1 = "df1", df2 = "df2", `p (change)` = "p_change", `McFadden change` = "mcfadden_change",
+  `LR chi-square` = "lr_test", df = "lr_df", `Variable 1` = "pair_var", `Variable 2` = "pair_var", `Cramer's V` = "cramers_v", `Chi-square p` = "chisq_p",
+  Missing = "missing_count", `% missing` = "pct_missing", `Non-missing n` = "nonmissing_n")
 
 METRIC_LABELS <- c(N = "N", RMSE = "RMSE", MAE = "MAE", AICc = "AICc", Misclassification = "Misclassification rate", Accuracy = "Accuracy",
   BalancedAccuracy = "Balanced accuracy", LogLoss = "Log-loss", AUC = "AUC", Splits = "Number of splits", AdjRSquare = "Adjusted R-square",

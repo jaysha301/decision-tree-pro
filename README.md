@@ -51,6 +51,11 @@ Results: `docs/AT_RESULTS.md` (acceptance tests AT1-AT22). Screenshots: `screens
 bash tools/leak_check.sh   # must print PASS; log in docs/leak_check.log
 ```
 
+## v1.1: Hierarchical regression and Explore data
+Both tabs always use the full data (every row with a Y value), labelled "Full data, n = ...".
+- **Hierarchical regression** (tab 7): enter variables in blocks. Block 1 starts with the tree's split variables and every block is editable; "+ Add block" has no limit. Continuous Y: OLS with R-square, adjusted R-square, R-square change, the F-change test and its p per step. Binary Y: logistic; 3+ classes: multinomial; both report McFadden pseudo-R-square and its change, the likelihood-ratio test and Nagelkerke. Each step has a coefficient table and a plain-language verdict. All steps share one complete-case sample (n used), and the per-step complete cases are shown. Warnings for n < 30, fewer than 10 rows per term (OLS), fewer than 10 events per variable (class Y), possible separation and redundant terms. Main effects only.
+- **Explore data** (tab 8): correlation heatmap (Pearson or Spearman, sorted or clustered order, hover r and n), distributions (histogram or density; sorted bars for categories), pairwise views (scatter with a fit line, box or violin, mosaic with Cramer's V), a missing-data summary and a Cramer's V table, with variable picking and a one-column row filter.
+
 ## Method notes
 - LogWorth = -log10(m x p), with p from the split's F test (regression) or likelihood-ratio chi-square G^2 (classification), and m the number of cuts or level groupings possible for that variable at that node. For a nominal predictor with L levels, m = 2^(L-1) - 1 (all two-group splits); above 12 levels only the L-1 cuts of the outcome-ordered levels are scored, but m stays 2^(L-1) - 1 so noise in many-level columns is not reported as significant. JMP-like, not identical to JMP.
 - Missing predictor values go to the child that gives the better split, shown as "(or missing, n = k)" with k the number of Training rows sent that way.
@@ -64,7 +69,9 @@ bash tools/leak_check.sh   # must print PASS; log in docs/leak_check.log
 - Accepted deviation: node actions use tap-to-select plus an action bar instead of a right-click or long-press menu (the same on desktop and phone).
 - Accepted deviation: for a multi-class Y the profiler shows one row of cells per class.
 - Many-level categories are tested cautiously: for a categorical predictor with many levels, LogWorth is strongly adjusted and can miss moderate real effects, so lump levels or use Split Specific to test a grouping you expect.
-- Deferred to v1.1: animation; goal seeking / optimizer; Shapley values; bootstrap intervals on the weights; calibration plot; tree step-profile in the profiler; extrapolation warning for logistic models; bands for multinomial and ordinal profilers; a Lighthouse accessibility score; a check on a clean R 4.0.x install.
+- Hierarchical regression: main effects only (no interaction terms); an ordinal Y with 3+ classes uses multinomial steps (the order is not used); every step uses one common complete-case sample.
+- Explore data: one row filter at a time; the heatmap uses pairwise complete rows, so its n can differ by pair.
+- Deferred to a later version: animation; goal seeking / optimizer; Shapley values; bootstrap intervals on the weights; calibration plot; tree step-profile in the profiler; extrapolation warning for logistic models; bands for multinomial and ordinal profilers; a Lighthouse accessibility score; a check on a clean R 4.0.x install.
 
 ## Data
 Bundled samples and their licenses are listed in `data/SOURCE.md` (IBM HR attrition, synthetic, ODbL 1.0 (database) / DbCL 1.0 (contents), as listed on Kaggle; Palmer penguins, CC0; UCI Concrete and Wine Quality, CC BY 4.0; ggplot2 diamonds sample, MIT; a synthetic edge-case file).

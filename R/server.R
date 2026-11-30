@@ -779,6 +779,7 @@ app_server <- function(input, output, session) {
   # test hook
   shiny::exportTestValues(n_splits = n_splits(rv$tree), tree_type = ctx()$tree_type, sel = rv$sel,
                           set_sizes = vapply(sets(), length, integer(1)), tv_kind = if (!is.null(rv$tv) && !inherits(rv$tv, "tv_err")) rv$tv$kind else NA)
+  hx <- hier_eda_server(input, output, session, rv, prep_ok, shiny::reactive(input$event_level))
 }
 
 # One profiler cell (plotly). Continuous X: curve with bands; nominal X: points with error bars.

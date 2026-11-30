@@ -12,11 +12,11 @@ res <- rbind(res, data.frame(at = "AT19", check = "tools/leak_check.sh passes on
 title <- c(AT1 = "Any-Y routing", AT2 = "Type override", AT3 = "Edge-case file", AT4 = "Regression engine vs rpart", AT5 = "Classification G^2 / LogWorth",
   AT6 = "Ordinal vs nominal X", AT7 = "Interactive controls (desktop + phone)", AT8 = "Go (CV / Validation, Test untouched)", AT9 = "Partition tab", AT10 = "Reports per set",
   AT11 = "Scoring", AT12 = "Tree-variables model by Y type", AT13 = "Relative weights", AT14 = "Profiler", AT15 = "Labels and fallbacks", AT16 = "n and warnings",
-  AT17 = "Theme and UX", AT18 = "Single file", AT19 = "Public repo and leak check", AT20 = "QA sign-off", AT21 = "Three deliverables", AT22 = "Tooltips + shared glossary")
+  AT17 = "Theme and UX", AT18 = "Single file", AT19 = "Public repo and leak check", AT20 = "QA sign-off", AT21 = "Three deliverables", AT22 = "Tooltips + shared glossary", AT24 = "Hierarchical regression tab (v1.1)", AT25 = "Explore data tab (v1.1)")
 partial <- c(AT17 = "Lighthouse accessibility score not measured on the box.",
   AT18 = "Not run on a clean R 4.0.x install (box has R 4.5); syntax/package checks and tests 1/11/13 pass on the single file.",
   AT19 = "Local leak check only; the public repo does not exist yet (push waits for QA sign-off and the user). Current app repo untouched.")
-pending <- c(AT20 = "Waiting for QA review.", AT21 = "Repo, shinyapps.io deploy and the e-mailed .txt wait for QA's sign-off and the user's confirmation.")
+pending <- c(AT20 = "v1.0 signed off; v1.1 waits for QA review.", AT21 = "v1.0 published; v1.1 push and deploy wait for QA sign-off.")
 lines <- c("# Acceptance test results (Decision Tree Pro v1.0)", "", paste0("Generated ", format(Sys.time(), "%Y-%m-%d %H:%M %Z"), " by tests/run_all.R."), "",
   "| AT | Test | Status | Checks passed | Notes |", "|---|---|---|---|---|")
 for (a in names(title)) {

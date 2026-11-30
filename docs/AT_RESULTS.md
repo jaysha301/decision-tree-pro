@@ -1,6 +1,6 @@
 # Acceptance test results (Decision Tree Pro v1.0)
 
-Generated 2026-11-29 11:22 HST by tests/run_all.R.
+Generated 2026-11-29 14:15 HST by tests/run_all.R.
 
 | AT | Test | Status | Checks passed | Notes |
 |---|---|---|---|---|
@@ -23,9 +23,11 @@ Generated 2026-11-29 11:22 HST by tests/run_all.R.
 | AT17 | Theme and UX | PASS (local part) | 9/9 | Lighthouse accessibility score not measured on the box. |
 | AT18 | Single file | PASS (local part) | 9/9 | Not run on a clean R 4.0.x install (box has R 4.5); syntax/package checks and tests 1/11/13 pass on the single file. |
 | AT19 | Public repo and leak check | PASS (local part) | 1/1 | Local leak check only; the public repo does not exist yet (push waits for QA sign-off and the user). Current app repo untouched. |
-| AT20 | QA sign-off | PENDING | - | Waiting for QA review. |
-| AT21 | Three deliverables | PENDING | - | Repo, shinyapps.io deploy and the e-mailed .txt wait for QA's sign-off and the user's confirmation. |
-| AT22 | Tooltips + shared glossary | PASS | 16/16 |  |
+| AT20 | QA sign-off | PENDING | - | v1.0 signed off; v1.1 waits for QA review. |
+| AT21 | Three deliverables | PENDING | - | v1.0 published; v1.1 push and deploy wait for QA sign-off. |
+| AT22 | Tooltips + shared glossary | PASS | 20/20 |  |
+| AT24 | Hierarchical regression tab (v1.1) | PASS | 24/24 |  |
+| AT25 | Explore data tab (v1.1) | PASS | 12/12 |  |
 
 ## All checks
 
@@ -105,7 +107,7 @@ Generated 2026-11-29 11:22 HST by tests/run_all.R.
 | AT11 | penguins file returns 3 probability columns | PASS |  |
 | AT11 | regression predictions equal the leaf means | PASS |  |
 | AT14 | setting a factor, Lock, Reset, Set to row, Remember Settings (server) | PASS | TRUE TRUE TRUE TRUE TRUE TRUE |
-| AT14 | a factor change recomputes the prediction within 500 ms (server side) | PASS | 322 ms |
+| AT14 | a factor change recomputes the prediction within 500 ms (server side) | PASS | 267 ms |
 | AT10 | mosaic column widths are proportional to leaf n | PASS | 16:45 6:114 7:179 17:78 9:196 5:417 |
 | AT10 | mosaic columns sorted from highest to lowest share of the chosen class | PASS | 0.556 0.535 0.168 0.167 0.087 0.048 |
 | AT10 | the sort-level control reverses the order (No vs Yes) | PASS | 5 9 17 7 6 16 |
@@ -125,8 +127,38 @@ Generated 2026-11-29 11:22 HST by tests/run_all.R.
 | AT22 | plain metric labels | PASS |  |
 | AT16 | small-group wording 'Very small group, results unreliable' | PASS |  |
 | AT2 | Ordinal Y above 20 classes is blocked like Nominal | PASS | simpleError |
+| AT24 | OLS: F change, df and p match anova() for every step (1e-10) | PASS | 230.986 265.051 209.383 |
+| AT24 | OLS: step-2 F change equals the hand formula ((RSS1-RSS2)/df1)/(RSS2/df2) | PASS | 265.051265 vs 265.051265 |
+| AT24 | OLS: R-square, adjusted R-square and R-square change match summary(lm) | PASS |  |
+| AT24 | OLS: step-1 F change equals the overall F of the block-1 model | PASS |  |
+| AT24 | OLS: coefficient table per step equals coef(summary(lm)) | PASS |  |
+| AT24 | verdict in plain language (explains N% more, is significant) | PASS | Step 2: adding age explains 14.2% more of the variation in strength and is statistically significant (F change(1, 1026) = 265.05, p < 0.001). |
+| AT24 | OLS with category blocks (salary ~ controls, then gender): df1 = levels - 1 and F matches anova() | PASS | Step 2: adding Gender explains 0.0% more of the variation in MonthlyIncome and is not statistically significant (F change(1, 1466) = 0.06, p = 0.802). |
+| AT24 | a non-significant block is called not significant | PASS | p = 0.802 |
+| AT24 | logistic: LR chi-square, df and p match anova(glm, test = 'Chisq') | PASS | 57.6338 87.1934 46.3539 |
+| AT24 | logistic: McFadden, McFadden change and Nagelkerke match the hand formulas | PASS |  |
+| AT24 | multinomial: LR chi-square matches independent multinom fits (1e-4) with df = (classes - 1) x new terms | PASS | 273.848618 vs 273.848702 |
+| AT24 | same listwise sample at every step (complete cases on Y and all block variables); per-step complete cases shown | PASS | n used 411; complete cases 585/411 |
+| AT24 | unlimited blocks (8 here); a variable repeated in a later block is dropped with a note | PASS | 8 steps |
+| AT24 | n<30 gives the 'Very small group, results unreliable' notice | PASS |  |
+| AT24 | low events per variable gives a warning | PASS | Step 2: about 2.6 events per variable (smallest class n = 26, 10 terms); below 10, estimates may be biased. Step 2: possible separation (some rows predicted wit |
+| AT24 | no interaction terms: only main effects enter the models | PASS |  |
+| AT25 | Pearson and Spearman heatmap values equal cor() | PASS |  |
+| AT25 | sorted order is by mean /r/ (high to low); clustered order is a permutation of the variables | PASS | strength,cement,water,age,slag |
+| AT25 | heatmap hover n is the pairwise complete count | PASS |  |
+| AT25 | Cramer's V = sqrt(chi2 / (n (k-1))) and its p match chisq.test | PASS | V = 0.2461 |
+| AT25 | missing-data summary counts equal is.na() and complete rows equal complete.cases() | PASS |  |
+| AT25 | filter keeps the chosen categories or range | PASS |  |
+| AT25 | Hierarchical and EDA tabs have no train/full toggle; no interaction picker | PASS |  |
+| AT24 | server: Block 1 defaults to the tree's split variables | PASS | OverTime,JobLevel |
+| AT24 | server: Add block has no cap (7 blocks after 5 clicks) | PASS |  |
+| AT24 | server: Remove last block | PASS |  |
+| AT24 | server: steps fit on the FULL data (n used = all complete rows, not Training) | PASS | 1470 rows |
+| AT24 | label reads 'Full data, n = ...' | PASS | <span class="full-data-badge gtip" data-gloss="full_data" data-bs-title="These views use every row in your file that has a Y value, not only the Training set, s |
+| AT25 | server: EDA uses the full data and labels it | PASS |  |
+| AT25 | server: filter narrows the rows and the label shows both n | PASS |  |
 | AT22 | glossary defines every required term | PASS |  |
-| AT22 | every tooltip key in the code and the rendered UI exists in the glossary | PASS | 67 keys in rendered UI; bad:  |
+| AT22 | every tooltip key in the code and the rendered UI exists in the glossary | PASS | 90 keys in rendered UI; bad:  |
 | AT22 | Help tab renders every glossary term with identical wording | PASS |  |
 | AT18 | single file is byte-identical to a fresh build-script run (no drift) | PASS |  |
 | AT18 | .R and .txt are identical | PASS |  |
@@ -156,10 +188,16 @@ Generated 2026-11-29 11:22 HST by tests/run_all.R.
 | AT22 | every control/metric/chart/header has a glossary tooltip - Score tab | PASS | 49 elements checked; 0 missing  |
 | AT15 | Tab 6 names the model and the weights statistic | PASS |  |
 | AT13 | (d) weights title shows the total McFadden value | PASS |  |
-| AT14 | UI: changing a factor updates the prediction within 500 ms | PASS | 281 ms |
+| AT14 | UI: changing a factor updates the prediction within 500 ms | PASS | 276 ms |
 | AT14 | profiler has a draggable (editable) current-value line per cell | PASS |  |
 | AT22 | every control/metric/chart/header has a glossary tooltip - Tree-variables model tab | PASS | 74 elements checked; 0 missing  |
-| AT22 | Help tab shows the full glossary | PASS | 140 of 140 terms |
+| AT24 | UI: hierarchical tab shows 'Full data, n = 1,470', 3 steps and a verdict per step | PASS | Step 1: adding JobLevel, OverTime, StockOptionLevel explains 12.6% (McFadden pseudo-R-square) and is statistically significant (LR chi-square(3) = 163.46, p < 0 |
+| AT24 | UI: no train/full toggle and no interaction picker on the tab | PASS |  |
+| AT22 | every control/metric/chart/header has a glossary tooltip - Hierarchical regression tab | PASS | 32 elements checked; 0 missing  |
+| AT25 | UI: EDA shows 'Full data, n = 1,470', a heatmap, a distribution, a pairwise view and the missing summary | PASS |  |
+| AT25 | UI: Spearman / clustered toggles redraw the heatmap | PASS |  |
+| AT22 | every control/metric/chart/header has a glossary tooltip - Explore data tab | PASS | 36 elements checked; 0 missing  |
+| AT22 | Help tab shows the full glossary | PASS | 183 of 183 terms |
 | AT22 | a tooltip shows the glossary wording on hover (Go button) | PASS |  |
 | AT1 | UI badge: Concrete strength -> Regression | PASS | Regression tree · Y = strength · continuous |
 | AT10 | real browser clicks on the jittered plot select the column under the pointer (top/middle/bottom) | PASS | 24/24 correct over 4 columns  |
@@ -168,6 +206,7 @@ Generated 2026-11-29 11:22 HST by tests/run_all.R.
 | AT1 | UI badge: penguins | PASS | Classification tree · Y = species · nominal |
 | AT1 | UI badge: ibm_js | PASS | Classification tree · Y = JobSatisfaction · ordinal |
 | AT1 | UI badge: diamonds | PASS | Regression tree · Y = price · continuous |
+| AT24 | UI: warnings and notes show (common sample, separation) next to the verdicts | PASS | Step 2: possible separation (some rows predicted with probability near 1); coefficients may be extreme. |
 | AT17 | no raw R error text on any visited tab (desktop) | PASS |  |
 | AT17 | no browser console errors (desktop) | PASS |  |
 | AT17 | phone: primary controls reachable with >= 44 px targets | PASS |  |
@@ -175,6 +214,9 @@ Generated 2026-11-29 11:22 HST by tests/run_all.R.
 | AT22 | every control/metric/chart/header has a glossary tooltip - phone Tree tab | PASS | 68 elements checked; 0 missing  |
 | AT17 | phone: one profiler cell per row | PASS |  |
 | AT22 | every control/metric/chart/header has a glossary tooltip - phone Tab 6 | PASS | 75 elements checked; 0 missing  |
+| AT22 | every control/metric/chart/header has a glossary tooltip - phone Hierarchical tab | PASS | 31 elements checked; 0 missing  |
+| AT25 | phone: EDA charts fit the 390 px screen | PASS |  |
+| AT22 | every control/metric/chart/header has a glossary tooltip - phone EDA tab | PASS | 37 elements checked; 0 missing  |
 | AT17 | no raw R error text (phone) | PASS |  |
 | AT17 | no browser console errors (phone) | PASS |  |
 | AT19 | tools/leak_check.sh passes on the tree and the history | PASS | docs/leak_check.log |

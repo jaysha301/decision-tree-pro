@@ -152,8 +152,57 @@ tab_model <- function() {
       gcard("Coefficients and VIF", "coef", DT::DTOutput("coef_table"), DT::DTOutput("vif_table"))))
 }
 
+tab_hier <- function() {
+  bslib::nav_panel("7 Hierarchical regression", value = "hier",
+    htmltools::tags$div(class = "full-data-label", shiny::uiOutput("hier_n_label", inline = TRUE)),
+    bslib::layout_columns(col_widths = c(4, 8),
+      gcard("Blocks", "hier_blocks",
+        shiny::uiOutput("hier_blocks_ui"),
+        htmltools::tags$div(class = "hier-btns", sbtn("hier_add", "+ Add block", "hier_add_block"), sbtn("hier_remove", "Remove last block", "hier_remove_block")),
+        pbtn("hier_fit", "Fit steps", "hier_fit", "\u25B6"),
+        shiny::uiOutput("hier_kind_label")),
+      htmltools::tags$div(
+        shiny::uiOutput("hier_msgs"),
+        gcard("Plain-language verdict", "hier_verdict", shiny::uiOutput("hier_verdicts")),
+        gcard("Model fit by step", "hier_steps", DT::DTOutput("hier_steps")),
+        gcard("Fit by step (chart)", "hier_plot", plotly::plotlyOutput("hier_plot", height = "260px")))),
+    gcard("Coefficients by step", "hier_coef",
+      tinput(shiny::selectInput("hier_coef_step", lab("Step", "hier_step"), choices = NULL, width = "200px"), "hier_step"),
+      DT::DTOutput("hier_coef_table")))
+}
+
+tab_eda <- function() {
+  bslib::nav_panel("8 Explore data", value = "eda",
+    htmltools::tags$div(class = "full-data-label", shiny::uiOutput("eda_n_label", inline = TRUE)),
+    bslib::layout_columns(col_widths = c(4, 8),
+      gcard("Variables and filter", "eda_vars",
+        tinput(shiny::selectizeInput("eda_vars", lab("Variables", "eda_vars"), choices = NULL, multiple = TRUE, width = "100%"), "eda_vars"),
+        tinput(shiny::selectInput("eda_filter_var", lab("Filter rows by", "eda_filter"), choices = c("(no filter)" = ""), width = "100%"), "eda_filter"),
+        shiny::uiOutput("eda_filter_ui")),
+      gcard("Correlation heatmap", "corr_heatmap",
+        htmltools::tags$div(class = "inline-ctrls",
+          tinput(shiny::radioButtons("eda_cor_method", lab("Method", "cor_method"), c("Pearson" = "pearson", "Spearman" = "spearman"), inline = TRUE), "cor_method"),
+          tinput(shiny::radioButtons("eda_cor_order", lab("Order", "cor_order"), c("Sorted" = "sorted", "Clustered" = "clustered"), inline = TRUE), "cor_order")),
+        plotly::plotlyOutput("eda_cor_plot", height = "380px"))),
+    bslib::layout_columns(col_widths = c(6, 6),
+      gcard("Distribution", "distribution",
+        htmltools::tags$div(class = "inline-ctrls",
+          tinput(shiny::selectInput("eda_dist_var", lab("Variable", "eda_dist_var"), choices = NULL, width = "220px"), "eda_dist_var"),
+          tinput(shiny::radioButtons("eda_dist_type", lab("Numeric view", "dist_type"), c("Histogram" = "hist", "Density" = "density"), inline = TRUE), "dist_type")),
+        plotly::plotlyOutput("eda_dist_plot", height = "300px")),
+      gcard("Pairwise view", "pairwise",
+        htmltools::tags$div(class = "inline-ctrls",
+          tinput(shiny::selectInput("eda_pair_x", lab("X", "pair_x"), choices = NULL, width = "180px"), "pair_x"),
+          tinput(shiny::selectInput("eda_pair_y", lab("Y", "pair_y"), choices = NULL, width = "180px"), "pair_y"),
+          tinput(shiny::radioButtons("eda_box_type", lab("Number by group", "box_violin"), c("Box" = "box", "Violin" = "violin"), inline = TRUE), "box_violin")),
+        plotly::plotlyOutput("eda_pair_plot", height = "300px"), shiny::uiOutput("eda_pair_stat"))),
+    bslib::layout_columns(col_widths = c(6, 6),
+      gcard("Missing-data summary", "missing_summary", shiny::uiOutput("eda_missing_note"), DT::DTOutput("eda_missing_table")),
+      gcard("Cramer's V (category pairs)", "cramers_v", DT::DTOutput("eda_cramers_table"))))
+}
+
 tab_help <- function() {
-  bslib::nav_panel("7 Help", value = "help",
+  bslib::nav_panel("9 Help", value = "help",
     htmltools::tags$div(class = "help-wrap",
       htmltools::tags$h3("Decision Tree Pro ", htmltools::tags$small(paste0("v", APP_VERSION))),
       htmltools::tags$p("Grow JMP-style classification and regression trees on any CSV, check them honestly on held-out rows, score new files, and see the tree's variables in a regression with relative weights and a prediction profiler."),
@@ -164,7 +213,9 @@ tab_help <- function() {
         htmltools::tags$li(htmltools::tags$b("Tree: "), "Split, Prune and Go, or select a node and use Split Best, Split Specific, Prune Below or Lock. Each node shows n for Training and, in grey, the other sets."),
         htmltools::tags$li(htmltools::tags$b("Model report: "), "every metric for Training next to Validation/Test, with n."),
         htmltools::tags$li(htmltools::tags$b("Score: "), "upload new rows and download predictions."),
-        htmltools::tags$li(htmltools::tags$b("Tree-variables model: "), "a regression on the tree's variables, the relative weights and the prediction profiler.")),
+        htmltools::tags$li(htmltools::tags$b("Tree-variables model: "), "a regression on the tree's variables, the relative weights and the prediction profiler."),
+        htmltools::tags$li(htmltools::tags$b("Hierarchical regression: "), "enter variables in blocks (Block 1 starts with the tree's variables; add as many blocks as you need) and see how much each block adds, on the full data."),
+        htmltools::tags$li(htmltools::tags$b("Explore data: "), "correlations, distributions, pairwise views and missing values on the full data, with an optional filter.")),
       htmltools::tags$h4("Method notes"),
       htmltools::tags$ul(
         htmltools::tags$li("LogWorth = -log10(m x p), where p is the F-test (regression) or chi-square G^2 test (classification) p-value of the split and m is the number of cuts or level groupings possible for that variable at that node. For a category variable with L levels m = 2^(L-1) - 1, also above 12 levels where only the L-1 cuts of the outcome-ordered levels are scored, so noise in many-level columns is not reported as significant. This is JMP-like, not identical to JMP."),
@@ -172,6 +223,8 @@ tab_help <- function() {
         htmltools::tags$li("Go grows the tree on Training, then picks the number of splits with the best Validation R-square, or the best mean 5-fold cross-validated R-square on Training when there is no Validation set. The Test set is never used to choose anything."),
         htmltools::tags$li("Classification Prob values are (count + overall share) / (n + 1), as in JMP, so they are never exactly 0 or 1."),
         htmltools::tags$li("Relative weights: LMG (relaimpo) for OLS; general dominance of McFadden pseudo-R-square for logistic, multinomial and proportional-odds models. Nominal predictors count as one variable. Ordinal predictors enter as scores 1..k."),
+        htmltools::tags$li("Hierarchical regression: every step uses the same rows (complete cases on Y and every block variable), on the full data. Continuous Y: OLS with R-square change and the F-change test. Binary Y: logistic; 3+ classes (nominal or ordinal): multinomial; both report the McFadden change, the likelihood-ratio test and Nagelkerke. Main effects only, no interaction terms."),
+        htmltools::tags$li("Explore data: Pearson or Spearman correlations use pairwise complete rows (hover shows n). Cramer's V uses the chi-square test on complete pairs."),
         htmltools::tags$li("Profiler bands: OLS has confidence and prediction bands; binary logistic has a confidence band computed on the log-odds scale; multinomial and ordinal models have no bands in v1.0.")),
       htmltools::tags$h4("Known limitations / deferred to v1.1"),
       htmltools::tags$ul(id = "known_limits", lapply(KNOWN_LIMITS, htmltools::tags$li)),
@@ -198,7 +251,7 @@ app_ui <- function() {
     id = "tabs", theme = app_theme(), fillable = FALSE, lang = "en",
     header = htmltools::tagList(plotly_static_deps(), htmltools::tags$head(htmltools::tags$meta(name = "viewport", content = "width=device-width, initial-scale=1"), glossary_script(), asset_tags()),
                                 htmltools::tags$div(class = "badge-row", shiny::uiOutput("type_badge", inline = TRUE))),
-    tab_data(), tab_partition(), tab_tree(), tab_report(), tab_score(), tab_model(), tab_help())
+    tab_data(), tab_partition(), tab_tree(), tab_report(), tab_score(), tab_model(), tab_hier(), tab_eda(), tab_help())
 }
 
 # Load plotly's scripts once at startup. Its typedarray polyfill throws in modern
@@ -220,4 +273,6 @@ KNOWN_LIMITS <- c(
   "Accepted deviation: node actions use tap-to-select plus an action bar instead of a right-click or long-press menu (the same on desktop and phone).",
   "Accepted deviation: for a multi-class Y the profiler shows one row of cells per class.",
   "Many-level categories are tested cautiously: for a categorical predictor with many levels, LogWorth is strongly adjusted and can miss moderate real effects, so lump levels or use Split Specific to test a grouping you expect.",
-  "Deferred to v1.1: animation; goal seeking / optimizer; Shapley values; bootstrap intervals on the weights; calibration plot; tree step-profile in the profiler; extrapolation warning for logistic models; bands for multinomial and ordinal profilers; a Lighthouse accessibility score; a check on a clean R 4.0.x install.")
+  "Hierarchical regression: main effects only (no interaction terms); an ordinal Y with 3+ classes uses multinomial steps (the order is not used); every step uses one common complete-case sample.",
+  "Explore data: one row filter at a time; the heatmap uses pairwise complete rows, so its n can differ by pair.",
+  "Deferred to a later version: animation; goal seeking / optimizer; Shapley values; bootstrap intervals on the weights; calibration plot; tree step-profile in the profiler; extrapolation warning for logistic models; bands for multinomial and ordinal profilers; a Lighthouse accessibility score; a check on a clean R 4.0.x install.")

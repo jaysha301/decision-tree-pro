@@ -368,6 +368,94 @@ try_chk("AT15", "QA fixes", {
   chk("AT2", "Ordinal Y above 20 classes is blocked like Nominal", inherits(e, "prep_error") || inherits(e, "error"), class(e)[1])
 })
 
+# ---- AT24 hierarchical regression (full data) ----
+try_chk("AT24", "hierarchical regression", {
+  pc <- prep_for(D("concrete.csv"), "strength")
+  r <- hier_fit(pc, list(c("cement", "water"), "age", c("slag", "fly_ash"))); d <- r$data
+  m0 <- lm(strength ~ 1, d); m1 <- lm(strength ~ cement + water, d); m2 <- update(m1, . ~ . + age); m3 <- update(m2, . ~ . + slag + fly_ash)
+  a <- do.call(rbind, lapply(list(list(m0, m1), list(m1, m2), list(m2, m3)), function(z) as.data.frame(anova(z[[1]], z[[2]]))[2, ]))   # each step vs the step before
+  a <- rbind(NA, a); r2 <- c(summary(m1)$r.squared, summary(m2)$r.squared, summary(m3)$r.squared)
+  chk("AT24", "OLS: F change, df and p match anova() for every step (1e-10)", max(abs(r$steps$`F change` - a$F[-1]), abs(r$steps$`p (change)` - a$`Pr(>F)`[-1]) / pmax(a$`Pr(>F)`[-1], 1e-300)) < 1e-10 && all(r$steps$df1 == a$Df[-1]) && all(r$steps$df2 == a$Res.Df[-1]),
+      paste(signif(r$steps$`F change`, 6), collapse = " "))
+  hand <- ((sum(resid(m1)^2) - sum(resid(m2)^2)) / 1) / (sum(resid(m2)^2) / m2$df.residual)
+  chk("AT24", "OLS: step-2 F change equals the hand formula ((RSS1-RSS2)/df1)/(RSS2/df2)", abs(hand - r$steps$`F change`[2]) < 1e-9, sprintf("%.6f vs %.6f", hand, r$steps$`F change`[2]))
+  chk("AT24", "OLS: R-square, adjusted R-square and R-square change match summary(lm)", max(abs(r$steps$`R-square` - r2), abs(r$steps$`R-square change` - diff(c(0, r2))), abs(r$steps$`Adj. R-square`[3] - summary(m3)$adj.r.squared)) < 1e-12)
+  chk("AT24", "OLS: step-1 F change equals the overall F of the block-1 model", abs(r$steps$`F change`[1] - summary(m1)$fstatistic[["value"]]) < 1e-9)
+  chk("AT24", "OLS: coefficient table per step equals coef(summary(lm))", length(r$coefs) == 3 && max(abs(r$coefs[[3]]$Estimate - coef(m3))) < 1e-12 && max(abs(r$coefs[[2]]$SE - coef(summary(m2))[, 2])) < 1e-12)
+  chk("AT24", "verdict in plain language (explains N% more, is significant)", grepl("^Step 2: adding age explains 14.2% more of the variation in strength and is statistically significant", r$verdicts[2]), r$verdicts[2])
+  pi <- prep_for(IBM, "MonthlyIncome")
+  ri <- hier_fit(pi, list(c("TotalWorkingYears", "Age"), "Gender", "Department")); di <- ri$data
+  mi <- list(lm(MonthlyIncome ~ TotalWorkingYears + Age, di), lm(MonthlyIncome ~ TotalWorkingYears + Age + Gender, di), lm(MonthlyIncome ~ TotalWorkingYears + Age + Gender + Department, di))
+  ai <- rbind(NA, as.data.frame(anova(mi[[1]], mi[[2]]))[2, ], as.data.frame(anova(mi[[2]], mi[[3]]))[2, ])
+  chk("AT24", "OLS with category blocks (salary ~ controls, then gender): df1 = levels - 1 and F matches anova()", all(ri$steps$df1[2:3] == c(1, 2)) && max(abs(ri$steps$`F change`[2:3] - ai$F[-1])) < 1e-9,
+      paste(ri$verdicts[2]))
+  chk("AT24", "a non-significant block is called not significant", grepl("is not statistically significant", ri$verdicts[2]) == (ri$steps$`p (change)`[2] >= 0.05), sprintf("p = %.3f", ri$steps$`p (change)`[2]))
+  pa <- prep_for(IBM, "Attrition"); ra <- hier_fit(pa, list(c("Age", "MonthlyIncome"), "OverTime", "JobRole"), event = "Yes"); da <- ra$data
+  g0 <- glm(Attrition ~ 1, binomial, da); g1 <- glm(Attrition ~ Age + MonthlyIncome, binomial, da); g2 <- update(g1, . ~ . + OverTime); g3 <- update(g2, . ~ . + JobRole)
+  lt <- anova(g0, g1, g2, g3, test = "Chisq"); ll <- sapply(list(g0, g1, g2, g3), function(m) as.numeric(logLik(m)))
+  nag <- (1 - exp((2 / nrow(da)) * (ll[1] - ll[-1]))) / (1 - exp((2 / nrow(da)) * ll[1]))
+  chk("AT24", "logistic: LR chi-square, df and p match anova(glm, test = 'Chisq')", max(abs(ra$steps$`LR chi-square` - lt$Deviance[-1])) < 1e-8 && all(ra$steps$df == lt$Df[-1]) && max(abs(ra$steps$`p (change)` - lt$`Pr(>Chi)`[-1]) / lt$`Pr(>Chi)`[-1]) < 1e-6,
+      paste(signif(ra$steps$`LR chi-square`, 6), collapse = " "))
+  chk("AT24", "logistic: McFadden, McFadden change and Nagelkerke match the hand formulas", max(abs(ra$steps$McFadden - (1 - ll[-1] / ll[1])), abs(ra$steps$`McFadden change` - diff(1 - ll / ll[1])), abs(ra$steps$Nagelkerke - nag)) < 1e-10)
+  pp <- prep_for(D("penguins.csv"), "species"); rp <- hier_fit(pp, list("bill_len", "island")); dp <- rp$data
+  n1 <- nnet::multinom(species ~ bill_len, dp, trace = FALSE, maxit = 5000, reltol = 1e-14, abstol = 1e-14); n2 <- nnet::multinom(species ~ bill_len + island, dp, trace = FALSE, maxit = 5000, reltol = 1e-14, abstol = 1e-14)
+  lrp <- 2 * (as.numeric(logLik(n2)) - as.numeric(logLik(n1)))
+  chk("AT24", "multinomial: LR chi-square matches independent multinom fits (1e-4) with df = (classes - 1) x new terms", abs(rp$steps$`LR chi-square`[2] - lrp) < 1e-4 && rp$steps$df[2] == 4, sprintf("%.6f vs %.6f", rp$steps$`LR chi-square`[2], lrp))
+  pe <- prep_for(D("edge_cases.csv"), "churned"); re <- hier_fit(pe, list("tenure", c("usage_share", "spend")))
+  cc_all <- sum(stats::complete.cases(pe$data[, c("churned", "tenure", "usage_share", "spend")]))
+  chk("AT24", "same listwise sample at every step (complete cases on Y and all block variables); per-step complete cases shown", all(re$steps$`n used` == cc_all) && re$steps$`Complete cases`[1] >= cc_all && any(grepl("same", re$notes)),
+      sprintf("n used %d; complete cases %s", cc_all, paste(re$steps$`Complete cases`, collapse = "/")))
+  rb <- hier_fit(pc, list("cement", "water", "age", "slag", "fly_ash", "superplasticizer", "coarse_aggregate", c("fine_aggregate", "cement")))
+  chk("AT24", "unlimited blocks (8 here); a variable repeated in a later block is dropped with a note", nrow(rb$steps) == 8 && any(grepl("already entered", rb$notes)), paste(nrow(rb$steps), "steps"))
+  rs <- hier_fit(prepare_model_data(pc$data[1:25, ], detect_column_types(pc$data[1:25, ]), "strength"), list("cement", "age"))
+  chk("AT24", "n<30 gives the 'Very small group, results unreliable' notice", any(grepl("Very small group, results unreliable", rs$notes)))
+  pe2 <- prep_for(IBM, "Attrition"); sm <- pe2; sm$data <- sm$data[1:150, ]
+  rv2 <- hier_fit(sm, list(c("Age", "MonthlyIncome"), "JobRole"))
+  chk("AT24", "low events per variable gives a warning", any(grepl("events per variable", rv2$warnings)), paste(rv2$warnings, collapse = " "))
+  chk("AT24", "no interaction terms: only main effects enter the models", !any(grepl(":", unlist(lapply(r$coefs, function(x) x$Term)))) && !any(grepl("interact", names(formals(hier_fit)))))
+})
+
+# ---- AT25 EDA helpers (full data) ----
+try_chk("AT25", "EDA", {
+  pc <- prep_for(D("concrete.csv"), "strength"); v <- c("strength", "cement", "water", "age", "slag")
+  cp <- eda_cor(pc$data, v, "pearson", "sorted"); cs <- eda_cor(pc$data, v, "spearman", "clustered")
+  ref <- cor(pc$data[, v]); refs <- cor(pc$data[, v], method = "spearman")
+  chk("AT25", "Pearson and Spearman heatmap values equal cor()", max(abs(cp$r - ref[rownames(cp$r), colnames(cp$r)])) < 1e-12 && max(abs(cs$r - refs[rownames(cs$r), colnames(cs$r)])) < 1e-12)
+  ma <- rowMeans(abs(cp$r) - diag(length(v)))
+  chk("AT25", "sorted order is by mean |r| (high to low); clustered order is a permutation of the variables", !is.unsorted(rev(ma)) && setequal(rownames(cs$r), v), paste(rownames(cp$r), collapse = ","))
+  pe <- prep_for(D("edge_cases.csv"), "churned"); e <- pe$data
+  ce <- eda_cor(e, c("usage_share", "spend", "tenure"))
+  chk("AT25", "heatmap hover n is the pairwise complete count", ce$n["usage_share", "spend"] == sum(!is.na(e$usage_share) & !is.na(e$spend)))
+  pa <- prep_for(IBM, "Attrition"); cv <- cramers_v(pa$data$OverTime, pa$data$Attrition)
+  tb <- table(pa$data$OverTime, pa$data$Attrition); chi <- suppressWarnings(chisq.test(tb, correct = FALSE))
+  chk("AT25", "Cramer's V = sqrt(chi2 / (n (k-1))) and its p match chisq.test", abs(cv$v - sqrt(chi$statistic / sum(tb))) < 1e-12 && abs(cv$p - chi$p.value) < 1e-15, sprintf("V = %.4f", cv$v))
+  ms <- missing_summary(e, names(e))
+  chk("AT25", "missing-data summary counts equal is.na() and complete rows equal complete.cases()", all(ms$Missing == vapply(ms$Variable, function(z) sum(is.na(e[[z]])), numeric(1))) && attr(ms, "complete_rows") == sum(complete.cases(e)))
+  f1 <- eda_filter(pa$data, "OverTime", levels = "Yes"); f2 <- eda_filter(pc$data, "age", range = c(28, 90))
+  chk("AT25", "filter keeps the chosen categories or range", all(f1$OverTime == "Yes") && nrow(f1) == sum(pa$data$OverTime == "Yes") && all(f2$age >= 28 & f2$age <= 90))
+  ui <- as.character(app_ui())
+  chk("AT25", "Hierarchical and EDA tabs have no train/full toggle; no interaction picker", !grepl('id="(hier|eda)_(rows|set|data_set|toggle)"', ui) && !grepl("hier_inter", ui) && grepl('data-value="hier"', ui) && grepl('data-value="eda"', ui))
+  suppressMessages(library(plotly))
+  testServer(app_server, {
+    session$setInputs(sample = "ibm", load_sample = 1, lump = TRUE, criterion = "logworth", min_size = 5, max_depth = 6, min_logworth = 2, kfold = 5, threshold = 0.5)
+    session$setInputs(y_var = "Attrition", event_level = "Yes"); session$setInputs(btn_split = 1); session$setInputs(btn_split = 2)
+    p <- prep_ok(); b1 <- hx$hv$sel[[1]]
+    chk("AT24", "server: Block 1 defaults to the tree's split variables", setequal(b1, tree_split_vars(rv$tree)), paste(b1, collapse = ","))
+    for (i in 1:5) session$setInputs(hier_add = i)
+    chk("AT24", "server: Add block has no cap (7 blocks after 5 clicks)", hx$hv$nb == 7L)
+    session$setInputs(hier_remove = 1); chk("AT24", "server: Remove last block", hx$hv$nb == 6L)
+    session$setInputs(hier_block_1 = b1, hier_block_2 = "Gender", hier_block_3 = NULL); session$setInputs(hier_fit = 1)
+    res <- hx$hv$res
+    chk("AT24", "server: steps fit on the FULL data (n used = all complete rows, not Training)", !inherits(res, "hier_err") && res$n == nrow(p$data) && res$n > length(sets()$Training), if (inherits(res, "hier_err")) res$msg else paste(res$n, "rows"))
+    lbl <- as.character(output$hier_n_label$html)
+    chk("AT24", "label reads 'Full data, n = ...'", grepl(sprintf("Full data, n = %s", fmt_n(nrow(p$data))), lbl, fixed = TRUE), lbl)
+    session$setInputs(eda_vars = c("Attrition", "Age", "MonthlyIncome", "OverTime"), eda_filter_var = "")
+    chk("AT25", "server: EDA uses the full data and labels it", nrow(hx$edf()) == nrow(p$data) && grepl("Full data, n = ", as.character(output$eda_n_label$html), fixed = TRUE))
+    session$setInputs(eda_filter_var = "OverTime", eda_filter_levels = "Yes")
+    chk("AT25", "server: filter narrows the rows and the label shows both n", nrow(hx$edf()) == sum(p$data$OverTime == "Yes") && grepl("filtered to n = ", as.character(output$eda_n_label$html), fixed = TRUE))
+  })
+})
+
 # ---- AT22 static glossary checks ----
 try_chk("AT22", "glossary static", {
   need <- c("logworth", "g2", "rsquare", "rmse", "auc", "lift", "mcfadden", "nagelkerke", "lmg", "dominance", "ci_band", "pi_band", "training", "test", "validation", "continuous", "binary", "nominal", "ordinal")

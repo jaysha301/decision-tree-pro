@@ -8,7 +8,9 @@ chk <- function(at, check, cond, detail = "") {
 }
 try_chk <- function(at, check, expr) { r <- tryCatch(expr, error = function(e) structure(conditionMessage(e), class = "err")); if (inherits(r, "err")) chk(at, check, FALSE, paste("ERROR:", r)); invisible(r) }
 load_app_code <- function(dir = ".") {
-  for (f in c("glossary.R", "data_prep.R", "partition_sets.R", "engine.R", "metrics.R", "dominance.R", "regression_lmg.R", "profiler.R", "export.R", "samples.R", "ui_helpers.R", "ui_main.R", "server.R"))
+  src <- paste(readLines(file.path(dir, "app.R")), collapse = " ")   # same file list and order as app.R
+  fl <- regmatches(src, gregexpr('"[A-Za-z_]+[.]R"', src))[[1]]
+  for (f in gsub('"', "", fl))
     sys.source(file.path(dir, "R", f), envir = globalenv())
 }
 prep_for <- function(file, y, types = list(), levels = list()) {

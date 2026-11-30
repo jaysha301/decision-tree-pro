@@ -72,6 +72,14 @@ shot_graph <- function(b, name) {   # the leaf graph card only, in page coordina
   img <- b$Page$captureScreenshot(format = "png", clip = list(x = r$x, y = r$y, width = r$w, height = r$h, scale = 1), captureBeyondViewport = TRUE)
   writeBin(jsonlite::base64_dec(img$data), file.path(SHOT_DIR, paste0(tag, name, ".png"))) }
 
+sel_set <- function(b, id, vals) { js(b, sprintf("var s=$('#%s')[0].selectize; s.setValue(%s);", id, jsonlite::toJSON(vals))); ui_wait_idle(b) }
+hier_demo <- function(b, blocks) {
+  tab(b, "hier"); ui_wait_idle(b, 2)
+  while (as.integer(js(b, "document.querySelectorAll('[id^=hier_block_].selectized').length")) < length(blocks)) click(b, "hier_add")
+  for (k in seq_along(blocks)) if (!is.null(blocks[[k]])) sel_set(b, paste0("hier_block_", k), blocks[[k]])
+  click(b, "hier_fit"); ui_wait_idle(b, 2)
+}
+
 # ---------------- desktop ----------------
 b <- ui_open(url, 1366, 768)
 chk("AT1", "UI badge: IBM Attrition -> Classification", grepl("^Classification tree", badge(b)), badge(b))
@@ -117,6 +125,19 @@ chk("AT14", "UI: changing a factor updates the prediction within 500 ms", !ident
 ui_wait_idle(b, 2)
 chk("AT14", "profiler has a draggable (editable) current-value line per cell", js(b, "document.querySelectorAll('.prof-cell').length>0 && Array.from(document.querySelectorAll('.prof-cell .js-plotly-plot')).every(function(p){return p._fullLayout && p._fullLayout.shapes && p._fullLayout.shapes.length>0})"))
 SS(b, "desktop_6_model"); audit(b, "Tree-variables model tab")
+hier_demo(b, list(NULL, "Gender", "MonthlyIncome"))
+chk("AT24", "UI: hierarchical tab shows 'Full data, n = 1,470', 3 steps and a verdict per step", grepl("Full data, n = 1,470", js(b, "document.getElementById('hier_n_label').innerText")) &&
+    as.integer(js(b, "document.querySelectorAll('#hier_verdict_list li').length")) == 3 && as.integer(js(b, "document.querySelectorAll('#hier_steps tbody tr').length")) == 3,
+    js(b, "(document.getElementById('hier_verdict_list')||{}).innerText||''"))
+chk("AT24", "UI: no train/full toggle and no interaction picker on the tab", isTRUE(js(b, "!document.querySelector('#hier_rows, #hier_set, [id^=hier_inter]')")))
+SS(b, "desktop_hier"); audit(b, "Hierarchical regression tab")
+tab(b, "eda"); ui_wait_idle(b, 3)
+chk("AT25", "UI: EDA shows 'Full data, n = 1,470', a heatmap, a distribution, a pairwise view and the missing summary", grepl("Full data, n = 1,470", js(b, "document.getElementById('eda_n_label').innerText")) &&
+    isTRUE(js(b, "['eda_cor_plot','eda_dist_plot','eda_pair_plot'].every(function(i){ return !!document.querySelector('#' + i + ' .plot-container'); }) && document.querySelectorAll('#eda_missing_table tbody tr').length > 0")))
+js(b, "Shiny.setInputValue('eda_cor_method', 'spearman'); Shiny.setInputValue('eda_cor_order', 'clustered'); 1"); ui_wait_idle(b, 2)
+chk("AT25", "UI: Spearman / clustered toggles redraw the heatmap", grepl("\\brho\\b", js(b, "Array.from(document.querySelectorAll('#eda_cor_plot text')).map(function(t){return t.textContent}).join(' ')")))
+js(b, "document.querySelector('#eda_cor_method input[value=spearman]').click(); document.querySelector('#eda_cor_order input[value=clustered]').click(); 1"); ui_wait_idle(b, 2)
+SS(b, "desktop_eda"); audit(b, "Explore data tab")
 tab(b, "help")
 chk("AT22", "Help tab shows the full glossary", as.integer(js(b, "document.querySelectorAll('#glossary dt[data-gloss-term]').length")) == nrow(GLOSSARY), sprintf("%s of %d terms", js(b, "document.querySelectorAll('#glossary dt[data-gloss-term]').length"), nrow(GLOSSARY)))
 tab(b, "tree"); js(b, "var e=document.getElementById('btn_go').closest('.gtip'); e._dtpTip.show(); 1"); Sys.sleep(0.6)
@@ -135,6 +156,9 @@ for (k in c("penguins", "ibm_js", "diamonds")) { tab(b, "data"); load_sample(b, 
   want <- if (k == "diamonds") "^Regression" else "^Classification"
   chk("AT1", paste("UI badge:", k), grepl(want, badge(b)), badge(b)) }
 tab(b, "model"); ui_wait_idle(b, 4); SS(b, "desktop_6c_model_diamonds")
+tab(b, "data"); load_sample(b, "penguins"); hier_demo(b, list("bill_len", "island"))
+chk("AT24", "UI: warnings and notes show (common sample, separation) next to the verdicts", isTRUE(js(b, "!!document.getElementById('hier_warnings') && !!document.getElementById('hier_notes')")), js(b, "(document.getElementById('hier_warnings')||{}).innerText||''"))
+SS(b, "desktop_hier_warning")
 chk("AT17", "no raw R error text on any visited tab (desktop)", !isTRUE(raw_err_text(b)) && !nzchar(visible_errors(b)), visible_errors(b))
 chk("AT17", "no browser console errors (desktop)", length(attr(b, "errs")$list) == 0, paste(attr(b, "errs")$list, collapse = " | "))
 b$close()
@@ -155,6 +179,13 @@ tab(m, "report"); SS(m, "phone_4_report")
 tab(m, "model"); ui_wait_idle(m, 4)
 chk("AT17", "phone: one profiler cell per row", js(m, "var c=document.querySelectorAll('.prof-cell'); c.length<2 || c[1].getBoundingClientRect().top >= c[0].getBoundingClientRect().bottom - 1"))
 SS(m, "phone_6_model"); audit(m, "phone Tab 6")
+js(m, "document.querySelector('.navbar-toggler') && document.querySelector('.navbar-toggler').click()"); Sys.sleep(0.5)
+hier_demo(m, list(NULL, "Gender")); js(m, "var t=document.querySelector('.navbar-collapse.show'); if(t) document.querySelector('.navbar-toggler').click(); 1"); Sys.sleep(0.5)
+SS(m, "phone_hier"); audit(m, "phone Hierarchical tab")
+js(m, "document.querySelector('.navbar-toggler') && document.querySelector('.navbar-toggler').click()"); Sys.sleep(0.5)
+tab(m, "eda"); js(m, "var t=document.querySelector('.navbar-collapse.show'); if(t) document.querySelector('.navbar-toggler').click(); 1"); ui_wait_idle(m, 3)
+chk("AT25", "phone: EDA charts fit the 390 px screen", isTRUE(js(m, "['eda_cor_plot','eda_dist_plot','eda_pair_plot'].every(function(i){ var r = document.getElementById(i).getBoundingClientRect(); return r.width > 0 && r.right <= 392; })")))
+SS(m, "phone_eda"); audit(m, "phone EDA tab")
 chk("AT17", "no raw R error text (phone)", !isTRUE(raw_err_text(m)) && !nzchar(visible_errors(m)), visible_errors(m))
 chk("AT17", "no browser console errors (phone)", length(attr(m, "errs")$list) == 0, paste(attr(m, "errs")$list, collapse = " | "))
 m$close()
