@@ -229,3 +229,10 @@ body.node-dragging, body.node-dragging .nbox { cursor: grabbing; }
 .tree-tools .focus-pick .shiny-input-container { width: auto !important; max-width: 100%; }
 .tree-tools .focus-pick select, .tree-tools .focus-pick .selectize-control { min-width: 120px; }
 .tree-scroll.fitted { overflow: hidden; }
+
+/* Phone: fade a scrolled tree edge so a 1 px sliver of a neighbour does not look like an empty box. */
+@media (max-width: 767px) {
+  .tree-scroll.fade-left { box-shadow: inset 16px 0 10px -2px #FFFFFF; }
+  .tree-scroll.fade-right { box-shadow: inset -16px 0 10px -2px #FFFFFF; }
+  .tree-scroll.fade-left.fade-right { box-shadow: inset 16px 0 10px -2px #FFFFFF, inset -16px 0 10px -2px #FFFFFF; }
+}

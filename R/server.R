@@ -579,10 +579,16 @@ app_server <- function(input, output, session) {
       p <- plotly::plot_ly(source = "leaf")
       for (j in seq_along(lv_order)) { k <- lv_order[j]; y <- d$share[, k]
         col <- if (j == 1) ifelse(d$small, "#BFC4CA", NAVY) else ifelse(d$small, SMALL_GREYS[(j - 2) %% 3 + 1], greys[(j - 2) %% length(greys) + 1])
-        p <- plotly::add_bars(p, x = d$xmid, y = y, width = d$pct, name = k, customdata = d$leaf,
+        p <- plotly::add_bars(p, x = d$xmid, y = y, width = d$pct, name = k, customdata = d$leaf, legendgroup = k, showlegend = FALSE,
           marker = list(color = col, line = list(color = ifelse(is_sel, NAVY, "#FFFFFF"), width = ifelse(is_sel, 3, 1)),
                         pattern = list(shape = ifelse(d$small, "/", ""), fgcolor = AMBER, size = 6)),
           hovertext = paste0(tip_base, sprintf("<br>%s: %.1f%%", k, 100 * y)), hoverinfo = "text", textposition = "none") }
+      # Legend swatches must not come from the first bar: that leaf may be hatched (n<30), which would
+      # make every class look the same in the key. Unhatched, legend-only traces hold the colours
+      # and are added after the data traces so clicks and width checks still see a real column first.
+      for (j in seq_along(lv_order)) { k <- lv_order[j]; leg <- if (j == 1) NAVY else greys[(j - 2) %% length(greys) + 1]
+        p <- plotly::add_bars(p, x = 0, y = 0, width = 0, name = k, legendgroup = k, visible = "legendonly",
+          marker = list(color = leg, pattern = list(shape = "")), hoverinfo = "skip", showlegend = TRUE) }
       p <- sl_layout(p, barmode = "stack", bargap = 0, xaxis = xa, yaxis = axis_sl("Share of rows", tickformat = ".0%", range = c(0, 1), fixedrange = TRUE),
                      legend = list(orientation = "h", x = 0, xanchor = "left", y = 1.02, yanchor = "bottom"), hovermode = "closest")
     } else {

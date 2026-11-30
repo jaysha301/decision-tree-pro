@@ -49,7 +49,7 @@ audit <- function(b, where) {
 }
 
 # Real pointer clicks (CDP mouse events) on the partition graph: several columns x heights near the top, middle and bottom.
-leaf_cols_js <- "(function(){ var el = document.getElementById('leaf_plot'); el.scrollIntoView({block: 'center'}); var tr = el.data[0];
+leaf_cols_js <- "(function(){ var el = document.getElementById('leaf_plot'); el.scrollIntoView({block: 'center'}); var tr = el.data.filter(function(t){ return t.customdata && t.width && t.width.length > 1 && t.visible !== 'legendonly'; })[0];
   var xs = tr.x, w = tr.width, ids = tr.customdata, n = xs.length, idx = [0, Math.floor(n / 2), n - 1];
   var nar = 0; for (var i = 0; i < n; i++) if (w[i] < w[nar]) nar = i; idx.push(nar);
   idx = idx.filter(function(v, i, a){ return a.indexOf(v) === i; });
@@ -219,7 +219,8 @@ chk("AT26", "UI: the scattered Selected node / Candidates panels are gone from t
 audit(b, "node drawer (open)")
 vshot(b, "v12_desktop_drawer")
 js(b, "document.querySelector('.drawer-close').click(); 1"); Sys.sleep(0.5)
-invisible(right_click(b, "2")); cdp_click(b, ".menu-act[data-act='prune_below']"); ui_wait_idle(b, 1.5)
+invisible(right_click(b, "2")); wait_for(b, "document.querySelector('#node-menu .menu-inner') && document.querySelector('#node-menu .menu-inner').getAttribute('data-node') === '2'")
+cdp_click(b, ".menu-act[data-act='prune_below']"); ui_wait_idle(b, 1.5)
 chk("AT26", "UI: Prune below from the menu removes that node's subtree", splits(b) == 2L && !js(b, "!!document.getElementById('node-4')"))
 invisible(right_click(b, "2")); wait_for(b, "document.querySelector('#node-menu .menu-inner') && document.querySelector('#node-menu .menu-inner').getAttribute('data-node') === '2'")
 lkm <- js(b, MENU_JS); cdp_click(b, ".menu-act[data-act='lock']"); ui_wait_idle(b, 1.5)
@@ -240,8 +241,24 @@ s67_det <- if (!is.null(s67$err)) s67$err else paste0(s67$n, " nodes, ", s67$tes
 chk("AT27", "UI S6: the n<30 badge names the set and its n (e.g. Test n<30 (21)) and matches every shown set under 30", isTRUE(s67$badgeOk) && isTRUE(s67$testOnly >= 1), s67_det)
 s7_det <- sprintf("%d small focus cells; colour %s bg %s", if (is.null(s67$nsmall)) 0 else s67$nsmall, paste(s67$style$color, collapse = ""), paste(s67$style$bg, collapse = ""))
 chk("AT27", "UI S7: the focus-class row in an n<30 node is grey/amber, not navy", isTRUE(s67$styleOk), s7_det)
+LEGEND_JS <- "JSON.stringify((function(){ var el = document.getElementById('leaf_plot'); var gd = (el && el.data) ? el : (el && el.querySelector ? el.querySelector('.js-plotly-plot') : null); if (!gd || !gd.data) return {ok:false, why:'no plot'}; var sw = gd.data.filter(function(t){ return t.visible === 'legendonly'; }).map(function(t){ var pat = (t.marker && t.marker.pattern && t.marker.pattern.shape) || ''; var col = t.marker && t.marker.color; return {name: t.name, color: Array.isArray(col) ? col[0] : col, pattern: pat}; }); var cols = sw.map(function(s){ return String(s.color); }); var uniq = cols.filter(function(c,i){ return cols.indexOf(c)===i; }); return {ok: sw.length >= 2 && sw.every(function(s){ return !s.pattern; }) && uniq.length === sw.length, n: sw.length, unique: uniq.length, why: sw.length ? 'ok' : 'no legendonly traces', swatches: sw}; })())"
+lg <- jsj(b, LEGEND_JS)
+lg_det <- if (!is.null(lg$err)) lg$err else {
+  sws <- tryCatch(paste(vapply(seq_along(lg$swatches$name), function(i) paste(lg$swatches$name[i], lg$swatches$color[i], lg$swatches$pattern[i]), ""), collapse = " | "), error = function(e) "")
+  paste(c(lg$why, if (nzchar(sws)) sws else sprintf("n=%s unique=%s", lg$n, lg$unique)), collapse = "; ")
+}
+chk("AT27", "UI S9: mosaic legend swatches are unhatched and use a distinct colour per class, even when the first leaf is small", isTRUE(lg$ok), lg_det)
 js(b, "(function(){ var b = Array.from(document.querySelectorAll('.nbox.small')).find(function(n){ var t = (n.querySelector('.badge-small')||{}).innerText||''; return /Test n<30/.test(t) && n.querySelector('tr.focus-row'); }) || document.querySelector('.nbox.small'); if (b) b.scrollIntoView({block: 'center', inline: 'center'}); 1; })()"); Sys.sleep(0.4)
-vshot(b, "v121_small_badge"); vshot(b, "v121_small_focus")
+# m34: two distinct frames — the badge in tree context, then a close-up of a small node's focus row
+js(b, "(function(){ var b = Array.from(document.querySelectorAll('.nbox.small')).find(function(n){ var t = (n.querySelector('.badge-small')||{}).innerText||''; return /Test n<30/.test(t) && !/Training n<30/.test(t); }) || document.querySelector('.nbox.small'); if (b) b.scrollIntoView({block: 'center', inline: 'center'}); 1; })()"); Sys.sleep(0.4)
+vshot(b, "v121_small_badge")
+clip_n <- tryCatch(jsonlite::fromJSON(js(b, "(function(){ var n = Array.from(document.querySelectorAll('.nbox.small')).find(function(e){ return e.querySelector('tr.focus-row'); }) || document.querySelector('.nbox.small'); if (!n) return 'null'; n.scrollIntoView({block: 'center', inline: 'center'}); var r = n.getBoundingClientRect(); return JSON.stringify({x: Math.max(0, r.left + window.scrollX - 12), y: Math.max(0, r.top + window.scrollY - 12), w: r.width + 24, h: r.height + 24}); })()")), error = function(e) NULL)
+if (!is.null(clip_n) && is.numeric(clip_n$w) && clip_n$w > 20) {
+  img <- b$Page$captureScreenshot(format = "png", clip = list(x = clip_n$x, y = clip_n$y, width = clip_n$w, height = clip_n$h, scale = 2), captureBeyondViewport = TRUE)
+  writeBin(jsonlite::base64_dec(img$data), file.path(SHOT_DIR, "v121_small_focus.png"))
+} else vshot(b, "v121_small_focus")
+js(b, "document.getElementById('leaf_plot').scrollIntoView({block: 'center'}); 1"); Sys.sleep(0.4)
+vshot(b, "v122_legend")
 f1 <- jsj(b, FOC_JS)
 chk("AT27", "UI: focus class defaults to the event class (Yes); its Count and Rate are bold, larger and accent-coloured in every node that is not small; the mosaic sorts by it", isTRUE(f1$all) && all(f1$cls == "Yes") && f1$fw == "700" && f1$cfw == "700" && f1$color == "rgb(31, 58, 95)" && f1$size > f1$osize && f1$ofw != "700" && f1$focus == "Yes" && f1$sort == "Yes",
     sprintf("%d nodes; weight %s; colour %s; size %.1f vs %.1f; focus %s sort %s", f1$n, f1$fw, f1$color, f1$size, f1$osize, f1$focus, f1$sort))
@@ -292,13 +309,20 @@ m24_open <- isTRUE(js(b, "document.getElementById('node-menu').classList.contain
 m24_out <- isTRUE(rel$x < m24$left || rel$y < m24$top || rel$x > m24$right || rel$y > m24$bottom)
 chk("AT27", "UI m24: a click that follows a grip resize ending outside the menu does not close it", m24_open && m24_out,
     sprintf("open %s; click (%.0f, %.0f); menu (%.0f,%.0f)-(%.0f,%.0f)%s", m24_open, rel$x, rel$y, as.numeric(m24$left)[1], as.numeric(m24$top)[1], as.numeric(m24$right)[1], as.numeric(m24$bottom)[1], if (!is.null(m24$err)) paste0("; ", m24$err) else ""))
+# m31: within the 500 ms suppress window, a click *inside* the menu must still work (open node details; the tree is unchanged)
+cdp_click(b, ".menu-act[data-act='details']")
+m31_open <- isTRUE(js(b, "document.getElementById('node-drawer').classList.contains('open')"))
+chk("AT27", "UI m31: a click inside the menu still works after a resize (it is not swallowed)", m31_open)
+js(b, "var d=document.querySelector('.drawer-close'); if(d) d.click(); 1"); Sys.sleep(0.3)
 ui_wait_idle(b, 1)
 js(b, "window.DTP.closeMenu(); window.scrollTo(0, 0); 1")
 set_vp(b, 1024, 768); invisible(right_click(b, "1")); mf2 <- jsj(b, MENU_FIT_JS)
 chk("AT27", "UI m20 (1024 px): every Custom button is fully visible, no sideways scroll, no mid-word breaks", isTRUE(mf2$custom_in) && !isTRUE(mf2$hscroll) && mf2$nbroken == 0 && isTRUE(mf2$acts_one_line), sprintf("menu %.0f of %.0f px; broken: %s", mf2$width, mf2$vw, paste(mf2$broken, collapse = ",")))
 vshot(b, "v121_d1024_menu"); js(b, "window.DTP.closeMenu(); 1")
 r2c <- node_rect(b, "2"); mouse_drag(b, r2c$x, r2c$y + 12, -60, 50); br4 <- jsj(b, BR_JS)
-chk("AT27", "UI (1024 px): dragging works and branches follow", isTRUE(br4$ends) && isTRUE(js(b, "!!document.querySelector('.nbox.moved')")))
+moved1024 <- isTRUE(js(b, "!!document.querySelector('.nbox.moved')"))
+chk("AT27", "UI (1024 px): dragging works and branches follow", isTRUE(br4$ends) && moved1024,
+    sprintf("ends %s; moved %s%s", isTRUE(br4$ends), moved1024, if (!is.null(br4$err)) paste0("; ", br4$err) else ""))
 js(b, "document.querySelector('.tree-root').scrollIntoView({block: 'start'}); window.scrollBy(0, -90); 1"); Sys.sleep(0.4); vshot(b, "v121_d1024_tree")
 js(b, "document.getElementById('btn_reset_layout').click(); 1"); set_vp(b, 1366, 768); click(b, "btn_reset"); click(b, "btn_go"); js(b, "window.scrollTo(0, 0); 1")
 
@@ -314,16 +338,21 @@ SS(b, "desktop_5_score"); audit(b, "Score tab")
 tab(b, "model"); ui_wait_idle(b, 3)
 chk("AT15", "Tab 6 names the model and the weights statistic", grepl("Model: Logistic", js(b, "document.getElementById('model-badge').innerText")) && grepl("McFadden", js(b, "document.getElementById('model-badge').innerText")))
 chk("AT13", "(d) weights title shows the total McFadden value", grepl("Total McFadden pseudo-R-square = [0-9.]+", js(b, "(document.querySelector('#weights_plot .gtitle')||{}).textContent || ''")))
-prof_ok <- FALSE; prof_ms <- NA_real_
+prof_ok <- FALSE; prof_ms <- NA_real_; prof_log <- character(0)
 for (attempt in 1:3) {
+  ui_wait_idle(b, 1)   # m32: do not start a retry while a late update from the previous attempt may still arrive
   p0 <- js(b, "document.getElementById('prof-pred').dataset.pred")
   t0 <- Sys.time(); js(b, sprintf("Shiny.setInputValue('pin_2', %d)", (attempt + 1) %% 2))
   for (k in 1:50) { Sys.sleep(0.025); if (!identical(js(b, "document.getElementById('prof-pred').dataset.pred"), p0)) break }
   dt <- as.numeric(Sys.time() - t0, units = "secs")
-  if (!identical(js(b, "document.getElementById('prof-pred').dataset.pred"), p0) && dt < 1) { prof_ok <- TRUE; prof_ms <- dt; break }
+  changed <- !identical(js(b, "document.getElementById('prof-pred').dataset.pred"), p0)
+  prof_log <- c(prof_log, sprintf("attempt %d: %s in %.0f ms", attempt, if (changed) "updated" else "no change", 1000 * dt))
+  cat(prof_log[length(prof_log)], "
+", sep = "")
+  if (changed && dt < 1) { prof_ok <- TRUE; prof_ms <- dt; break }
   prof_ms <- if (is.na(prof_ms)) dt else min(prof_ms, dt)
 }
-chk("AT14", "UI: changing a factor updates the prediction within 1 s", isTRUE(prof_ok), sprintf("%.0f ms", 1000 * prof_ms))
+chk("AT14", "UI: changing a factor updates the prediction within 1 s", isTRUE(prof_ok), paste(prof_log, collapse = "; "))
 ui_wait_idle(b, 2)
 chk("AT14", "profiler has a draggable (editable) current-value line per cell", js(b, "document.querySelectorAll('.prof-cell').length>0 && Array.from(document.querySelectorAll('.prof-cell .js-plotly-plot')).every(function(p){return p._fullLayout && p._fullLayout.shapes && p._fullLayout.shapes.length>0})"))
 SS(b, "desktop_6_model"); audit(b, "Tree-variables model tab")
@@ -470,8 +499,17 @@ CLAMP_JS <- "JSON.stringify((function(){ var box = document.querySelector('.tree
   return {ok: ok, wide: wide, left: b.left, right: b.right, top: b.top, bottom: b.bottom, boxL: box.left, boxR: box.right, boxT: box.top, boxB: box.bottom, moved: document.getElementById('node-1').classList.contains('moved')}; })())"
 cl <- jsj(m, CLAMP_JS)
 chk("AT27", "phone m26: a node dragged toward the edge stays inside the tree area (not clipped off-canvas)", isTRUE(cl$ok) && isTRUE(cl$moved), sprintf("node (%.0f,%.0f)-(%.0f,%.0f) box (%.0f,%.0f)-(%.0f,%.0f) wide=%s", cl$left, cl$top, cl$right, cl$bottom, cl$boxL, cl$boxT, cl$boxR, cl$boxB, cl$wide))
+SLIVER_JS <- "JSON.stringify((function(){ var box = document.querySelector('.tree-scroll').getBoundingClientRect(), edge = 12;
+  var sl = Array.from(document.querySelectorAll('.tree-root .nbox[data-node]')).map(function(el){ var r = el.getBoundingClientRect();
+    var vis = Math.max(0, Math.min(r.right, box.right) - Math.max(r.left, box.left));
+    var peekL = r.left < box.left && r.right > box.left - edge && r.right < box.left + edge;
+    var peekR = r.right > box.right && r.left < box.right + edge && r.left > box.right - edge;
+    return {id: el.getAttribute('data-node'), vis: vis, peekL: peekL, peekR: peekR}; }).filter(function(s){ return s.peekL || s.peekR || (s.vis > 0 && s.vis < edge); });
+  return {ok: sl.length === 0, n: sl.length, slivers: sl}; })())"
+slv <- jsj(m, SLIVER_JS)
+chk("AT27", "phone m33: no empty-looking sliver of a neighbour node at the tree edge after a drag", isTRUE(slv$ok), if (!is.null(slv$err)) slv$err else paste(slv$n, "slivers"))
 audit(m, "phone Tree tab (v1.2.1)")
-vshot(m, "v121_phone_dragged")
+vshot(m, "v121_phone_dragged"); vshot(m, "v122_phone_tree")
 js(m, "document.getElementById('btn_reset_layout').click(); window.scrollTo(0, 0); 1"); Sys.sleep(0.4)
 
 tab(m, "report"); SS(m, "phone_4_report")

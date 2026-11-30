@@ -304,7 +304,8 @@ try_chk("AT10", "partition graph", {
     session$setInputs(btn_split = 1); session$setInputs(btn_split = 2); session$setInputs(btn_split = 3)
     session$setInputs(leaf_sort_level = "Yes"); a <- leaf_gd()$leaf
     pj <- jsonlite::fromJSON(output$leaf_plot, simplifyVector = FALSE)
-    wl <- Filter(Negate(is.null), lapply(pj$x$attrs, function(a) a$width))
+    is_leg <- function(a) isTRUE(a$visible == "legendonly") || isTRUE(a$showlegend) && isTRUE(identical(as.numeric(unlist(a$width)), 0))
+    wl <- Filter(Negate(is.null), lapply(pj$x$attrs, function(a) if (is_leg(a)) NULL else a$width))
     ok_plot <- length(wl) >= 2 && all(vapply(wl, function(w) isTRUE(all.equal(as.numeric(unlist(w)), leaf_gd()$pct)), logical(1)))
     session$setInputs(leaf_sort_level = "No"); b <- leaf_gd()$leaf
     chk("AT10", "server: the sort-level control re-sorts the mosaic; bar widths = n share", ok_plot && length(a) >= 3 && identical(b, rev(a)), paste(paste(a, collapse = ","), "->", paste(b, collapse = ",")))

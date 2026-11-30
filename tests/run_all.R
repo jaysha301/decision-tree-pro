@@ -14,17 +14,18 @@ res <- rbind(runs, res, data.frame(at = "AT19", check = "tools/leak_check.sh pas
 title <- c(AT0 = "Test scripts complete", AT1 = "Any-Y routing", AT2 = "Type override", AT3 = "Edge-case file", AT4 = "Regression engine vs rpart", AT5 = "Classification G^2 / LogWorth",
   AT6 = "Ordinal vs nominal X", AT7 = "Interactive controls (desktop + phone)", AT8 = "Go (CV / Validation, Test untouched)", AT9 = "Partition tab", AT10 = "Reports per set",
   AT11 = "Scoring", AT12 = "Tree-variables model by Y type", AT13 = "Relative weights", AT14 = "Profiler", AT15 = "Labels and fallbacks", AT16 = "n and warnings",
-  AT17 = "Theme and UX", AT18 = "Single file", AT19 = "Public repo and leak check", AT20 = "QA sign-off", AT21 = "Three deliverables", AT22 = "Tooltips + shared glossary", AT24 = "Hierarchical regression tab (v1.1)", AT25 = "Explore data tab (v1.1)", AT26 = "Node menu, custom split and lock (v1.2)", AT27 = "Manual splits kept by Go and menu fixes (v1.2.1)")
+  AT17 = "Theme and UX", AT18 = "Single file", AT19 = "Public repo and leak check", AT20 = "QA sign-off", AT21 = "Three deliverables", AT22 = "Tooltips + shared glossary", AT24 = "Hierarchical regression tab (v1.1)", AT25 = "Explore data tab (v1.1)", AT26 = "Node menu, custom split and lock (v1.2)", AT27 = "Manual splits kept by Go, menu and legend fixes (v1.2.2)")
 partial <- c(AT17 = "Lighthouse accessibility score not measured on the box.",
   AT18 = "Not run on a clean R 4.0.x install (box has R 4.5); syntax/package checks and tests 1/11/13 pass on the single file.",
   AT19 = "Local leak check only; the public repo does not exist yet (push waits for QA sign-off and the user). Current app repo untouched.")
+at_notes <- c(AT14 = "Server recompute is checked at 500 ms or less; browser round trip is checked at 1 s or less.")
 pending <- c(AT20 = "v1.0 signed off; v1.1 waits for QA review.", AT21 = "v1.0 published; v1.1 push and deploy wait for QA sign-off.")
-lines <- c("# Acceptance test results (Decision Tree Pro v1.2.1)", "", paste0("Generated ", format(Sys.time(), "%Y-%m-%d %H:%M %Z"), " by tests/run_all.R."), "",
+lines <- c("# Acceptance test results (Decision Tree Pro v1.2.2)", "", paste0("Generated ", format(Sys.time(), "%Y-%m-%d %H:%M %Z"), " by tests/run_all.R."), "",
   "| AT | Test | Status | Checks passed | Notes |", "|---|---|---|---|---|")
 for (a in names(title)) {
   r <- res[res$at == a, ]
   st <- if (a %in% names(pending)) "PENDING" else if (!nrow(r)) "NOT RUN" else if (all(r$pass)) (if (a %in% names(partial)) "PASS (local part)" else "PASS") else "FAIL"
-  note <- c(if (a %in% names(partial)) partial[[a]], if (a %in% names(pending)) pending[[a]], if (nrow(r) && !all(r$pass)) paste("Failed:", paste(r$check[!r$pass], collapse = "; ")))
+  note <- c(if (a %in% names(at_notes)) at_notes[[a]], if (a %in% names(partial)) partial[[a]], if (a %in% names(pending)) pending[[a]], if (nrow(r) && !all(r$pass)) paste("Failed:", paste(r$check[!r$pass], collapse = "; ")))
   lines <- c(lines, sprintf("| %s | %s | %s | %s | %s |", a, title[[a]], st, if (nrow(r)) sprintf("%d/%d", sum(r$pass), nrow(r)) else "-", paste(note, collapse = " ")))
 }
 lines <- c(lines, "", "## All checks", "", "| AT | Check | Result | Detail |", "|---|---|---|---|",

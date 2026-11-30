@@ -45,6 +45,7 @@ Rscript tests/run_all.R    # engine + server tests, single-file tests, headless-
 Rscript tests/run_all.R --update-docs    # same, but also refreshes docs/AT_RESULTS.md, docs/*.csv, docs/leak_check.log and screenshots/ (default output: test_output/, gitignored)
 ```
 Results: `docs/AT_RESULTS.md` (acceptance tests AT1-AT22). Screenshots: `screenshots/` (desktop 1366x768 and phone 390x844).
+Profiler timing (AT14): the server recompute is checked at 500 ms or less; the browser round trip is checked at 1 s or less.
 
 ## Before every push
 ```sh
@@ -67,6 +68,11 @@ Both tabs always use the full data (every row with a Y value), labelled "Full da
 - The leaf graph sits above the tree; pick a Focus class to highlight its Count and Rate in every node (the node mean for a continuous Y); branch widths show n.
 - Drag nodes to rearrange the picture (grip on touch screens); Reset layout restores it. The node menu is larger, resizable and movable (a bottom sheet on phones).
 - Every tab fits the screen without sideways scrolling from 375 px phones to 1920 px desktops; Fit tree scales a wide tree to its box.
+
+
+## v1.2.2: Mosaic legend and small polish
+- The mosaic legend keeps a clear colour key even when the first leaf is small (hatched): Yes stays navy and No stays grey in the swatches.
+- On a phone, a neighbour node is not left as an empty-looking sliver at the edge of the tree after you drag another node.
 
 ## Method notes
 - LogWorth = -log10(m x p), with p from the split's F test (regression) or likelihood-ratio chi-square G^2 (classification), and m the number of cuts or level groupings possible for that variable at that node. For a nominal predictor with L levels, m = 2^(L-1) - 1 (all two-group splits); above 12 levels only the L-1 cuts of the outcome-ordered levels are scored, but m stays 2^(L-1) - 1 so noise in many-level columns is not reported as significant. JMP-like, not identical to JMP.

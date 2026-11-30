@@ -102,8 +102,9 @@
   document.addEventListener("touchend", function () { if (lp) { clearTimeout(lp.timer); lp = null; } }, { passive: true });
   document.addEventListener("click", function (e) {
     var t = e.target;
-    // m24: a click that follows a menu drag or resize (often landing outside the menu) must not close it
-    if (suppressMenuClick) { e.stopPropagation(); e.preventDefault(); return; }
+    // m24/m31: a click that follows a menu drag or resize and lands outside the menu must not close it;
+    // a click inside the menu (a variable, Custom, or an action) must still run.
+    if (suppressMenuClick && !(t.closest && t.closest("#node-menu"))) { e.stopPropagation(); e.preventDefault(); return; }
     // the tap that ends a long-press must not land on the sheet that just opened under the finger
     if (Date.now() < suppressAllUntil || (suppressClick && t.closest && t.closest(".nbox"))) { e.stopPropagation(); e.preventDefault(); return; }
     var m = menuEl(), node = m && m.getAttribute("data-node");
@@ -126,7 +127,11 @@
     if (n && (e.key === "ContextMenu" || (e.shiftKey && e.key === "F10"))) { e.preventDefault(); openMenu(n); }
   });
   window.addEventListener("resize", placeMenu);
-  document.addEventListener("scroll", placeMenu, true);
+  document.addEventListener("scroll", function (e) {
+    placeMenu();
+    if (e.target && e.target.classList && e.target.classList.contains("tree-scroll")) updateScrollFade();
+  }, true);
+
   document.addEventListener("shiny:value", function (e) { if (e.name === "node_menu_ui") setTimeout(placeMenu, 30); if (e.name === "tree_html") setTimeout(placeMenu, 30); });
   document.addEventListener("DOMContentLoaded", function () {
     if (window.Shiny && Shiny.addCustomMessageHandler) {
@@ -244,11 +249,46 @@
     });
     return true;
   }
+  // After a phone drag, do not leave a 1 px sliver (or box-shadow) of a neighbour at the scroll edge:
+  // it reads as an empty box. Nudge the scroll to hide it, without pushing the grabbed node out of view.
+  function hidePhoneSlivers(grabId) {
+    if (!phoneView()) return false;
+    var box = document.querySelector(".tree-scroll"); if (!box) return false;
+    var br = box.getBoundingClientRect(), shift = 0, edge = 12;
+    Array.prototype.forEach.call(box.querySelectorAll(".tree-root .nbox[data-node]"), function (el) {
+      var r = el.getBoundingClientRect();
+      if (r.left < br.left && r.right < br.left + edge && r.right > br.left - edge) {
+        shift = Math.max(shift, Math.ceil(r.right - br.left + edge));
+      } else if (r.right > br.right && r.left > br.right - edge && r.left < br.right + edge) {
+        var s = Math.floor(r.left - br.right - edge);
+        if (shift === 0 || s < 0) shift = shift > 0 ? shift : s;
+      }
+    });
+    if (!shift) return false;
+    if (grabId) {
+      var g = document.querySelector('.tree-root .nbox[data-node="' + grabId + '"]');
+      if (g) {
+        var r = g.getBoundingClientRect();
+        if (shift > 0 && r.left - shift < br.left + 1) shift = Math.max(0, Math.floor(r.left - (br.left + 1)));
+        if (shift < 0 && r.right - shift > br.right - 1) shift = Math.min(0, Math.ceil(r.right - (br.right - 1)));
+      }
+    }
+    if (!shift) return false;
+    box.scrollLeft += shift;
+    return true;
+  }
+  function updateScrollFade() {
+    var box = document.querySelector(".tree-scroll"); if (!box) return;
+    box.classList.toggle("fade-left", box.scrollLeft > 1);
+    box.classList.toggle("fade-right", box.scrollLeft + box.clientWidth < box.scrollWidth - 1);
+  }
   function relayout() {
     applyOffsets();
     if (!ndrag) applyFit();
     var job = ndrag ? { id: ndrag.id, ov: ndrag.ov } : lastClamp;
     if (phoneView() && clampPhoneDrag(job)) applyOffsets();
+    if (phoneView() && !ndrag) hidePhoneSlivers(job && job.id);
+    updateScrollFade();
     drawEdges(); if (menuAnchor) placeMenu();
   }
   document.addEventListener("click", function (e) { if (e.target.closest && e.target.closest("#btn_fit_tree")) { fitMode = fitScale < 1 ? "off" : "on"; relayout(); } });

@@ -1,4 +1,9 @@
 # Changelog
+## 1.2.2 (2026-11-30)
+- Mosaic legend swatches are drawn from unhatched, legend-only traces, so a small (hatched) first column no longer makes every class look the same in the key.
+- After a menu resize or header drag, only a following click outside the menu is ignored; a click on a variable or action inside the menu still works.
+- On a phone, after a node is dragged, a sliver of a neighbour at the scroll edge is scrolled out of sight or faded, so it does not look like an empty box.
+- Profiler timing is stated honestly: the server recompute is checked at 500 ms or less; the browser round trip is checked at 1 s or less. The browser check waits for the server to go idle before each attempt and logs the time.
 ## 1.2.1 (2026-11-29)
 - Go keeps manual splits: a split chosen in the node menu, a custom split or Split Best on a selected node is tagged manual; Go keeps it fixed (with the path to it) and still grows below it, and says how many it kept. Manual splits are not locked.
 - Tree tab layout: the leaf graph (mosaic) now sits above the tree. A glowing "Right-click any node" hint ("Long-press any node" on a phone) pulses until the first menu open or a hover, and stays still for reduced-motion users.

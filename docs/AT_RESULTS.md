@@ -1,6 +1,6 @@
-# Acceptance test results (Decision Tree Pro v1.2.1)
+# Acceptance test results (Decision Tree Pro v1.2.2)
 
-Generated 2026-11-30 00:08 HST by tests/run_all.R.
+Generated 2026-11-30 07:03 HST by tests/run_all.R.
 
 | AT | Test | Status | Checks passed | Notes |
 |---|---|---|---|---|
@@ -18,7 +18,7 @@ Generated 2026-11-30 00:08 HST by tests/run_all.R.
 | AT11 | Scoring | PASS | 6/6 |  |
 | AT12 | Tree-variables model by Y type | PASS | 10/10 |  |
 | AT13 | Relative weights | PASS | 10/10 |  |
-| AT14 | Profiler | PASS | 11/11 |  |
+| AT14 | Profiler | PASS | 11/11 | Server recompute is checked at 500 ms or less; browser round trip is checked at 1 s or less. |
 | AT15 | Labels and fallbacks | PASS | 10/10 |  |
 | AT16 | n and warnings | PASS | 5/5 |  |
 | AT17 | Theme and UX | PASS (local part) | 9/9 | Lighthouse accessibility score not measured on the box. |
@@ -30,7 +30,7 @@ Generated 2026-11-30 00:08 HST by tests/run_all.R.
 | AT24 | Hierarchical regression tab (v1.1) | PASS | 43/43 |  |
 | AT25 | Explore data tab (v1.1) | PASS | 21/21 |  |
 | AT26 | Node menu, custom split and lock (v1.2) | PASS | 28/28 |  |
-| AT27 | Manual splits kept by Go and menu fixes (v1.2.1) | PASS | 62/62 |  |
+| AT27 | Manual splits kept by Go, menu and legend fixes (v1.2.2) | PASS | 65/65 |  |
 
 ## All checks
 
@@ -113,7 +113,7 @@ Generated 2026-11-30 00:08 HST by tests/run_all.R.
 | AT11 | penguins file returns 3 probability columns | PASS |  |
 | AT11 | regression predictions equal the leaf means | PASS |  |
 | AT14 | setting a factor, Lock, Reset, Set to row, Remember Settings (server) | PASS | TRUE TRUE TRUE TRUE TRUE TRUE |
-| AT14 | a factor change recomputes the prediction within 500 ms (server side) | PASS | 276 ms |
+| AT14 | a factor change recomputes the prediction within 500 ms (server side) | PASS | 378 ms |
 | AT10 | mosaic column widths are proportional to leaf n | PASS | 16:45 6:114 7:179 17:78 9:196 5:417 |
 | AT10 | mosaic columns sorted from highest to lowest share of the chosen class | PASS | 0.556 0.535 0.168 0.167 0.087 0.048 |
 | AT10 | the sort-level control reverses the order (No vs Yes) | PASS | 5 9 17 7 6 16 |
@@ -270,6 +270,7 @@ Generated 2026-11-30 00:08 HST by tests/run_all.R.
 | AT27 | UI S5: a menu-chosen root split survives Go (tagged manual); Go grows below it and says it kept it | PASS | StockOptionLevel; 7 splits; Go chose 7 split(s) using 5-fold CV on Training. The Test set was not used. It kept your 1 manual split fixed and grew below them. |
 | AT27 | UI S6: the n<30 badge names the set and its n (e.g. Test n<30 (21)) and matches every shown set under 30 | PASS | 15 nodes, 3 Test-only small; Test n<30 (15) / Test n<30 (21) / Test n<30 (21) |
 | AT27 | UI S7: the focus-class row in an n<30 node is grey/amber, not navy | PASS | 6 small focus cells; colour rgb(95, 107, 122) bg rgb(255, 244, 224) |
+| AT27 | UI S9: mosaic legend swatches are unhatched and use a distinct colour per class, even when the first leaf is small | PASS | ok; Yes #1F3A5F  / No #9AA0A6  |
 | AT27 | UI: focus class defaults to the event class (Yes); its Count and Rate are bold, larger and accent-coloured in every node that is not small; the mosaic sorts by it | PASS | 15 nodes; weight 700; colour rgb(31, 58, 95); size 15.2 vs 12.0; focus Yes sort Yes |
 | AT27 | UI: the tree toolbar items (Focus class, hint, legend, Reset layout, Fit tree) never overlap (1366 px) | PASS |  |
 | AT27 | UI: the focus-class picker and the mosaic sort class stay in sync both ways | PASS | No No Yes Yes |
@@ -284,8 +285,9 @@ Generated 2026-11-30 00:08 HST by tests/run_all.R.
 | AT27 | UI: dragging the menu corner resizes it | PASS | 980 -> 820 px |
 | AT27 | UI: the menu can be dragged by its header and stays where it was put | PASS | moved (120, 50) |
 | AT27 | UI m24: a click that follows a grip resize ending outside the menu does not close it | PASS | open TRUE; click (522, 512); menu (412,519)-(772,719) |
+| AT27 | UI m31: a click inside the menu still works after a resize (it is not swallowed) | PASS |  |
 | AT27 | UI m20 (1024 px): every Custom button is fully visible, no sideways scroll, no mid-word breaks | PASS | menu 980 of 1009 px; broken:  |
-| AT27 | UI (1024 px): dragging works and branches follow | PASS |  |
+| AT27 | UI (1024 px): dragging works and branches follow | PASS | ends TRUE; moved TRUE |
 | AT16 | metrics table shows N for every set | PASS |  |
 | AT10 | report shows confusion matrix, ROC and lift for each set (UI) | PASS |  |
 | AT22 | every control/metric/chart/header has a glossary tooltip - Model report tab | PASS | 46 elements checked; 0 missing  |
@@ -293,7 +295,7 @@ Generated 2026-11-30 00:08 HST by tests/run_all.R.
 | AT22 | every control/metric/chart/header has a glossary tooltip - Score tab | PASS | 49 elements checked; 0 missing  |
 | AT15 | Tab 6 names the model and the weights statistic | PASS |  |
 | AT13 | (d) weights title shows the total McFadden value | PASS |  |
-| AT14 | UI: changing a factor updates the prediction within 1 s | PASS | 488 ms |
+| AT14 | UI: changing a factor updates the prediction within 1 s | PASS | attempt 1: updated in 428 ms |
 | AT14 | profiler has a draggable (editable) current-value line per cell | PASS |  |
 | AT22 | every control/metric/chart/header has a glossary tooltip - Tree-variables model tab | PASS | 74 elements checked; 0 missing  |
 | AT24 | UI: hierarchical tab shows 'Full data, n = 1,470', 3 steps and a verdict per step | PASS | Step 1: adding JobLevel, OverTime, StockOptionLevel raises McFadden pseudo-R-square by 0.126 and is statistically significant (LR chi-square(3) = 163.46, p < 0. |
@@ -344,7 +346,8 @@ Generated 2026-11-30 00:08 HST by tests/run_all.R.
 | AT26 | phone: the node panel is a bottom sheet (full width, docked at the bottom, at most 70% of the screen) | PASS | sheet 253-844 of 844 |
 | AT27 | phone S5: a tap on a variable in the sheet splits on it; Go keeps that manual root split (tagged manual) and says so | PASS | StockOptionLevel; splits after the tap 1; menu open TRUE |
 | AT27 | phone: dragging a node by its grip (touch) moves it; branches follow; no split, no menu | PASS | moved (40, 60) |
-| AT27 | phone m26: a node dragged toward the edge stays inside the tree area (not clipped off-canvas) | PASS | node (132,380)-(332,524) box (54,344)-(336,935) wide=FALSE |
+| AT27 | phone m26: a node dragged toward the edge stays inside the tree area (not clipped off-canvas) | PASS | node (120,380)-(320,524) box (54,344)-(336,935) wide=FALSE |
+| AT27 | phone m33: no empty-looking sliver of a neighbour node at the tree edge after a drag | PASS | 0 slivers |
 | AT22 | every control/metric/chart/header has a glossary tooltip - phone Tree tab (v1.2.1) | PASS | 184 elements checked; 0 missing  |
 | AT17 | phone: one profiler cell per row | PASS |  |
 | AT22 | every control/metric/chart/header has a glossary tooltip - phone Tab 6 | PASS | 83 elements checked; 0 missing  |
