@@ -523,6 +523,90 @@ try_chk("AT25", "EDA", {
   })
 })
 
+# ---- AT26 v1.2 node menu, custom split, lock (engine and server) ----
+try_chk("AT26", "v1.2 node menu", {
+  pi <- prep_for(IBM, "Attrition"); ci <- make_ctx(pi); all_i <- seq_len(nrow(pi$data)); ev <- match("Yes", ci$ylev)
+  # custom continuous split vs a manual calculation
+  sp <- specific_split(ci, all_i, "Age", cut = 33.7); pv <- split_preview(ci, all_i, sp)
+  x <- pi$data$Age; y <- pi$data$Attrition; L <- x < 33.7
+  O <- rbind(table(factor(y[L], levels = ci$ylev)), table(factor(y[!L], levels = ci$ylev))); E <- outer(rowSums(O), colSums(O)) / sum(O)
+  g2 <- 2 * sum(ifelse(O > 0, O * log(O / E), 0)); lw <- -stats::pchisq(g2, ci$K - 1, lower.tail = FALSE, log.p = TRUE) / log(10)
+  chk("AT26", "custom continuous split (IBM Age < 33.7): child n, rates, G^2 and LogWorth equal a manual calculation", all(pv$n == rowSums(O)) && sp$nL == sum(L) &&
+      isTRUE(all.equal(pv[[paste0("Rate ", ci$ylev[ev])]], unname(O[, ev] / rowSums(O)), tolerance = 1e-12)) && isTRUE(all.equal(sp$stat, g2, tolerance = 1e-10)) && isTRUE(all.equal(sp$logworth, lw, tolerance = 1e-10)),
+      sprintf("n %d/%d; G2 %.6f vs %.6f; LogWorth %.6f vs %.6f", pv$n[1], pv$n[2], sp$stat, g2, sp$logworth, lw))
+  # custom nominal grouping vs manual
+  jl <- c("Sales Representative", "Laboratory Technician", "Human Resources"); spn <- specific_split(ci, all_i, "JobRole", left_levels = jl); pvn <- split_preview(ci, all_i, spn)
+  Ln <- as.character(pi$data$JobRole) %in% jl; On <- rbind(table(factor(y[Ln], levels = ci$ylev)), table(factor(y[!Ln], levels = ci$ylev))); En <- outer(rowSums(On), colSums(On)) / sum(On)
+  g2n <- 2 * sum(ifelse(On > 0, On * log(On / En), 0))
+  chk("AT26", "custom nominal grouping (JobRole left group of 3 levels): child n, rates and G^2 equal a manual calculation", all(pvn$n == rowSums(On)) && isTRUE(all.equal(spn$stat, g2n, tolerance = 1e-10)) &&
+      isTRUE(all.equal(pvn[[paste0("Rate ", ci$ylev[ev])]], unname(On[, ev] / rowSums(On)), tolerance = 1e-12)), sprintf("G2 %.6f vs %.6f", spn$stat, g2n))
+  # regression: custom cut vs manual SS / LogWorth and means
+  pc2 <- prep_for(D("concrete.csv"), "strength"); cc <- make_ctx(pc2); all_c <- seq_len(nrow(pc2$data)); yc <- pc2$data$strength; xc <- pc2$data$water
+  spc <- specific_split(cc, all_c, "water", cut = 180); pvc <- split_preview(cc, all_c, spc); Lc <- xc < 180
+  ssr <- sum((yc - mean(yc))^2) - sum((yc[Lc] - mean(yc[Lc]))^2) - sum((yc[!Lc] - mean(yc[!Lc]))^2); Fv <- ssr / ((sum((yc - mean(yc))^2) - ssr) / (length(yc) - 2))
+  lwc <- -stats::pf(Fv, 1, length(yc) - 2, lower.tail = FALSE, log.p = TRUE) / log(10)
+  chk("AT26", "custom regression cut (Concrete water < 180): child n, means, SS and LogWorth equal a manual calculation", all(pvc$n == c(sum(Lc), sum(!Lc))) && isTRUE(all.equal(pvc$Mean, c(mean(yc[Lc]), mean(yc[!Lc])), tolerance = 1e-12)) &&
+      isTRUE(all.equal(spc$stat, ssr, tolerance = 1e-9)) && isTRUE(all.equal(spc$logworth, lwc, tolerance = 1e-9)), sprintf("SS %.4f vs %.4f", spc$stat, ssr))
+  # menu candidates: sorted by LogWorth; a forced non-best split equals rpart with the same rule
+  mc <- menu_candidates(cc, all_c)
+  chk("AT26", "menu candidates are sorted from most to least significant (LogWorth) and show type, best split, LogWorth, SS and child n", !is.unsorted(rev(mc$table$LogWorth)) && all(c("Variable", "Type", "Best split", "LogWorth", "SS", "n_left", "n_right") %in% names(mc$table)), paste(utils::head(mc$table$Variable, 3), collapse = " > "))
+  v2 <- mc$table$Variable[3]; sp2 <- mc$splits[[v2]]; t2 <- apply_split(new_tree(cc, all_c), cc, "1", sp2)
+  ind <- goes_left(sp2, cc$X[[v2]])$left; dfr <- data.frame(y = yc, g = factor(ifelse(ind, "L", "R")))
+  rp <- rpart::rpart(y ~ g, data = dfr, method = "anova", control = rpart::rpart.control(maxdepth = 1, cp = 0, minsplit = 2, minbucket = 1, xval = 0))
+  fr <- rp$frame[rp$frame$var == "<leaf>", ]; lf <- rp$where; mL <- mean(yc[ind]); rpL <- fr$yval[abs(fr$yval - mL) < 1e-9]
+  chk("AT26", sprintf("forced non-best split (3rd candidate, %s) matches a single-split rpart on the same rule (child n, means, SS)", v2), nrow(fr) == 2 && length(rpL) == 1 &&
+      setequal(fr$n, c(t2$nodes[["2"]]$summary$n, t2$nodes[["3"]]$summary$n)) && isTRUE(all.equal(sort(fr$yval), sort(c(t2$nodes[["2"]]$summary$mean, t2$nodes[["3"]]$summary$mean)), tolerance = 1e-10)) &&
+      isTRUE(all.equal(rp$frame$dev[1] - sum(fr$dev), sp2$stat, tolerance = 1e-8)), sprintf("rpart n %s; SS %.4f vs %.4f", paste(fr$n, collapse = "/"), rp$frame$dev[1] - sum(fr$dev), sp2$stat))
+  # classification forced split vs rpart (class counts)
+  spg <- best_split_var(ci, all_i, "Gender"); tg <- apply_split(new_tree(ci, all_i), ci, "1", spg); indg <- goes_left(spg, ci$X[["Gender"]])$left
+  rpg <- rpart::rpart(y ~ g, data = data.frame(y = y, g = factor(ifelse(indg, "L", "R"))), method = "class", control = rpart::rpart.control(maxdepth = 1, cp = -1, minsplit = 2, minbucket = 1, xval = 0))
+  frg <- rpg$frame[rpg$frame$var == "<leaf>", ]; cnt_rp <- frg$yval2[, 2:(1 + ci$K)]
+  chk("AT26", "forced non-best classification split (Gender) matches a single-split rpart (class counts per child)", all(apply(cnt_rp, 1, function(r) any(vapply(c("2", "3"), function(k) all(tg$nodes[[k]]$summary$counts == r), logical(1))))), paste(apply(cnt_rp, 1, paste, collapse = "/"), collapse = " | "))
+  # validation stats follow a forced split the same way as any split
+  Pv <- make_partition(pc2$data$strength, "regression", train = 0.6, valid = 0.2, test = 0.2); trn <- which(Pv == "Training"); vld <- which(Pv == "Validation")
+  if (!length(vld)) vld <- which(Pv != "Training")
+  tv <- apply_split(new_tree(cc, trn), cc, "1", specific_split(cc, trn, "water", cut = 180)); pr <- predict_tree(tv, cc, rows = vld)
+  manual <- ifelse(xc[vld] < 180, mean(yc[trn][xc[trn] < 180]), mean(yc[trn][xc[trn] >= 180]))
+  chk("AT26", "validation/test rows follow a forced custom split exactly like any split (predictions equal the Training child means by rule)", isTRUE(all.equal(as.numeric(if (is.list(pr)) pr$pred else pr), manual, tolerance = 1e-10)))
+  # lock blocks Go (and keeps a locked node's own subtree)
+  t0 <- apply_split(new_tree(cc, trn), cc, "1", best_split_var(cc, trn, "cement")); gA <- tree_go(cc, trn, vld, current = t0)
+  t0l <- t0; t0l$nodes[["2"]]$locked <- TRUE; gB <- tree_go(cc, trn, vld, current = t0l)
+  t1 <- apply_split(t0, cc, "2", best_split_var(cc, t0$nodes[["2"]]$rows, "age")); t1$nodes[["2"]]$locked <- TRUE; gC <- tree_go(cc, trn, vld, current = t1)
+  kidsC <- descendants(gC$tree, "2")
+  chk("AT26", "lock blocks Go: a locked leaf is never split; a locked internal node keeps exactly its own subtree; Split skips frozen nodes", length(descendants(gA$tree, "2")) > 0 && is.null(gB$tree$nodes[["2"]]$split) &&
+      setequal(kidsC, c("4", "5")) && identical(gC$tree$nodes[["2"]]$split$var, "age") && node_frozen(gC$tree, "4") && is.null(leaf_best(gC$tree, cc, "4")),
+      sprintf("unlocked Go: %d nodes under 2; locked: %d; locked subtree: %s", length(descendants(gA$tree, "2")), length(descendants(gB$tree, "2")), paste(kidsC, collapse = ",")))
+  # v1.1.1 S4: a very strong, well-estimated numeric predictor is not called separated
+  set.seed(11); nn <- 3000; xs <- stats::rnorm(nn); ys <- ifelse(stats::runif(nn) < stats::plogis(-1 + 12 * xs), "yes", "no"); gs <- sample(c("a", "b", "c"), nn, TRUE)
+  tfs <- tempfile(fileext = ".csv"); utils::write.csv(data.frame(y = ys, x = xs, g = gs), tfs, row.names = FALSE); rs <- hier_fit(prep_for(tfs, "y"), list("x", "g"), event = "yes")
+  ovl <- max(xs[ys == "no"]) > min(xs[ys == "yes"])
+  chk("AT24", "S4: a 12 log-odds/SD predictor (not separated, z large) is not flagged; the warning says 'possible separation, or a very strong predictor'", ovl && !any(rs$coefs[[1]]$Unreliable) && !any(rs$coefs[[2]]$Unreliable[rs$coefs[[2]]$Term == "x"]) &&
+      (length(rs$warnings) == 0 || all(grepl("or a very strong predictor", rs$warnings[grepl("probability near 1", rs$warnings)]))), paste(rs$warnings, collapse = " | "))
+  chk("AT25", "m17: heatmap labels never show -0.00", heat_label(-0.003) == "0.00" && heat_label(0.004) == "0.00" && heat_label(-0.006) == "-0.01" && heat_label(0.5) == "0.50")
+})
+testServer(app_server, {
+  session$setInputs(sample = "ibm", load_sample = 1, lump = TRUE, criterion = "logworth", min_size = 5, max_depth = 6, min_logworth = 2, kfold = 5, threshold = 0.5)
+  session$setInputs(y_var = "Attrition", event_level = "Yes", btn_reset = 1)
+  session$setInputs(ctx_node = list(id = "1", nonce = 1)); html <- as.character(output$node_menu_ui$html)
+  mc <- menu_candidates(ctx(), rv$tree$nodes[["1"]]$rows); third <- mc$table$Variable[3]
+  chk("AT26", "server: right-click/long-press input opens the menu for that node (root) with every candidate, top first", rv$menu_node == "1" && grepl(sprintf('data-var="%s"', mc$table$Variable[1]), html, fixed = TRUE) &&
+      regexpr(sprintf('data-var="%s"', mc$table$Variable[1]), html) < regexpr(sprintf('data-var="%s"', third), html) && grepl("Show node details", html) && grepl("Prune below", html))
+  session$setInputs(menu_split = list(node = "1", var = third, nonce = 1))
+  chk("AT26", "server: clicking a non-top variable in the menu splits the node on that variable's best split", identical(rv$tree$nodes[["1"]]$split$var, third) && isTRUE(all.equal(rv$tree$nodes[["1"]]$split$stat, mc$splits[[third]]$stat)), third)
+  session$setInputs(menu_custom = list(node = "2", var = "JobRole", nonce = 1), ss_var = "JobRole")
+  session$setInputs(ss_levels = c("Sales Representative", "Human Resources")); session$setInputs(ss_toggle = list(level = "Laboratory Technician", nonce = 1)); session$setInputs(ss_apply = 1)
+  spn <- rv$tree$nodes[["2"]]$split
+  chk("AT26", "server: custom nominal split from the menu (Left/Right groups with move buttons) is applied to that node", identical(spn$var, "JobRole") && setequal(spn$left_levels, c("Sales Representative", "Human Resources", "Laboratory Technician")))
+  session$setInputs(menu_custom = list(node = "3", var = "Age", nonce = 2), ss_var = "Age"); session$setInputs(ss_cut_slider = 41.5); session$setInputs(ss_apply = 2)
+  chk("AT26", "server: custom continuous split via the draggable cut point is applied (cut 41.5)", identical(rv$tree$nodes[["3"]]$split$var, "Age") && rv$tree$nodes[["3"]]$split$cut == 41.5)
+  session$setInputs(menu_action = list(node = "2", act = "prune_below", nonce = 1))
+  chk("AT26", "server: Prune below from the menu removes the node's subtree", is.null(rv$tree$nodes[["2"]]$split) && !("4" %in% names(rv$tree$nodes)) && !is.null(rv$tree$nodes[["3"]]$split))
+  session$setInputs(menu_action = list(node = "2", act = "lock", nonce = 2)); session$setInputs(menu_split = list(node = "2", var = "Age", nonce = 2))
+  chk("AT26", "server: Lock from the menu locks the node, shows the lock icon, and blocks splitting it", isTRUE(rv$tree$nodes[["2"]]$locked) && is.null(rv$tree$nodes[["2"]]$split) && grepl("lockico", as.character(output$tree_html$html)))
+  session$setInputs(btn_go = 1)
+  chk("AT26", "server: Go after a menu lock does not grow the locked node", "2" %in% names(rv$tree$nodes) && is.null(rv$tree$nodes[["2"]]$split))
+})
+
 # ---- AT22 static glossary checks ----
 try_chk("AT22", "glossary static", {
   need <- c("logworth", "g2", "rsquare", "rmse", "auc", "lift", "mcfadden", "nagelkerke", "lmg", "dominance", "ci_band", "pi_band", "training", "test", "validation", "continuous", "binary", "nominal", "ordinal")

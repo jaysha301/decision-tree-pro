@@ -89,7 +89,7 @@ hier_fit <- function(prep, blocks, event = NULL, alpha = 0.05) {
       fl <- if (sep) separation_flags(ct, kind, full, yname, xn) else rep("", nrow(ct))
       ct$Unreliable <- nzchar(fl); ct$FlagNote <- fl
       coefs[[k]] <- ct
-      if (sep) warn <- c(warn, sprintf("Step %d: possible separation (some rows predicted with probability near 1); coefficients may be extreme.%s", k,
+      if (sep) warn <- c(warn, sprintf("Step %d: some rows are predicted with probability near 1 (possible separation, or a very strong predictor).%s", k,
         if (any(ct$Unreliable)) sprintf(" %d coefficient row(s) are flagged in the coefficient table.", sum(ct$Unreliable)) else ""))
     }
     if (sum(is.na(stats::coef(m))) > sum(is.na(stats::coef(prev)))) warn <- c(warn, sprintf("Step %d: some terms are redundant (perfectly predicted by others) and were dropped.", k))
@@ -105,7 +105,8 @@ UNSTABLE_NOTE <- "Unstable: SE inflated by separation elsewhere in the model"
 # Scale-free separation flags for a step where separation fired (intercepts are never flagged).
 # Category dummies: separated when the level, or the reference level, has a zero cell in the level x outcome-class
 #   table for the classes the coefficient compares (binary: either class; multinomial: its class or the base class).
-# Numeric terms: separated when the standardized estimate |estimate x SD(x)| > 10, or the SE is not finite.
+# Numeric terms: separated when the standardized estimate |estimate x SD(x)| > 10 together with a weak Wald statistic
+#   (|z| < 2 or standardized SE > 1), or when the SE is not finite.
 # Other rows whose standardized SE (SE x SD(x); SE for 0/1 dummies) exceeds 10 are marked unstable, not separated.
 separation_flags <- function(ct, kind, full, yname, xn) {
   out <- rep("", nrow(ct)); if (!length(xn)) return(out)
@@ -126,7 +127,9 @@ separation_flags <- function(ct, kind, full, yname, xn) {
       if (zero) out[i] <- SEPARATED_NOTE else if (!is.finite(ct$SE[i]) || ct$SE[i] > 10) out[i] <- UNSTABLE_NOTE
     } else {
       sdx <- stats::sd(x)
-      if (!is.finite(ct$SE[i]) || abs(ct$Estimate[i] * sdx) > 10) out[i] <- SEPARATED_NOTE
+      z <- ct$Estimate[i] / ct$SE[i]
+      # separation shows as a huge standardized estimate whose Wald statistic collapses; a strong, well-estimated effect is not flagged
+      if (!is.finite(ct$SE[i]) || (abs(ct$Estimate[i] * sdx) > 10 && (abs(z) < 2 || ct$SE[i] * sdx > 1))) out[i] <- SEPARATED_NOTE
       else if (ct$SE[i] * sdx > 10) out[i] <- UNSTABLE_NOTE
     }
   }

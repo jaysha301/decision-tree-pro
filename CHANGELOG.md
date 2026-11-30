@@ -1,4 +1,11 @@
 # Changelog
+## 1.2.0 (2026-11-29)
+- Tree tab node menu: right-click (desktop) or long-press (phone) any node, including the root, opens a menu anchored to it with every candidate variable sorted by LogWorth (type, best split, LogWorth, G^2 or SS, child n with n<30 flags). Clicking any variable splits on its best split.
+- Custom split per variable with a live preview of child n and rates or means: numeric cut point plus a draggable slider (continuous, ordinal) or Left/Right level groups with tap-to-move buttons (nominal).
+- Menu actions: Prune below, Lock (now also freezes everything below a locked node and keeps its subtree through Go; lock icon) and Show node details.
+- Tidy layout: the tree is the main canvas; selected-node details and the candidate table moved into a Node panel drawer (a bottom sheet on a phone). The scattered panels are gone; Split, Prune and Go are unchanged.
+- 11 new glossary entries; tests AT26 (custom-split math vs manual, forced splits vs rpart, validation routing, lock and Go, server menu actions, real right-click and long-press in the browser).
+- v1.1.1 fixes: a numeric term is called separated only when its Wald statistic is also weak (very strong, well-estimated predictors are no longer flagged), and the step warning now says "possible separation, or a very strong predictor"; heatmap cells never show -0.00; the leak check denylist matches internal names in any case; the leak-check log names the parent commit when written before a commit.
 ## 1.1.0 (2026-11-29)
 - New tab 7 Hierarchical regression (full data): unlimited editable blocks (Block 1 defaults to the tree's variables), OLS R-square / adjusted R-square / R-square change / F change with p, or logistic / multinomial McFadden change / LR test / Nagelkerke; coefficient table per step; plain-language verdicts; common complete-case sample with per-step complete cases; n<30, rows-per-term, events-per-variable, separation and redundancy warnings. Main effects only.
 - New tab 8 Explore data (full data): correlation heatmap (Pearson/Spearman, sorted/clustered, hover r and n), distributions, type-adaptive pairwise views (scatter + fit line, box/violin, mosaic + Cramer's V), missing-data summary, Cramer's V table, variable picker and row filter.

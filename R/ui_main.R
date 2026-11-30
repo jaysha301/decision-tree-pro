@@ -74,18 +74,27 @@ tab_tree <- function() {
       htmltools::tags$div(class = "action-bar",
         pbtn("btn_split", "Split", "split", "\u2442"), pbtn("btn_prune", "Prune", "prune", "\u2702"),
         pbtn("btn_go", "Go", "go", "\u25b6"),
-        sbtn("btn_undo", "Undo", "undo"), sbtn("btn_redo", "Redo", "redo"), sbtn("btn_reset", "Reset", "reset")),
-      htmltools::tags$div(class = "node-bar", shiny::uiOutput("sel_label", inline = TRUE),
-        sbtn("btn_split_here", "Split Best", "split_best"), sbtn("btn_split_specific", "Split Specific\u2026", "split_specific"),
-        sbtn("btn_prune_below", "Prune Below", "prune_below"), sbtn("btn_lock", "Lock / Unlock", "lock")),
+        sbtn("btn_undo", "Undo", "undo"), sbtn("btn_redo", "Redo", "redo"), sbtn("btn_reset", "Reset", "reset"),
+        tip(htmltools::tags$button(id = "btn_drawer", type = "button", class = "btn btn-outline-primary btn-lg-touch", `aria-controls` = "node-drawer", `aria-expanded` = "false", "Node panel"), "node_drawer")),
       shiny::uiOutput("go_status"),
+      htmltools::tags$p(class = "menu-hint", tip(htmltools::tags$span("Right-click a node (long-press on a phone) for its candidate splits, custom split, prune, lock and details. Click a node to select it."), "node_menu")),
+      gcard("Tree", "node", htmltools::tags$div(class = "tree-scroll", shiny::uiOutput("tree_html"))),
       gcard("Leaf graph", "leaf_graph", shiny::uiOutput("leaf_sort_ui"), plotly::plotlyOutput("leaf_plot", height = "360px"),
         htmltools::tags$p(class = "leaf-legend", tip(htmltools::tags$span("Column width = n"), "column_width_n"), " \u00b7 ", tip(htmltools::tags$span("Mosaic plot"), "mosaic_plot"), " \u00b7 ", tip(htmltools::tags$span("Jittered plot"), "jittered_plot"), " \u00b7 ", tip(htmltools::tags$span("Mean line"), "mean_line"), " \u00b7 * = n<30")),
-      gcard("Tree", "node", htmltools::tags$div(class = "tree-scroll", shiny::uiOutput("tree_html"))),
-      bslib::layout_columns(col_widths = c(5, 7),
-        gcard("Selected node", "rule", shiny::uiOutput("node_readout")),
-        gcard("Candidates at the selected node", "candidates", DT::DTOutput("cand_table"),
-              tip(shiny::downloadButton("dl_cand", "Candidates CSV", class = "btn-outline-primary btn-lg-touch"), "candidates")))))
+      # Node context menu (filled by the server, positioned at the node by app.js)
+      htmltools::tags$div(id = "node-menu", class = "node-menu", role = "dialog", `aria-label` = "Node menu", `aria-hidden` = "true", shiny::uiOutput("node_menu_ui")),
+      # Collapsible drawer (a bottom sheet on phones): selected-node details and the candidate table
+      htmltools::tags$aside(id = "node-drawer", class = "node-drawer", `aria-label` = "Node panel", `aria-hidden` = "true",
+        htmltools::tags$div(class = "drawer-head", htmltools::tags$span(class = "drawer-grip", `aria-hidden` = "true"),
+          shiny::uiOutput("sel_label", inline = TRUE),
+          tip(htmltools::tags$button(type = "button", class = "btn btn-outline-primary btn-sm drawer-close", `aria-label` = "Close the node panel", "\u00d7"), "node_drawer")),
+        htmltools::tags$div(class = "drawer-body",
+          htmltools::tags$div(class = "node-bar",
+            sbtn("btn_split_here", "Split Best", "split_best"), sbtn("btn_split_specific", "Custom split\u2026", "split_specific"),
+            sbtn("btn_prune_below", "Prune Below", "prune_below"), sbtn("btn_lock", "Lock / Unlock", "lock")),
+          gcard("Selected node", "rule", shiny::uiOutput("node_readout")),
+          gcard("Candidates at the selected node", "candidates", DT::DTOutput("cand_table"),
+                tip(shiny::downloadButton("dl_cand", "Candidates CSV", class = "btn-outline-primary btn-lg-touch"), "candidates"))))))
 }
 
 tab_report <- function() {
@@ -210,7 +219,7 @@ tab_help <- function() {
       htmltools::tags$ol(
         htmltools::tags$li(htmltools::tags$b("Data: "), "upload a CSV or load a sample, choose Y, and check each column's modeling type. Your type choice decides the tree: Continuous Y gives a regression tree, any other type a classification tree."),
         htmltools::tags$li(htmltools::tags$b("Partition: "), "by default 70% Training and 30% Test, stratified, seed 1. Add a Validation set if you want Go to use it."),
-        htmltools::tags$li(htmltools::tags$b("Tree: "), "Split, Prune and Go, or select a node and use Split Best, Split Specific, Prune Below or Lock. Each node shows n for Training and, in grey, the other sets."),
+        htmltools::tags$li(htmltools::tags$b("Tree: "), "Split, Prune and Go. Right-click a node (long-press on a phone) for its menu: candidate splits from most to least significant (click any to split on it), a custom split with a live preview, Prune below, Lock and node details. The Node panel button opens the selected node details and candidate table (a bottom sheet on a phone). Each node shows n for Training and, in grey, the other sets."),
         htmltools::tags$li(htmltools::tags$b("Model report: "), "every metric for Training next to Validation/Test, with n."),
         htmltools::tags$li(htmltools::tags$b("Score: "), "upload new rows and download predictions."),
         htmltools::tags$li(htmltools::tags$b("Tree-variables model: "), "a regression on the tree's variables, the relative weights and the prediction profiler."),
@@ -226,7 +235,7 @@ tab_help <- function() {
         htmltools::tags$li("Hierarchical regression: every step uses the same rows (complete cases on Y and every block variable), on the full data. Continuous Y: OLS with R-square change and the F-change test. Binary Y: logistic; 3+ classes (nominal or ordinal): multinomial; both report the McFadden change, the likelihood-ratio test and Nagelkerke. Main effects only, no interaction terms."),
         htmltools::tags$li("Explore data: Pearson or Spearman correlations use pairwise complete rows (hover shows n). Cramer's V uses the chi-square test on complete pairs."),
         htmltools::tags$li("Profiler bands: OLS has confidence and prediction bands; binary logistic has a confidence band computed on the log-odds scale; multinomial and ordinal models have no bands in v1.0.")),
-      htmltools::tags$h4("Known limitations / deferred to v1.1"),
+      htmltools::tags$h4("Known limitations"),
       htmltools::tags$ul(id = "known_limits", lapply(KNOWN_LIMITS, htmltools::tags$li)),
       htmltools::tags$h4("Privacy"),
       htmltools::tags$p("Uploaded data stays in your browser session on the server running the app and is discarded when you close it. Nothing is saved or sent elsewhere."),
@@ -270,9 +279,9 @@ KNOWN_LIMITS <- c(
   "Accepted deviation: the picture of the tree itself cannot yet be exported as PNG/SVG (every Plotly chart can, from its toolbar).",
   "Accepted deviation: missing values in a nominal predictor are not offered as their own group; they go to the better child, and the rule says (or missing, n = k).",
   "Accepted deviation: ordinal levels are reordered with up/down buttons instead of drag and drop.",
-  "Accepted deviation: node actions use tap-to-select plus an action bar instead of a right-click or long-press menu (the same on desktop and phone).",
+  "Node menu (v1.2): the custom cut point is dragged on a slider in the custom split dialog, not on the tree picture itself; Go still regrows everything except locked nodes, the path to them and their own subtrees.",
   "Accepted deviation: for a multi-class Y the profiler shows one row of cells per class.",
-  "Many-level categories are tested cautiously: for a categorical predictor with many levels, LogWorth is strongly adjusted and can miss moderate real effects, so lump levels or use Split Specific to test a grouping you expect.",
+  "Many-level categories are tested cautiously: for a categorical predictor with many levels, LogWorth is strongly adjusted and can miss moderate real effects, so lump levels or use a custom split to test a grouping you expect.",
   "Hierarchical regression: main effects only (no interaction terms); an ordinal Y with 3+ classes uses multinomial steps (the order is not used); every step uses one common complete-case sample.",
   "Explore data: one row filter at a time; the heatmap uses pairwise complete rows, so its n can differ by pair.",
   "Deferred to a later version: animation; goal seeking / optimizer; Shapley values; bootstrap intervals on the weights; calibration plot; tree step-profile in the profiler; extrapolation warning for logistic models; bands for multinomial and ordinal profilers; a Lighthouse accessibility score; a check on a clean R 4.0.x install.")

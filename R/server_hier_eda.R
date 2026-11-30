@@ -91,7 +91,7 @@ hier_eda_server <- function(input, output, session, rv, prep_ok, event_level) {
       colorscale = list(c(0, "#7A8088"), c(0.5, "#FFFFFF"), c(1, NAVY)), colorbar = list(title = list(text = if (cr$method == "pearson") "r" else "rho"), len = 0.8, thickness = 10))
     if (length(v) <= 12) { g <- expand.grid(i = seq_along(v), j = seq_along(v)); g <- g[g$i != g$j, ]; rv_ <- cr$r[cbind(g$j, g$i)]; sm_ <- cr$n[cbind(g$j, g$i)] < 30
       # one annotation per cell, each with its own luminance-based colour (a vector colour is not split by plotly)
-      ann <- lapply(seq_along(rv_), function(q) list(x = v[g$i[q]], y = v[g$j[q]], text = paste0(sprintf("%.2f", rv_[q]), if (sm_[q]) "*" else ""), showarrow = FALSE,
+      ann <- lapply(seq_along(rv_), function(q) list(x = v[g$i[q]], y = v[g$j[q]], text = paste0(heat_label(rv_[q]), if (sm_[q]) "*" else ""), showarrow = FALSE,
         xref = "x", yref = "y", font = list(size = 10, color = heat_text_color(rv_[q]))))
       p <- plotly::layout(p, annotations = ann) }
     sl_layout(p, xaxis = list(title = "", tickangle = -45, automargin = TRUE, tickfont = list(size = 10)), yaxis = list(title = "", autorange = "reversed", automargin = TRUE, tickfont = list(size = 10)), margin = list(l = 10, r = 10, t = 30, b = 10)) %>% plotly::layout(plot_bgcolor = "#EEF0F2") %>% plotly::config(displayModeBar = FALSE) })

@@ -3,7 +3,7 @@
 args <- commandArgs(TRUE); app_dir <- if (length(args)) args[1] else "."
 tag <- if (length(args) > 1) args[2] else ""
 source("tests/at_lib.R"); source("tests/ui_helpers_chromote.R")
-source("R/glossary.R")
+source("R/glossary.R"); source("R/engine.R")   # fmt_num for rule text checks
 port_free <- function(p) tryCatch({ close(serverSocket(p)); TRUE }, error = function(e) FALSE)
 port <- 8790 + sample(0:50, 1); while (!port_free(port)) port <- 8790 + sample(0:50, 1)   # never attach to a stale server
 log <- tempfile(fileext = ".log")
@@ -57,9 +57,11 @@ leaf_cols_js <- "(function(){ var el = document.getElementById('leaf_plot'); el.
 leaf_px_js <- "(function(x, f){ var el = document.getElementById('leaf_plot'), fl = el._fullLayout, r = el.getBoundingClientRect();
   return JSON.stringify({x: r.left + fl.xaxis._offset + fl.xaxis.l2p(x), y: r.top + fl.yaxis._offset + f * fl.yaxis._length}); })(%f, %f)"
 real_leaf_clicks <- function(b, label) {
+  js(b, "document.getElementById('leaf_plot').scrollIntoView({block: 'center'}); 1"); Sys.sleep(0.4)   # the whole chart on screen, clear of the fixed navbar
   cols <- jsonlite::fromJSON(js(b, leaf_cols_js)); res <- character(0); ok <- 0; tot <- 0
   for (k in seq_len(nrow(cols))) for (f in c(0.03, 0.5, 0.97)) for (xo in c(0.5, 0.15)) {
     pt <- jsonlite::fromJSON(js(b, sprintf(leaf_px_js, cols$x0[k] + xo * cols$w[k], f)))
+    b$Input$dispatchMouseEvent(type = "mouseMoved", x = pt$x, y = pt$y); Sys.sleep(0.1)   # a real pointer arrives before it clicks
     for (ty in c("mousePressed", "mouseReleased")) b$Input$dispatchMouseEvent(type = ty, x = pt$x, y = pt$y, button = "left", clickCount = 1)
     ui_wait_idle(b, 0.6)
     got <- js(b, "(document.querySelector('.nbox.sel')||{dataset:{}}).dataset.node || ''")
@@ -81,6 +83,27 @@ hier_demo <- function(b, blocks) {
   for (k in seq_along(blocks)) if (!is.null(blocks[[k]])) sel_set(b, paste0("hier_block_", k), blocks[[k]])
   click(b, "hier_fit"); ui_wait_idle(b, 2)
 }
+
+# ---- v1.2 node menu helpers: real right-click (CDP mouse) and long-press (CDP touch) on a node ----
+node_rect <- function(b, id) jsonlite::fromJSON(js(b, sprintf("(function(){ var e = document.getElementById('node-%s'); e.scrollIntoView({block: 'center', inline: 'center'}); var r = e.getBoundingClientRect(); return JSON.stringify({x: r.left + r.width / 2, y: r.top + Math.min(r.height / 2, 24), left: r.left, top: r.top, bottom: r.bottom, right: r.right}); })()", id)))
+right_click <- function(b, id) { node_rect(b, id); Sys.sleep(0.4); r <- node_rect(b, id)
+  b$Input$dispatchMouseEvent(type = "mouseMoved", x = r$x, y = r$y)
+  b$Input$dispatchMouseEvent(type = "mousePressed", x = r$x, y = r$y, button = "right", buttons = 2, clickCount = 1)
+  b$Input$dispatchMouseEvent(type = "mouseReleased", x = r$x, y = r$y, button = "right", buttons = 0, clickCount = 1); ui_wait_idle(b, 1.5); r }
+long_press <- function(m, id) { node_rect(m, id); Sys.sleep(0.4); r <- node_rect(m, id)
+  m$Input$dispatchTouchEvent(type = "touchStart", touchPoints = list(list(x = r$x, y = r$y))); Sys.sleep(0.9)
+  m$Input$dispatchTouchEvent(type = "touchEnd", touchPoints = list()); ui_wait_idle(m, 1.5); r }
+MENU_JS <- "(function(){ var m = document.getElementById('node-menu'), r = m.getBoundingClientRect(), inner = m.querySelector('.menu-inner');
+  var rows = Array.from(m.querySelectorAll('table.menu-cands tbody tr')).filter(function(t){ return t.querySelector('.menu-split'); });
+  return JSON.stringify({open: m.classList.contains('open'), node: m.getAttribute('data-node'), content_node: inner ? inner.getAttribute('data-node') : '', left: r.left, top: r.top, bottom: r.bottom, width: r.width,
+    rows: rows.length, vars: rows.map(function(t){ return t.querySelector('.menu-split').getAttribute('data-var'); }), lws: rows.map(function(t){ return parseFloat(t.cells[3].innerText); }), vw: window.innerWidth}); })()"
+menu_state <- function(b) jsonlite::fromJSON(js(b, MENU_JS))
+anchored <- function(ms, r) isTRUE(ms$open) && ((ms$top >= r$bottom - 1 && ms$top <= r$bottom + 14) || (ms$bottom <= r$top + 1 && ms$bottom >= r$top - 14)) && ms$left <= r$right && ms$left + ms$width >= r$left && ms$left >= 0 && ms$left + ms$width <= ms$vw + 1
+vshot <- function(b, name) { img <- b$Page$captureScreenshot(format = "png"); writeBin(jsonlite::base64_dec(img$data), file.path(SHOT_DIR, paste0(tag, name, ".png"))) }
+wait_for <- function(b, cond, secs = 8) { t0 <- Sys.time(); while (!isTRUE(js(b, cond)) && as.numeric(Sys.time() - t0, units = "secs") < secs) Sys.sleep(0.25); isTRUE(js(b, cond)) }
+cdp_click <- function(b, sel) { r <- jsonlite::fromJSON(js(b, sprintf("(function(){ var e = document.querySelector(%s); e.scrollIntoView({block: 'nearest'}); var r = e.getBoundingClientRect(); return JSON.stringify({x: r.left + r.width / 2, y: r.top + r.height / 2}); })()", jsonlite::toJSON(sel, auto_unbox = TRUE))))
+  b$Input$dispatchMouseEvent(type = "mouseMoved", x = r$x, y = r$y); b$Input$dispatchMouseEvent(type = "mousePressed", x = r$x, y = r$y, button = "left", buttons = 1, clickCount = 1)
+  b$Input$dispatchMouseEvent(type = "mouseReleased", x = r$x, y = r$y, button = "left", buttons = 0, clickCount = 1); ui_wait_idle(b, 1.2) }
 
 # ---------------- desktop ----------------
 b <- ui_open(url, 1366, 768)
@@ -107,6 +130,53 @@ real_leaf_clicks(b, "mosaic"); shot_graph(b, "desktop_graph_mosaic")
 js(b, "window.scrollTo(0,0); 1")
 chk("AT16", "every node shows its n; nodes under 30 in any set carry the n<30 badge", js(b, "Array.from(document.querySelectorAll('.nbox')).every(function(n){ var ns = Array.from(n.querySelectorAll('.nlab, .nother')).map(function(e){return parseInt(e.innerText.replace(/[^0-9]/g,''))}); var small = ns.some(function(v){return v<30}); return ns.length>0 && (!small || !!n.querySelector('.badge-small')); })"))
 SS(b, "desktop_3_tree"); audit(b, "Tree tab")
+# ---- v1.2 node menu (desktop): right-click the root, split on a non-top variable, custom splits, drawer, prune, lock ----
+click(b, "btn_reset"); js(b, "window.scrollTo(0, 0); 1")
+r1 <- right_click(b, "1"); ms <- menu_state(b)
+chk("AT26", "UI: a real right-click on the root opens the node menu anchored at that node", anchored(ms, r1) && ms$node == "1" && ms$content_node == "1", sprintf("menu at (%.0f, %.0f), node bottom %.0f, left %.0f", ms$left, ms$top, r1$bottom, r1$left))
+chk("AT26", "UI: the menu lists every candidate variable, most to least significant by LogWorth", ms$rows >= 10 && !is.unsorted(rev(ms$lws)), paste(utils::head(ms$vars, 4), collapse = " > "))
+audit(b, "node menu (open)")
+vshot(b, "v12_desktop_menu_root")
+third <- ms$vars[3]; cdp_click(b, sprintf(".menu-split[data-var='%s']", third)); ui_wait_idle(b, 1.5)
+chk("AT26", "UI: clicking a non-top variable in the menu splits the root on it (menu closes)", splits(b) == 1L && !isTRUE(menu_state(b)$open) && grepl(third, js(b, "document.querySelector('#node-2 .nedge').innerText"), fixed = TRUE), third)
+r2 <- right_click(b, "2"); js(b, "document.querySelector(\".menu-custom[data-var='Age']\").click(); 1"); ui_wait_idle(b, 2); wait_for(b, "!!document.querySelector('#ss_controls .irs-handle')")
+pv0 <- js(b, "(document.querySelector('#ss_preview_box td.prev-n')||{}).innerText||''")
+hd <- jsonlite::fromJSON(js(b, "(function(){ var h = document.querySelector('#ss_controls .irs-handle'); h.scrollIntoView({block: 'center'}); var r = h.getBoundingClientRect(); return JSON.stringify({x: r.left + r.width / 2, y: r.top + r.height / 2}); })()"))
+b$Input$dispatchMouseEvent(type = "mouseMoved", x = hd$x, y = hd$y); b$Input$dispatchMouseEvent(type = "mousePressed", x = hd$x, y = hd$y, button = "left", buttons = 1, clickCount = 1)
+for (dx in seq(10, 90, by = 10)) { b$Input$dispatchMouseEvent(type = "mouseMoved", x = hd$x + dx, y = hd$y, button = "left", buttons = 1); Sys.sleep(0.05) }
+b$Input$dispatchMouseEvent(type = "mouseReleased", x = hd$x + 90, y = hd$y, button = "left", buttons = 0, clickCount = 1); ui_wait_idle(b, 2)
+cs <- jsonlite::fromJSON(js(b, "JSON.stringify({num: parseFloat(document.getElementById('ss_cut').value), sl: parseFloat($('#ss_cut_slider').data('ionRangeSlider').result.from), n: (document.querySelector('#ss_preview_box td.prev-n')||{}).innerText||'', rule: (document.querySelector('#ss_preview_box td.rule-cell')||{}).innerText||''})"))
+chk("AT26", "UI: custom continuous split: dragging the cut point updates the numeric box and the live child-n preview", abs(cs$num - cs$sl) < 1e-6 && !identical(cs$n, pv0) && grepl(paste("Age <", fmt_num(cs$num)), cs$rule, fixed = TRUE), sprintf("cut %.3f; left n %s -> %s", cs$num, pv0, cs$n))
+audit(b, "custom split dialog (continuous)")
+vshot(b, "v12_desktop_custom_continuous")
+click(b, "ss_apply"); ui_wait_idle(b, 1.5)
+chk("AT26", "UI: Apply makes the custom continuous split at that node", splits(b) == 2L && grepl(paste("Age <", fmt_num(cs$num)), js(b, "document.querySelector('#node-4 .nedge').innerText"), fixed = TRUE), js(b, "document.querySelector('#node-4 .nedge').innerText"))
+invisible(right_click(b, "3")); js(b, "document.querySelector(\".menu-custom[data-var='JobRole']\").click(); 1"); ui_wait_idle(b, 2)
+if (!wait_for(b, "!!document.querySelector('#ss_right_list .ss-lvl') && !!document.querySelector('#ss_left_list .ss-lvl')")) message("nominal dialog state: ", js(b, "(document.querySelector('.modal-body')||{}).innerText||'no modal'"))
+g0 <- jsonlite::fromJSON(js(b, "JSON.stringify({L: document.querySelectorAll('#ss_left_list .ss-lvl').length, R: document.querySelectorAll('#ss_right_list .ss-lvl').length})"))
+cdp_click(b, "#ss_right_list .ss-lvl"); ui_wait_idle(b, 1.5)
+g1 <- jsonlite::fromJSON(js(b, "JSON.stringify({L: document.querySelectorAll('#ss_left_list .ss-lvl').length, R: document.querySelectorAll('#ss_right_list .ss-lvl').length, left: Array.from(document.querySelectorAll('#ss_left_list .ss-lvl')).map(function(e){ return e.getAttribute('data-level'); }), rule: (document.querySelector('#ss_preview_box td.rule-cell')||{}).innerText||''})"))
+chk("AT26", "UI: custom nominal split: tapping a level moves it between the Left and Right groups (touch-size buttons) and the preview follows", g1$L == g0$L + 1 && g1$R == g0$R - 1 && all(vapply(g1$left, function(l) grepl(l, g1$rule, fixed = TRUE), logical(1))) &&
+    isTRUE(js(b, "Array.from(document.querySelectorAll('.ss-lvl')).every(function(e){ return e.getBoundingClientRect().height >= 44; })")), paste(g1$left, collapse = ", "))
+audit(b, "custom split dialog (nominal)")
+vshot(b, "v12_desktop_nominal_groups")
+click(b, "ss_apply"); ui_wait_idle(b, 1.5)
+chk("AT26", "UI: Apply makes the custom nominal split at that node", splits(b) == 3L && grepl("JobRole in", js(b, "document.querySelector('#node-6 .nedge').innerText"), fixed = TRUE))
+invisible(right_click(b, "2")); cdp_click(b, ".menu-act[data-act='details']"); ui_wait_idle(b, 1.5)
+dr <- jsonlite::fromJSON(js(b, "(function(){ var d = document.getElementById('node-drawer'), r = d.getBoundingClientRect(); return JSON.stringify({open: d.classList.contains('open'), right: r.right, left: r.left, w: r.width, vw: window.innerWidth, cw: document.documentElement.clientWidth, sel: (document.querySelector('.sel-label')||{}).innerText||'', cand: document.querySelectorAll('#cand_table tbody tr').length}); })()"))
+chk("AT26", "UI: 'Show node details' opens the side drawer with the selected node and the candidate table (tree stays the main canvas)", isTRUE(dr$open) && abs(dr$right - dr$cw) < 2 && dr$w <= 420 && grepl("Node 2", dr$sel) && dr$cand > 0, sprintf("drawer %.0f-%.0f of %.0f; %s", dr$left, dr$right, dr$vw, dr$sel))
+chk("AT26", "UI: the scattered Selected node / Candidates panels are gone from the main page (they live in the drawer)", isTRUE(js(b, "!!document.querySelector('#node-drawer #node_readout') && !!document.querySelector('#node-drawer #cand_table') && !document.querySelector('.bslib-sidebar-layout > .main > .bslib-grid #cand_table')")))
+audit(b, "node drawer (open)")
+vshot(b, "v12_desktop_drawer")
+js(b, "document.querySelector('.drawer-close').click(); 1"); Sys.sleep(0.5)
+invisible(right_click(b, "2")); cdp_click(b, ".menu-act[data-act='prune_below']"); ui_wait_idle(b, 1.5)
+chk("AT26", "UI: Prune below from the menu removes that node's subtree", splits(b) == 2L && !js(b, "!!document.getElementById('node-4')"))
+invisible(right_click(b, "2")); wait_for(b, "document.querySelector('#node-menu .menu-inner') && document.querySelector('#node-menu .menu-inner').getAttribute('data-node') === '2'")
+lkm <- js(b, MENU_JS); cdp_click(b, ".menu-act[data-act='lock']"); ui_wait_idle(b, 1.5)
+lk2 <- wait_for(b, "!!document.querySelector('#node-2 .lockico')"); click(b, "btn_go"); ui_wait_idle(b, 3)
+chk("AT26", "UI: Lock from the menu shows the lock icon and Go does not grow the locked node", isTRUE(lk2) && !js(b, "!!document.getElementById('node-4')") && splits(b) >= 2L, sprintf("%d splits after Go; lock icon %s; node 4 %s; menu before lock %s", splits(b), lk2, js(b, "!!document.getElementById('node-4')"), substr(lkm, 1, 120)))
+invisible(right_click(b, "2")); cdp_click(b, ".menu-act[data-act='lock']"); ui_wait_idle(b, 1); click(b, "btn_reset"); js(b, "window.scrollTo(0, 0); 1"); click(b, "btn_go")
+
 tab(b, "report")
 chk("AT16", "metrics table shows N for every set", js(b, "Array.from(document.querySelectorAll('#metrics_table tbody tr')).some(function(r){return r.cells[0].innerText==='N' && r.cells.length>=3})"))
 chk("AT10", "report shows confusion matrix, ROC and lift for each set (UI)", js(b, "document.querySelectorAll('.conf').length>=2 && !!document.querySelector('#roc_plot .plot-container') && !!document.querySelector('#lift_plot .plot-container')"))
@@ -157,7 +227,7 @@ SS(b, "desktop_eda"); audit(b, "Explore data tab")
 tab(b, "help")
 chk("AT22", "Help tab shows the full glossary", as.integer(js(b, "document.querySelectorAll('#glossary dt[data-gloss-term]').length")) == nrow(GLOSSARY), sprintf("%s of %d terms", js(b, "document.querySelectorAll('#glossary dt[data-gloss-term]').length"), nrow(GLOSSARY)))
 tab(b, "tree"); js(b, "var e=document.getElementById('btn_go').closest('.gtip'); e._dtpTip.show(); 1"); Sys.sleep(0.6)
-chk("AT22", "a tooltip shows the glossary wording on hover (Go button)", identical(js(b, "(document.querySelector('.tooltip .tooltip-inner')||{}).innerText || ''"), gloss("go")))
+chk("AT22", "a tooltip shows the glossary wording on hover (Go button)", identical(js(b, "(function(){ var e = document.getElementById('btn_go').closest('.gtip'), id = e.getAttribute('aria-describedby'), t = id && document.getElementById(id); return ((t && t.querySelector('.tooltip-inner')) || document.querySelector('.tooltip .tooltip-inner') || {}).innerText || ''; })()"), gloss("go")))
 js(b, "document.getElementById('btn_go').closest('.gtip')._dtpTip.hide(); 1"); tab(b, "help")
 SS(b, "desktop_7_help")
 # regression sample
@@ -198,6 +268,18 @@ js(m, "Shiny.setInputValue('ss_var','Age')"); ui_wait_idle(m); js(m, "Shiny.setI
 js(m, "document.getElementById('node-2').click()"); ui_wait_idle(m); click(m, "btn_lock"); lk <- js(m, "!!document.querySelector('#node-2 .lockico')"); click(m, "btn_prune_below"); s6 <- splits(m)
 chk("AT7", "phone (390 px): Split, Prune, Undo, Redo, Split Specific, Lock, Prune Below", identical(c(s0, s1, s2, s3, s4, s5, s6), c(0L, 1L, 0L, 1L, 0L, 2L, 1L)) && isTRUE(lk), paste(s0, s1, s2, s3, s4, s5, s6, lk))
 click(m, "btn_lock"); click(m, "btn_go"); SS(m, "phone_3_tree"); audit(m, "phone Tree tab")
+# ---- v1.2 node menu (phone): long-press opens the menu at the node; details open a bottom sheet ----
+m$Emulation$setTouchEmulationEnabled(enabled = TRUE, maxTouchPoints = 1); click(m, "btn_reset"); js(m, "window.scrollTo(0, 0); 1")
+rp1 <- long_press(m, "1"); mp <- menu_state(m)
+chk("AT26", "phone: a long-press on the root opens the node menu anchored at the node, within the 390 px screen", anchored(mp, rp1) && mp$node == "1" && mp$rows >= 10, sprintf("menu at (%.0f, %.0f) w %.0f; node bottom %.0f", mp$left, mp$top, mp$width, rp1$bottom))
+audit(m, "phone node menu (open)")
+vshot(m, "v12_phone_menu")
+cdp_click(m, ".menu-act[data-act='details']"); ui_wait_idle(m, 1.5)
+sh <- jsonlite::fromJSON(js(m, "(function(){ var d = document.getElementById('node-drawer'), r = d.getBoundingClientRect(); return JSON.stringify({open: d.classList.contains('open'), bottom: r.bottom, top: r.top, w: r.width, vw: window.innerWidth, vh: window.innerHeight}); })()"))
+chk("AT26", "phone: the node panel is a bottom sheet (full width, docked at the bottom, at most 70% of the screen)", isTRUE(sh$open) && abs(sh$bottom - sh$vh) < 2 && abs(sh$w - sh$vw) < 2 && sh$top >= 0.29 * sh$vh, sprintf("sheet %.0f-%.0f of %.0f", sh$top, sh$bottom, sh$vh))
+vshot(m, "v12_phone_sheet")
+js(m, "document.querySelector('.drawer-close').click(); 1"); Sys.sleep(0.5)
+
 tab(m, "report"); SS(m, "phone_4_report")
 tab(m, "model"); ui_wait_idle(m, 4)
 chk("AT17", "phone: one profiler cell per row", js(m, "var c=document.querySelectorAll('.prof-cell'); c.length<2 || c[1].getBoundingClientRect().top >= c[0].getBoundingClientRect().bottom - 1"))

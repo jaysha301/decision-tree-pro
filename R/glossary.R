@@ -44,9 +44,9 @@ undo|Undo|Tree|Step back to the tree before the last change.
 redo|Redo|Tree|Re-apply a change you undid.
 reset|Reset|Tree|Go back to a single node with all Training rows.
 split_best|Split Best (this node)|Tree|Split the selected node using its best candidate.
-split_specific|Split Specific|Tree|Choose the variable and the cut (or the groups of categories) for the selected node yourself, with a live preview.
+split_specific|Custom split|Tree|Choose the variable and the cut point (or the Left and Right groups of categories) for the node yourself, with a live preview of the child sizes and rates or means.
 prune_below|Prune Below|Tree|Remove every split under the selected node.
-lock|Lock|Tree|Protect the selected node: Go and Split will not split it further, and Go keeps the path to it.
+lock|Lock|Tree|Protect a node: Go, Split and auto-split will not grow it or anything below it, Go keeps the path to it and its existing splits, and a lock icon shows on the node.
 node|Node|Tree|A group of rows defined by the splits above it. Click a node to select it.
 leaf|Leaf|Tree|A node with no further splits. Every row ends in exactly one leaf, which gives its prediction.
 candidates|Candidates|Tree|For the selected node, the best possible split on each predictor, ranked by LogWorth.
@@ -136,6 +136,17 @@ level|Level|Data|One category of a predictor. For a numeric predictor the row sh
 unreliable|Unreliable|Hierarchical|A coefficient row greyed out because its groups are perfectly separated; its estimate, SE and p-value should not be trusted.
 unstable_coef|Unstable: SE inflated by separation elsewhere in the model|Hierarchical|This term is not itself separated, but separation by another term makes its standard error (and so its p-value) blow up. Treat its estimate and p-value with caution.
 separated_coef|Unreliable: groups perfectly separated|Hierarchical|A category or value that perfectly sorts the rows into classes, so the model pushes its effect toward infinity. Its estimate, SE and p-value are not trustworthy; merge categories or drop the variable.
+node_menu|Node menu|Tree|Right-click a node (long-press on a phone) to open its menu: the candidate splits from most to least significant, a custom split, Prune below, Lock and the node details.
+node_drawer|Node panel|Tree|A side panel (a bottom sheet on a phone) with the selected node details, its actions and the full candidate table. Open or close it with the Node panel button.
+menu_split|Split on this variable|Tree|Splits this node on the variable at its best cut or grouping, even when it is not the top candidate.
+menu_candidates|Candidate splits|Tree|Every variable best split at this node, sorted from most to least significant by LogWorth, with the child sizes.
+show_details|Show node details|Tree|Opens the node panel with this node rule, counts and rates or mean, and its candidate table.
+cut_point|Cut point|Tree|Rows with a value below the cut go to the left child; the rest go right. For an ordered category, the left child holds levels 1 to k.
+cut_slider|Drag the cut point|Tree|Drag to move the cut point; the child sizes and rates or means update as you drag.
+left_group|Left group|Tree|Category levels that go to the left child. Tap a level to move it to the other group.
+right_group|Right group|Tree|Category levels that go to the right child. Tap a level to move it to the other group.
+move_level|Move level|Tree|Moves this level to the other child. The preview below updates at once.
+child_preview|Child preview|Tree|The two children this split would make: their rule, n (flagged when under 30) and the rate of each class or the mean.
 full_data|Full data|General|These views use every row in your file that has a Y value, not only the Training set, so n is larger than on the tree tabs.
 hier_blocks|Blocks|Hierarchical|Groups of variables entered one after another. Block 1 is the base model; each later block is added on top, so you can see what it adds beyond the earlier ones.
 hier_block|Block variables|Hierarchical|The variables entered at this step. A variable can be in only one block.

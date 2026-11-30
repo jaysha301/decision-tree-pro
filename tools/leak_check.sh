@@ -74,7 +74,7 @@ if git rev-parse --verify HEAD >/dev/null 2>&1; then
 fi
 
 # A log written before a commit describes HEAD plus the uncommitted changes that commit will contain; say so.
-dirty=$(git status --porcelain 2>/dev/null | grep -v " $LOG\$" | head -1); [ -n "$dirty" ] && dirty=" + uncommitted changes (the commit that includes this log)"
+dirty=$(git status --porcelain 2>/dev/null | grep -v " $LOG\$" | head -1)
 status=$([ $fail -eq 0 ] && echo PASS || echo FAIL)
-{ echo "Decision Tree Pro leak check: $status"; echo "date: $(date '+%Y-%m-%d %H:%M %Z')  commit: $(git rev-parse --short HEAD 2>/dev/null)$dirty"; echo "$out"; } | tee "$LOG"
+{ echo "Decision Tree Pro leak check: $status"; if [ -n "$dirty" ]; then ref="parent: $(git rev-parse --short HEAD 2>/dev/null) (checked with uncommitted changes, before the commit that includes this log)"; else ref="commit: $(git rev-parse --short HEAD 2>/dev/null)"; fi; echo "date: $(date '+%Y-%m-%d %H:%M %Z')  $ref"; echo "$out"; } | tee "$LOG"
 exit $fail

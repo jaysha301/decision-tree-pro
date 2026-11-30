@@ -368,9 +368,15 @@ prune_to_order <- function(tree, max_order) {
 }
 
 # Best eligible split for a leaf (cached on the node).
+# A node is frozen when it or any ancestor is locked: Go, Split and auto-split never grow it.
+node_frozen <- function(tree, id) {
+  a <- as.numeric(id)
+  while (a >= 1) { nd <- tree$nodes[[format(a, scientific = FALSE, trim = TRUE)]]; if (!is.null(nd) && isTRUE(nd$locked)) return(TRUE); a <- floor(a / 2) }
+  FALSE
+}
 leaf_best <- function(tree, ctx, id) {
   nd <- tree$nodes[[id]]
-  if (isTRUE(nd$locked) || nd$depth >= ctx$settings$max_depth || length(nd$rows) < 2 * ctx$settings$min_size) return(NULL)
+  if (node_frozen(tree, id) || nd$depth >= ctx$settings$max_depth || length(nd$rows) < 2 * ctx$settings$min_size) return(NULL)
   sps <- node_candidates(ctx, nd$rows)
   sps <- Filter(Negate(is.null), sps)
   if (!length(sps)) return(NULL)
@@ -477,6 +483,8 @@ skeleton_splits <- function(tree) {
   for (id in locked) {
     num <- as.numeric(id)
     while (num > 1) { num <- floor(num / 2); keep <- c(keep, format(num, scientific = FALSE, trim = TRUE)) }
+    # a locked node keeps its own split and everything below it
+    sub <- c(id, descendants(tree, id)); keep <- c(keep, sub[vapply(sub, function(i) !is.null(tree$nodes[[i]]$split), logical(1))])
   }
   keep <- unique(keep)
   keep <- keep[order(as.numeric(keep))]
@@ -613,4 +621,32 @@ leaf_graph_data <- function(tree, ctx, sort_level = NULL) {
   d$small <- d$n < 30
   rownames(d) <- NULL
   d
+}
+
+
+# ---- node menu (v1.2) --------------------------------------------------------
+# Candidate splits at a node, most to least significant by the active criterion.
+menu_candidates <- function(ctx, rows) {
+  sps <- Filter(Negate(is.null), node_candidates(ctx, rows))
+  if (!length(sps)) return(list(table = NULL, splits = list()))
+  key <- vapply(sps, function(sp) split_rank_key(ctx, sp), numeric(1))
+  sps <- sps[order(-key)]
+  tab <- data.frame(Variable = names(sps), Type = vapply(sps, function(sp) sp$xtype, ""),
+    `Best split` = vapply(sps, function(sp) split_rules(sp)$left, ""), LogWorth = vapply(sps, function(sp) sp$logworth, 0),
+    Stat = vapply(sps, function(sp) sp$stat, 0), n_left = vapply(sps, function(sp) as.numeric(sp$nL), 0), n_right = vapply(sps, function(sp) as.numeric(sp$nR), 0),
+    check.names = FALSE, stringsAsFactors = FALSE)
+  names(tab)[names(tab) == "Stat"] <- if (ctx$tree_type == "regression") "SS" else "G^2"
+  list(table = tab, splits = sps)
+}
+
+# Child summaries for a (custom) split at a node: n, and rates (classification) or mean / SD (regression).
+split_preview <- function(ctx, rows, sp) {
+  gl <- goes_left(sp, ctx$X[[sp$var]][rows])$left; r <- split_rules(sp)
+  one <- function(rr, side, rule) {
+    y <- ctx$y[rr]; out <- data.frame(Child = side, Rule = rule, n = length(rr), stringsAsFactors = FALSE)
+    if (ctx$tree_type == "regression") { out$Mean <- if (length(y)) mean(y) else NA_real_; out$SD <- if (length(y) > 1) stats::sd(y) else NA_real_ }
+    else { cnt <- tabulate(y, ctx$K); for (k in seq_len(ctx$K)) out[[paste0("Rate ", ctx$ylev[k])]] <- cnt[k] / max(1, length(y)) }
+    out
+  }
+  rbind(one(rows[gl], "Left", r$left), one(rows[!gl], "Right", r$right))
 }

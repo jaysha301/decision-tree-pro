@@ -1,6 +1,6 @@
-# Acceptance test results (Decision Tree Pro v1.1)
+# Acceptance test results (Decision Tree Pro v1.2)
 
-Generated 2026-11-29 15:49 HST by tests/run_all.R.
+Generated 2026-11-29 17:16 HST by tests/run_all.R.
 
 | AT | Test | Status | Checks passed | Notes |
 |---|---|---|---|---|
@@ -26,9 +26,10 @@ Generated 2026-11-29 15:49 HST by tests/run_all.R.
 | AT19 | Public repo and leak check | PASS (local part) | 1/1 | Local leak check only; the public repo does not exist yet (push waits for QA sign-off and the user). Current app repo untouched. |
 | AT20 | QA sign-off | PENDING | - | v1.0 signed off; v1.1 waits for QA review. |
 | AT21 | Three deliverables | PENDING | - | v1.0 published; v1.1 push and deploy wait for QA sign-off. |
-| AT22 | Tooltips + shared glossary | PASS | 20/20 |  |
-| AT24 | Hierarchical regression tab (v1.1) | PASS | 42/42 |  |
-| AT25 | Explore data tab (v1.1) | PASS | 20/20 |  |
+| AT22 | Tooltips + shared glossary | PASS | 25/25 |  |
+| AT24 | Hierarchical regression tab (v1.1) | PASS | 43/43 |  |
+| AT25 | Explore data tab (v1.1) | PASS | 21/21 |  |
+| AT26 | Node menu, custom split and lock (v1.2) | PASS | 28/28 |  |
 
 ## All checks
 
@@ -111,7 +112,7 @@ Generated 2026-11-29 15:49 HST by tests/run_all.R.
 | AT11 | penguins file returns 3 probability columns | PASS |  |
 | AT11 | regression predictions equal the leaf means | PASS |  |
 | AT14 | setting a factor, Lock, Reset, Set to row, Remember Settings (server) | PASS | TRUE TRUE TRUE TRUE TRUE TRUE |
-| AT14 | a factor change recomputes the prediction within 500 ms (server side) | PASS | 251 ms |
+| AT14 | a factor change recomputes the prediction within 500 ms (server side) | PASS | 282 ms |
 | AT10 | mosaic column widths are proportional to leaf n | PASS | 16:45 6:114 7:179 17:78 9:196 5:417 |
 | AT10 | mosaic columns sorted from highest to lowest share of the chosen class | PASS | 0.556 0.535 0.168 0.167 0.087 0.048 |
 | AT10 | the sort-level control reverses the order (No vs Yes) | PASS | 5 9 17 7 6 16 |
@@ -145,7 +146,7 @@ Generated 2026-11-29 15:49 HST by tests/run_all.R.
 | AT24 | same listwise sample at every step (complete cases on Y and all block variables); per-step complete cases shown | PASS | n used 411; complete cases 585/411 |
 | AT24 | unlimited blocks (8 here); a variable repeated in a later block is dropped with a note | PASS | 8 steps |
 | AT24 | n<30 gives the 'Very small group, results unreliable' notice | PASS |  |
-| AT24 | low events per variable gives a warning | PASS | Step 2: about 2.6 events per variable (smallest class n = 26, 10 terms); below 10, estimates may be biased. Step 2: possible separation (some rows predicted wit |
+| AT24 | low events per variable gives a warning | PASS | Step 2: about 2.6 events per variable (smallest class n = 26, 10 terms); below 10, estimates may be biased. Step 2: some rows are predicted with probability nea |
 | AT24 | no interaction terms: only main effects enter the models | PASS |  |
 | AT24 | no e-notation in any hierarchical or EDA table (steps, LR / F change, coefficients, Cramer's V, missing) | PASS |  |
 | AT24 | p shown as '< 0.001' below 0.001 and with 3 decimals otherwise; estimates with 3 significant digits | PASS | 0.003 0.002 0.577 0.006 |
@@ -180,8 +181,25 @@ Generated 2026-11-29 15:49 HST by tests/run_all.R.
 | AT24 | label reads 'Full data, n = ...' | PASS | <span class="full-data-badge gtip" data-gloss="full_data" data-bs-title="These views use every row in your file that has a Y value, not only the Training set, s |
 | AT25 | server: EDA uses the full data and labels it | PASS |  |
 | AT25 | server: filter narrows the rows and the label shows both n | PASS |  |
+| AT26 | custom continuous split (IBM Age < 33.7): child n, rates, G^2 and LogWorth equal a manual calculation | PASS | n 574/896; G2 48.397712 vs 48.397712; LogWorth 11.458453 vs 11.458453 |
+| AT26 | custom nominal grouping (JobRole left group of 3 levels): child n, rates and G^2 equal a manual calculation | PASS | G2 44.623890 vs 44.623890 |
+| AT26 | custom regression cut (Concrete water < 180): child n, means, SS and LogWorth equal a manual calculation | PASS | SS 41744.8726 vs 41744.8726 |
+| AT26 | menu candidates are sorted from most to least significant (LogWorth) and show type, best split, LogWorth, SS and child n | PASS | age > cement > water |
+| AT26 | forced non-best split (3rd candidate, water) matches a single-split rpart on the same rule (child n, means, SS) | PASS | rpart n 640/390; SS 44939.7115 vs 44939.7115 |
+| AT26 | forced non-best classification split (Gender) matches a single-split rpart (class counts per child) | PASS | 501/87 / 732/150 |
+| AT26 | validation/test rows follow a forced custom split exactly like any split (predictions equal the Training child means by rule) | PASS |  |
+| AT26 | lock blocks Go: a locked leaf is never split; a locked internal node keeps exactly its own subtree; Split skips frozen nodes | PASS | unlocked Go: 26 nodes under 2; locked: 0; locked subtree: 4,5 |
+| AT24 | S4: a 12 log-odds/SD predictor (not separated, z large) is not flagged; the warning says 'possible separation, or a very strong predictor' | PASS | Step 1: some rows are predicted with probability near 1 (possible separation, or a very strong predictor). / Step 2: some rows are predicted with probability ne |
+| AT25 | m17: heatmap labels never show -0.00 | PASS |  |
+| AT26 | server: right-click/long-press input opens the menu for that node (root) with every candidate, top first | PASS |  |
+| AT26 | server: clicking a non-top variable in the menu splits the node on that variable's best split | PASS | StockOptionLevel |
+| AT26 | server: custom nominal split from the menu (Left/Right groups with move buttons) is applied to that node | PASS |  |
+| AT26 | server: custom continuous split via the draggable cut point is applied (cut 41.5) | PASS |  |
+| AT26 | server: Prune below from the menu removes the node's subtree | PASS |  |
+| AT26 | server: Lock from the menu locks the node, shows the lock icon, and blocks splitting it | PASS |  |
+| AT26 | server: Go after a menu lock does not grow the locked node | PASS |  |
 | AT22 | glossary defines every required term | PASS |  |
-| AT22 | every tooltip key in the code and the rendered UI exists in the glossary | PASS | 90 keys in rendered UI; bad:  |
+| AT22 | every tooltip key in the code and the rendered UI exists in the glossary | PASS | 92 keys in rendered UI; bad:  |
 | AT22 | Help tab renders every glossary term with identical wording | PASS |  |
 | AT18 | single file is byte-identical to a fresh build-script run (no drift) | PASS |  |
 | AT18 | .R and .txt are identical | PASS |  |
@@ -203,7 +221,22 @@ Generated 2026-11-29 15:49 HST by tests/run_all.R.
 | AT7 | desktop: Split, Prune, Undo, Redo, Split Specific, Lock, Prune Below | PASS | 0 1 0 1 0 2 1 TRUE |
 | AT10 | real browser clicks on the mosaic select the column under the pointer (top/middle/bottom) | PASS | 18/18 correct over 3 columns  |
 | AT16 | every node shows its n; nodes under 30 in any set carry the n<30 badge | PASS |  |
-| AT22 | every control/metric/chart/header has a glossary tooltip - Tree tab | PASS | 67 elements checked; 0 missing  |
+| AT22 | every control/metric/chart/header has a glossary tooltip - Tree tab | PASS | 69 elements checked; 0 missing  |
+| AT26 | UI: a real right-click on the root opens the node menu anchored at that node | PASS | menu at (738, 448), node bottom 442, left 740 |
+| AT26 | UI: the menu lists every candidate variable, most to least significant by LogWorth | PASS | OverTime > JobLevel > StockOptionLevel > JobRole |
+| AT22 | every control/metric/chart/header has a glossary tooltip - node menu (open) | PASS | 111 elements checked; 0 missing  |
+| AT26 | UI: clicking a non-top variable in the menu splits the root on it (menu closes) | PASS | StockOptionLevel |
+| AT26 | UI: custom continuous split: dragging the cut point updates the numeric box and the live child-n preview | PASS | cut 37.740; left n 174 -> 277 |
+| AT22 | every control/metric/chart/header has a glossary tooltip - custom split dialog (continuous) | PASS | 129 elements checked; 0 missing  |
+| AT26 | UI: Apply makes the custom continuous split at that node | PASS | Age < 37.74 |
+| AT26 | UI: custom nominal split: tapping a level moves it between the Left and Right groups (touch-size buttons) and the preview follows | PASS | Healthcare Representative, Human Resources, Manager, Manufacturing Director, Research Director, Research Scientist, Sales Executive |
+| AT22 | every control/metric/chart/header has a glossary tooltip - custom split dialog (nominal) | PASS | 148 elements checked; 0 missing  |
+| AT26 | UI: Apply makes the custom nominal split at that node | PASS |  |
+| AT26 | UI: 'Show node details' opens the side drawer with the selected node and the candidate table (tree stays the main canvas) | PASS | drawer 951-1351 of 1366; Selected: Node 2 |
+| AT26 | UI: the scattered Selected node / Candidates panels are gone from the main page (they live in the drawer) | PASS |  |
+| AT22 | every control/metric/chart/header has a glossary tooltip - node drawer (open) | PASS | 139 elements checked; 0 missing  |
+| AT26 | UI: Prune below from the menu removes that node's subtree | PASS |  |
+| AT26 | UI: Lock from the menu shows the lock icon and Go does not grow the locked node | PASS | 3 splits after Go; lock icon TRUE; node 4 FALSE; menu before lock {"open":true,"node":"2","content_node":"2","left":472.421875,"top":448.390625,"bottom":760,"wi |
 | AT16 | metrics table shows N for every set | PASS |  |
 | AT10 | report shows confusion matrix, ROC and lift for each set (UI) | PASS |  |
 | AT22 | every control/metric/chart/header has a glossary tooltip - Model report tab | PASS | 46 elements checked; 0 missing  |
@@ -211,7 +244,7 @@ Generated 2026-11-29 15:49 HST by tests/run_all.R.
 | AT22 | every control/metric/chart/header has a glossary tooltip - Score tab | PASS | 49 elements checked; 0 missing  |
 | AT15 | Tab 6 names the model and the weights statistic | PASS |  |
 | AT13 | (d) weights title shows the total McFadden value | PASS |  |
-| AT14 | UI: changing a factor updates the prediction within 500 ms | PASS | 237 ms |
+| AT14 | UI: changing a factor updates the prediction within 500 ms | PASS | 447 ms |
 | AT14 | profiler has a draggable (editable) current-value line per cell | PASS |  |
 | AT22 | every control/metric/chart/header has a glossary tooltip - Tree-variables model tab | PASS | 74 elements checked; 0 missing  |
 | AT24 | UI: hierarchical tab shows 'Full data, n = 1,470', 3 steps and a verdict per step | PASS | Step 1: adding JobLevel, OverTime, StockOptionLevel raises McFadden pseudo-R-square by 0.126 and is statistically significant (LR chi-square(3) = 163.46, p < 0. |
@@ -226,7 +259,7 @@ Generated 2026-11-29 15:49 HST by tests/run_all.R.
 | AT16 | UI (S1): Explore distribution flags IBM EducationField 'Human Resources' (n = 27) with the n<30 badge and grey/amber bar | PASS | {"note":"n<30 Groups with fewer than 30 rows: Human Resources (n = 27).","badge":true,"cols":["#BFC4CA","#B26B00","#1F3A5F"]} |
 | AT25 | UI: no e-notation in the rendered missing-values and Cramer's V tables | PASS |  |
 | AT22 | every control/metric/chart/header has a glossary tooltip - Explore data tab | PASS | 36 elements checked; 0 missing  |
-| AT22 | Help tab shows the full glossary | PASS | 186 of 186 terms |
+| AT22 | Help tab shows the full glossary | PASS | 197 of 197 terms |
 | AT22 | a tooltip shows the glossary wording on hover (Go button) | PASS |  |
 | AT1 | UI badge: Concrete strength -> Regression | PASS | Regression tree · Y = strength · continuous |
 | AT10 | real browser clicks on the jittered plot select the column under the pointer (top/middle/bottom) | PASS | 24/24 correct over 4 columns  |
@@ -235,16 +268,19 @@ Generated 2026-11-29 15:49 HST by tests/run_all.R.
 | AT1 | UI badge: penguins | PASS | Classification tree · Y = species · nominal |
 | AT1 | UI badge: ibm_js | PASS | Classification tree · Y = JobSatisfaction · ordinal |
 | AT1 | UI badge: diamonds | PASS | Regression tree · Y = price · continuous |
-| AT24 | UI: warnings and notes show (common sample, separation) next to the verdicts | PASS | Step 2: possible separation (some rows predicted with probability near 1); coefficients may be extreme. 4 coefficient row(s) are flagged in the coefficient tabl |
+| AT24 | UI: warnings and notes show (common sample, separation) next to the verdicts | PASS | Step 2: some rows are predicted with probability near 1 (possible separation, or a very strong predictor). 4 coefficient row(s) are flagged in the coefficient t |
 | AT24 | UI: separation flags rows (islandTorgersen included) with the note, greyed out, and a note under the table | PASS | Chinstrap: islandDream, Chinstrap: islandTorgersen, Gentoo: islandDream, Gentoo: islandTorgersen |
 | AT24 | UI: no e-notation in the separated-step tables | PASS |  |
 | AT17 | no raw R error text on any visited tab (desktop) | PASS |  |
 | AT17 | no browser console errors (desktop) | PASS |  |
 | AT17 | phone: primary controls reachable with >= 44 px targets | PASS |  |
 | AT7 | phone (390 px): Split, Prune, Undo, Redo, Split Specific, Lock, Prune Below | PASS | 0 1 0 1 0 2 1 TRUE |
-| AT22 | every control/metric/chart/header has a glossary tooltip - phone Tree tab | PASS | 68 elements checked; 0 missing  |
+| AT22 | every control/metric/chart/header has a glossary tooltip - phone Tree tab | PASS | 70 elements checked; 0 missing  |
+| AT26 | phone: a long-press on the root opens the node menu anchored at the node, within the 390 px screen | PASS | menu at (8, 487) w 374; node bottom 481 |
+| AT22 | every control/metric/chart/header has a glossary tooltip - phone node menu (open) | PASS | 112 elements checked; 0 missing  |
+| AT26 | phone: the node panel is a bottom sheet (full width, docked at the bottom, at most 70% of the screen) | PASS | sheet 253-844 of 844 |
 | AT17 | phone: one profiler cell per row | PASS |  |
-| AT22 | every control/metric/chart/header has a glossary tooltip - phone Tab 6 | PASS | 75 elements checked; 0 missing  |
+| AT22 | every control/metric/chart/header has a glossary tooltip - phone Tab 6 | PASS | 49 elements checked; 0 missing  |
 | AT22 | every control/metric/chart/header has a glossary tooltip - phone Hierarchical tab | PASS | 31 elements checked; 0 missing  |
 | AT25 | phone: EDA charts fit the 390 px screen | PASS |  |
 | AT22 | every control/metric/chart/header has a glossary tooltip - phone EDA tab | PASS | 37 elements checked; 0 missing  |
