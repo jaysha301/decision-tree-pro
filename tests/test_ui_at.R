@@ -4,12 +4,14 @@ args <- commandArgs(TRUE); app_dir <- if (length(args)) args[1] else "."
 tag <- if (length(args) > 1) args[2] else ""
 source("tests/at_lib.R"); source("tests/ui_helpers_chromote.R")
 source("R/glossary.R")
-port <- 8790 + sample(0:50, 1)
+port_free <- function(p) tryCatch({ close(serverSocket(p)); TRUE }, error = function(e) FALSE)
+port <- 8790 + sample(0:50, 1); while (!port_free(port)) port <- 8790 + sample(0:50, 1)   # never attach to a stale server
 log <- tempfile(fileext = ".log")
 system2("Rscript", c("-e", shQuote(sprintf("shiny::runApp('%s', port=%d, launch.browser=FALSE)", app_dir, port))), wait = FALSE, stdout = log, stderr = log)
 url <- sprintf("http://localhost:%d", port)
 for (i in 1:60) { ok <- tryCatch({ suppressWarnings(readLines(url, n = 1)); TRUE }, error = function(e) FALSE); if (ok) break; Sys.sleep(0.5) }
-on.exit(system(sprintf("pkill -f 'port=%d'", port)), add = TRUE)
+# top-level on.exit() never runs under Rscript, so stop the server with a finalizer (runs at exit, also after an error) and again at the end
+stop_server <- function(...) system(sprintf("pkill -f 'port=%d,'", port)); srv_guard <- new.env(); reg.finalizer(srv_guard, stop_server, onexit = TRUE)
 SHOT_DIR <- Sys.getenv("DTP_SHOT_DIR", "test_output/screenshots"); dir.create(SHOT_DIR, showWarnings = FALSE, recursive = TRUE)
 SS <- function(b, name) shot(b, file.path(SHOT_DIR, paste0(tag, name, ".png")))
 badge <- function(b) js(b, "(document.getElementById('tree-type-badge')||{}).innerText || ''")
@@ -130,12 +132,26 @@ chk("AT24", "UI: hierarchical tab shows 'Full data, n = 1,470', 3 steps and a ve
     as.integer(js(b, "document.querySelectorAll('#hier_verdict_list li').length")) == 3 && as.integer(js(b, "document.querySelectorAll('#hier_steps tbody tr').length")) == 3,
     js(b, "(document.getElementById('hier_verdict_list')||{}).innerText||''"))
 chk("AT24", "UI: no train/full toggle and no interaction picker on the tab", isTRUE(js(b, "!document.querySelector('#hier_rows, #hier_set, [id^=hier_inter]')")))
+chk("AT24", "UI: no e-notation in the rendered steps and coefficient tables; p shown as '< 0.001' or 3 decimals", isTRUE(js(b, "(function(ids){ return ids.map(function(i){ return Array.from(document.querySelectorAll('#' + i + ' td')).map(function(c){return c.innerText}).join(' | '); }).join(' | ').match(/[0-9]e[-+]?[0-9]/i) === null; })(['hier_steps','hier_coef_table']) && Array.from(document.querySelectorAll('#hier_coef_table tbody tr')).length > 0 && Array.from(document.querySelectorAll('#hier_coef_table tbody tr')).every(function(r){ return /^(< 0\\.001|[01]\\.[0-9]{3})$/.test(r.cells[3].innerText.trim()); })")),
+    js(b, "Array.from(document.querySelectorAll('#hier_coef_table tbody tr')).map(function(r){return r.innerText.replace(/\\t/g,' ')}).join(' / ')"))
 SS(b, "desktop_hier"); audit(b, "Hierarchical regression tab")
 tab(b, "eda"); ui_wait_idle(b, 3)
 chk("AT25", "UI: EDA shows 'Full data, n = 1,470', a heatmap, a distribution, a pairwise view and the missing summary", grepl("Full data, n = 1,470", js(b, "document.getElementById('eda_n_label').innerText")) &&
     isTRUE(js(b, "['eda_cor_plot','eda_dist_plot','eda_pair_plot'].every(function(i){ return !!document.querySelector('#' + i + ' .plot-container'); }) && document.querySelectorAll('#eda_missing_table tbody tr').length > 0")))
 js(b, "Shiny.setInputValue('eda_cor_method', 'spearman'); Shiny.setInputValue('eda_cor_order', 'clustered'); 1"); ui_wait_idle(b, 2)
 chk("AT25", "UI: Spearman / clustered toggles redraw the heatmap", grepl("\\brho\\b", js(b, "Array.from(document.querySelectorAll('#eda_cor_plot text')).map(function(t){return t.textContent}).join(' ')")))
+HEAT_JS <- "(function(){ var el = document.getElementById('eda_cor_plot'); var gd = el.classList.contains('js-plotly-plot') ? el : el.querySelector('.js-plotly-plot'); var tr = gd.data[0]; var v = tr.x, n = v.length, z = tr.z; var an = gd.layout.annotations || []; var diagBlank = z.every(function(row, i){ return row[i] === null || row[i] === undefined || (typeof row[i] === 'number' && isNaN(row[i])); }); var noDiagLab = an.every(function(a){ return a.x !== a.y; }); var lum = function(r){ var e = r < 0 ? [122,128,136] : [31,58,95]; var t = Math.abs(r); var c = [0,1,2].map(function(k){ var x = (255 + (e[k]-255)*t)/255; return x <= 0.03928 ? x/12.92 : Math.pow((x+0.055)/1.055, 2.4); }); return 0.2126*c[0]+0.7152*c[1]+0.0722*c[2]; }; var dk = 0; var hv = tr.text; var hoverOk = v.every(function(a, i){ return v.every(function(b, j){ return i === j ? /same variable/.test(hv[i][j]) : /r = -?[0-9.]+ \\(n = /.test(hv[i][j]); }); }) && tr.hoverinfo === 'text'; var okCol = an.every(function(a){ var L = lum(parseFloat(a.text)); var w = 1.05/(L+0.05), d = (Math.max(L,dk)+0.05)/(Math.min(L,dk)+0.05); return ((a.font.color === '#FFFFFF') === (w >= d)) && Math.max(w, d) >= 4.5; }); var anyWhite = an.some(function(a){ return a.font.color === '#FFFFFF'; }) || !an.some(function(a){ return Math.abs(parseFloat(a.text)) >= 0.85; }); var whiteDark = an.every(function(a){ return Math.abs(parseFloat(a.text)) < 0.85 || parseFloat(a.text) < 0 || a.font.color === '#FFFFFF'; }); return JSON.stringify({n: n, labels: an.length, diagBlank: diagBlank, noDiagLab: noDiagLab, okCol: okCol, anyWhite: anyWhite, whiteDark: whiteDark, hoverOk: hoverOk}); })()"
+jsj <- function(b, code) tryCatch(jsonlite::fromJSON(js(b, code)), error = function(e) list(err = conditionMessage(e)))
+hj <- jsj(b, HEAT_JS)
+chk("AT25", "UI: heatmap diagonal is blank (no value, no label) and labels cover only off-diagonal cells", isTRUE(hj$diagBlank) && isTRUE(hj$noDiagLab) && isTRUE(hj$labels == hj$n * (hj$n - 1)), js(b, HEAT_JS))
+chk("AT25", "UI: heatmap label colour chosen by luminance (white on dark cells, black on light cells, >= 4.5:1 WCAG AA)", isTRUE(hj$okCol) && isTRUE(hj$anyWhite) && isTRUE(hj$whiteDark), js(b, HEAT_JS))
+chk("AT25", "UI: heatmap hover still shows r and n on every off-diagonal cell (diagonal says 'same variable')", isTRUE(hj$hoverOk), js(b, HEAT_JS))
+sel_set(b, "eda_dist_var", "EducationField"); ui_wait_idle(b, 2)   # through the dropdown, so the screenshot's control matches the chart
+SMB <- "JSON.stringify({note: (document.getElementById('eda_dist_small')||{}).innerText||'', badge: !!document.querySelector('#eda_dist_small .badge-small[data-gloss=small_n]'), cols: (function(){ var el = document.getElementById('eda_dist_plot'); var gd = el.classList.contains('js-plotly-plot') ? el : el.querySelector('.js-plotly-plot'); var t = gd.data[0]; var i = t.y.indexOf('Human Resources'); var j = t.y.indexOf('Life Sciences'); return [t.marker.color[i], t.marker.line.color[i], t.marker.color[j]]; })()})"
+sm <- jsj(b, SMB)
+chk("AT16", "UI (S1): Explore distribution flags IBM EducationField 'Human Resources' (n = 27) with the n<30 badge and grey/amber bar", grepl("Human Resources \\(n = 27\\)", sm$note) && isTRUE(sm$badge) &&
+    isTRUE(identical(sm$cols, c("#BFC4CA", "#B26B00", "#1F3A5F"))), js(b, SMB))
+chk("AT25", "UI: no e-notation in the rendered missing-values and Cramer's V tables", isTRUE(js(b, "(function(ids){ return ids.map(function(i){ return Array.from(document.querySelectorAll('#' + i + ' td')).map(function(c){return c.innerText}).join(' | '); }).join(' | ').match(/[0-9]e[-+]?[0-9]/i) === null; })(['eda_missing_table','eda_cramers_table']) && document.querySelectorAll('#eda_cramers_table tbody td').length > 1")))
 js(b, "document.querySelector('#eda_cor_method input[value=spearman]').click(); document.querySelector('#eda_cor_order input[value=clustered]').click(); 1"); ui_wait_idle(b, 2)
 SS(b, "desktop_eda"); audit(b, "Explore data tab")
 tab(b, "help")
@@ -158,7 +174,14 @@ for (k in c("penguins", "ibm_js", "diamonds")) { tab(b, "data"); load_sample(b, 
 tab(b, "model"); ui_wait_idle(b, 4); SS(b, "desktop_6c_model_diamonds")
 tab(b, "data"); load_sample(b, "penguins"); hier_demo(b, list("bill_len", "island"))
 chk("AT24", "UI: warnings and notes show (common sample, separation) next to the verdicts", isTRUE(js(b, "!!document.getElementById('hier_warnings') && !!document.getElementById('hier_notes')")), js(b, "(document.getElementById('hier_warnings')||{}).innerText||''"))
-SS(b, "desktop_hier_warning")
+GREY_JS <- "JSON.stringify(Array.from(document.querySelectorAll('#hier_coef_table tbody tr')).map(function(r){ var c = r.cells[r.cells.length-1].innerText.trim(); return {term: r.cells[0].innerText.trim(), note: c, color: getComputedStyle(r).color, bg: getComputedStyle(r).backgroundColor}; }))"
+gr <- jsj(b, GREY_JS); if (is.null(gr$note)) gr <- data.frame(term = character(0), note = character(0), color = character(0)); fl <- gr$note == "Unreliable: groups perfectly separated"
+chk("AT24", "UI: separation flags rows (islandTorgersen included) with the note, greyed out, and a note under the table", any(fl) && any(grepl("islandTorgersen", gr$term[fl])) && all(gr$color[fl] == "rgb(138, 144, 153)") && all(gr$color[!fl] != "rgb(138, 144, 153)") &&
+    grepl("perfectly separated", js(b, "(document.getElementById('hier_coef_note_text')||{}).innerText||''")), paste(gr$term[fl], collapse = ", "))
+chk("AT24", "UI: no e-notation in the separated-step tables", isTRUE(js(b, "(function(ids){ return ids.map(function(i){ return Array.from(document.querySelectorAll('#' + i + ' td')).map(function(c){return c.innerText}).join(' | '); }).join(' | ').match(/[0-9]e[-+]?[0-9]/i) === null; })(['hier_steps','hier_coef_table'])")))
+js(b, "document.getElementById('hier_coef_table').scrollIntoView({block: 'end'}); 1"); Sys.sleep(0.6)
+img <- b$Page$captureScreenshot(format = "png")   # the viewport, scrolled so the greyed coefficient rows are visible
+writeBin(jsonlite::base64_dec(img$data), file.path(SHOT_DIR, paste0(tag, "desktop_hier_warning.png"))); js(b, "window.scrollTo(0, 0); 1")
 chk("AT17", "no raw R error text on any visited tab (desktop)", !isTRUE(raw_err_text(b)) && !nzchar(visible_errors(b)), visible_errors(b))
 chk("AT17", "no browser console errors (desktop)", length(attr(b, "errs")$list) == 0, paste(attr(b, "errs")$list, collapse = " | "))
 b$close()
@@ -191,3 +214,4 @@ chk("AT17", "no browser console errors (phone)", length(attr(m, "errs")$list) ==
 m$close()
 write_results(file.path(Sys.getenv("DTP_TEST_OUT", "test_output"), paste0("at_ui_results", if (nzchar(tag)) paste0("_", sub("_$", "", tag)) else "", ".csv")))
 cat(sprintf("\nUI checks: %d pass, %d fail\n", sum(AT$res$pass), sum(!AT$res$pass)))
+stop_server()

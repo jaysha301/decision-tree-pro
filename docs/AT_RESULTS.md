@@ -1,9 +1,10 @@
-# Acceptance test results (Decision Tree Pro v1.0)
+# Acceptance test results (Decision Tree Pro v1.1)
 
-Generated 2026-11-29 14:15 HST by tests/run_all.R.
+Generated 2026-11-29 15:49 HST by tests/run_all.R.
 
 | AT | Test | Status | Checks passed | Notes |
 |---|---|---|---|---|
+| AT0 | Test scripts complete | PASS | 3/3 |  |
 | AT1 | Any-Y routing | PASS | 10/10 |  |
 | AT2 | Type override | PASS | 4/4 |  |
 | AT3 | Edge-case file | PASS | 8/8 |  |
@@ -19,20 +20,23 @@ Generated 2026-11-29 14:15 HST by tests/run_all.R.
 | AT13 | Relative weights | PASS | 10/10 |  |
 | AT14 | Profiler | PASS | 11/11 |  |
 | AT15 | Labels and fallbacks | PASS | 10/10 |  |
-| AT16 | n and warnings | PASS | 4/4 |  |
+| AT16 | n and warnings | PASS | 5/5 |  |
 | AT17 | Theme and UX | PASS (local part) | 9/9 | Lighthouse accessibility score not measured on the box. |
 | AT18 | Single file | PASS (local part) | 9/9 | Not run on a clean R 4.0.x install (box has R 4.5); syntax/package checks and tests 1/11/13 pass on the single file. |
 | AT19 | Public repo and leak check | PASS (local part) | 1/1 | Local leak check only; the public repo does not exist yet (push waits for QA sign-off and the user). Current app repo untouched. |
 | AT20 | QA sign-off | PENDING | - | v1.0 signed off; v1.1 waits for QA review. |
 | AT21 | Three deliverables | PENDING | - | v1.0 published; v1.1 push and deploy wait for QA sign-off. |
 | AT22 | Tooltips + shared glossary | PASS | 20/20 |  |
-| AT24 | Hierarchical regression tab (v1.1) | PASS | 24/24 |  |
-| AT25 | Explore data tab (v1.1) | PASS | 12/12 |  |
+| AT24 | Hierarchical regression tab (v1.1) | PASS | 42/42 |  |
+| AT25 | Explore data tab (v1.1) | PASS | 20/20 |  |
 
 ## All checks
 
 | AT | Check | Result | Detail |
 |---|---|---|---|
+| AT0 | tests/test_engine_at.R ran to the end (exit status 0) | PASS | exit 0 |
+| AT0 | tests/test_single_file_at.R ran to the end (exit status 0) | PASS | exit 0 |
+| AT0 | tests/test_ui_at.R ran to the end (exit status 0) | PASS | exit 0 |
 | AT1 | routing Attrition | PASS | classification tree, report has Misclassification/AUC, model Logistic |
 | AT1 | routing species | PASS | classification tree, report has Misclassification/AUC, model Multinomial |
 | AT1 | routing JobSatisfaction | PASS | classification tree, report has Misclassification/AUC, model Proportional odds |
@@ -107,7 +111,7 @@ Generated 2026-11-29 14:15 HST by tests/run_all.R.
 | AT11 | penguins file returns 3 probability columns | PASS |  |
 | AT11 | regression predictions equal the leaf means | PASS |  |
 | AT14 | setting a factor, Lock, Reset, Set to row, Remember Settings (server) | PASS | TRUE TRUE TRUE TRUE TRUE TRUE |
-| AT14 | a factor change recomputes the prediction within 500 ms (server side) | PASS | 267 ms |
+| AT14 | a factor change recomputes the prediction within 500 ms (server side) | PASS | 251 ms |
 | AT10 | mosaic column widths are proportional to leaf n | PASS | 16:45 6:114 7:179 17:78 9:196 5:417 |
 | AT10 | mosaic columns sorted from highest to lowest share of the chosen class | PASS | 0.556 0.535 0.168 0.167 0.087 0.048 |
 | AT10 | the sort-level control reverses the order (No vs Yes) | PASS | 5 9 17 7 6 16 |
@@ -133,7 +137,7 @@ Generated 2026-11-29 14:15 HST by tests/run_all.R.
 | AT24 | OLS: step-1 F change equals the overall F of the block-1 model | PASS |  |
 | AT24 | OLS: coefficient table per step equals coef(summary(lm)) | PASS |  |
 | AT24 | verdict in plain language (explains N% more, is significant) | PASS | Step 2: adding age explains 14.2% more of the variation in strength and is statistically significant (F change(1, 1026) = 265.05, p < 0.001). |
-| AT24 | OLS with category blocks (salary ~ controls, then gender): df1 = levels - 1 and F matches anova() | PASS | Step 2: adding Gender explains 0.0% more of the variation in MonthlyIncome and is not statistically significant (F change(1, 1466) = 0.06, p = 0.802). |
+| AT24 | OLS with category blocks (salary ~ controls, then gender): df1 = levels - 1 and F matches anova() | PASS | Step 2: adding Gender explains less than 0.1% more of the variation in MonthlyIncome and is not statistically significant (F change(1, 1466) = 0.06, p = 0.802). |
 | AT24 | a non-significant block is called not significant | PASS | p = 0.802 |
 | AT24 | logistic: LR chi-square, df and p match anova(glm, test = 'Chisq') | PASS | 57.6338 87.1934 46.3539 |
 | AT24 | logistic: McFadden, McFadden change and Nagelkerke match the hand formulas | PASS |  |
@@ -143,6 +147,25 @@ Generated 2026-11-29 14:15 HST by tests/run_all.R.
 | AT24 | n<30 gives the 'Very small group, results unreliable' notice | PASS |  |
 | AT24 | low events per variable gives a warning | PASS | Step 2: about 2.6 events per variable (smallest class n = 26, 10 terms); below 10, estimates may be biased. Step 2: possible separation (some rows predicted wit |
 | AT24 | no interaction terms: only main effects enter the models | PASS |  |
+| AT24 | no e-notation in any hierarchical or EDA table (steps, LR / F change, coefficients, Cramer's V, missing) | PASS |  |
+| AT24 | p shown as '< 0.001' below 0.001 and with 3 decimals otherwise; estimates with 3 significant digits | PASS | 0.003 0.002 0.577 0.006 |
+| AT24 | separation: affected coefficient rows flagged 'Unreliable: groups perfectly separated' (islandTorgersen included), intercepts never | PASS | Chinstrap: islandDream, Chinstrap: islandTorgersen, Gentoo: islandDream, Gentoo: islandTorgersen |
+| AT24 | no separation flags when separation does not fire | PASS |  |
+| AT25 | heatmap text colour by luminance: white on dark cells (navy end), black on light cells, WCAG-AA (>= 4.5:1) on every cell, both signs incl. the #7A8088 end | PASS | min contrast 4.60; r=-1 -> #000000 (5.27); r=1 -> #FFFFFF |
+| AT24 | rounding: a non-zero R-square / McFadden change is never shown as 0.0000 (shows '< 0.0001') next to a significant p | PASS | 0.3100 < 0.0001 |
+| AT24 | tiny coefficients keep 3 significant digits (signif-based), e.g. -0.00004713 -> -0.0000471; odds ratios near 1 keep digits | PASS | 0.9999700 1.0000240 |
+| AT24 | separation greying hits only the separated island dummies in penguins step 2, never bill_len; warning count equals the greyed rows | PASS | Chinstrap: islandDream, Chinstrap: islandTorgersen, Gentoo: islandDream, Gentoo: islandTorgersen |
+| AT24 | planted perfect predictor (logistic): its dummies are greyed, x1 is not; non-separated fits (IBM logistic, Concrete OLS) grey nothing | PASS | gB, gC |
+| AT24 | R1: R-square / Adj. R-square / McFadden / Nagelkerke show '< 0.0001' for non-zero values below 0.0001 (diamonds noise block), never 0.0000; tiny negative changes show 0.0000; fmt_est never prints all zeros | PASS | R2 = 1.60e-05 shown as '< 0.0001' |
+| AT24 | R1: odds ratios below 0.001 show '< 0.001' (penguins intercepts), above 1000 show '> 1000', never '0.00' | PASS | < 0.001 3.95 > 1000 0.00177 < 0.001 4.10 < 0.001 < 0.001 |
+| AT24 | R2: scale-free flag: bill_len in metres is never greyed, the island terms still are (same as in mm) | PASS | Chinstrap: islandDream, Chinstrap: islandTorgersen, Gentoo: islandDream, Gentoo: islandTorgersen |
+| AT24 | m13: planted Leak = Attrition: LeakB is 'separated'; Age and OverTimeYes (SE inflated) are 'unstable', not 'separated'; glossary entry | PASS | (Intercept)=; Age=Unstable: SE inflated by separation elsewhere in the model; OverTimeYes=Unstable: SE inflated by separation elsewhere in the model; LeakB=Unre |
+| AT24 | S3: a multiple-testing caveat appears with 3+ steps (not with 2), and in the p (change) glossary | PASS |  |
+| AT24 | m3/m5/m11: McFadden verdict says 'raises McFadden pseudo-R-square by'; coefficient glossary says association; header 'Odds ratio' | PASS | Step 2: adding JobRole raises McFadden pseudo-R-square by 0.032 and is statistically significant (LR chi-square(8) = 41.51, p < 0.001). |
+| AT24 | 'Unreliable' has a glossary entry (and the full row note too) | PASS |  |
+| AT25 | S2: the missing summary states that rows with a missing Y are excluded (edge_cases: 15 of 600) | PASS | 15 row(s) with a missing Y (churned) are not included (the file has 600 rows), so churned shows 0 missing here. |
+| AT25 | S1: Explore data flags groups with n<30 (IBM EducationField 'Human Resources', n = 27) | PASS | Groups with fewer than 30 rows: Human Resources (n = 27). |
+| AT25 | m2/m6/m7: df1 notes ordered scores; heatmap glossary says pairwise complete rows; Cramer's V labelled uncorrected | PASS |  |
 | AT25 | Pearson and Spearman heatmap values equal cor() | PASS |  |
 | AT25 | sorted order is by mean /r/ (high to low); clustered order is a permutation of the variables | PASS | strength,cement,water,age,slag |
 | AT25 | heatmap hover n is the pairwise complete count | PASS |  |
@@ -188,16 +211,22 @@ Generated 2026-11-29 14:15 HST by tests/run_all.R.
 | AT22 | every control/metric/chart/header has a glossary tooltip - Score tab | PASS | 49 elements checked; 0 missing  |
 | AT15 | Tab 6 names the model and the weights statistic | PASS |  |
 | AT13 | (d) weights title shows the total McFadden value | PASS |  |
-| AT14 | UI: changing a factor updates the prediction within 500 ms | PASS | 276 ms |
+| AT14 | UI: changing a factor updates the prediction within 500 ms | PASS | 237 ms |
 | AT14 | profiler has a draggable (editable) current-value line per cell | PASS |  |
 | AT22 | every control/metric/chart/header has a glossary tooltip - Tree-variables model tab | PASS | 74 elements checked; 0 missing  |
-| AT24 | UI: hierarchical tab shows 'Full data, n = 1,470', 3 steps and a verdict per step | PASS | Step 1: adding JobLevel, OverTime, StockOptionLevel explains 12.6% (McFadden pseudo-R-square) and is statistically significant (LR chi-square(3) = 163.46, p < 0 |
+| AT24 | UI: hierarchical tab shows 'Full data, n = 1,470', 3 steps and a verdict per step | PASS | Step 1: adding JobLevel, OverTime, StockOptionLevel raises McFadden pseudo-R-square by 0.126 and is statistically significant (LR chi-square(3) = 163.46, p < 0. |
 | AT24 | UI: no train/full toggle and no interaction picker on the tab | PASS |  |
+| AT24 | UI: no e-notation in the rendered steps and coefficient tables; p shown as '< 0.001' or 3 decimals | PASS | (Intercept) -0.471 0.268 0.079 0.625 / JobLevel -0.374 0.227 0.099 0.688 / OverTimeYes 1.43 0.153 < 0.001 4.17 / StockOptionLevel -0.531 0.102 < 0.001 0.588 / G |
 | AT22 | every control/metric/chart/header has a glossary tooltip - Hierarchical regression tab | PASS | 32 elements checked; 0 missing  |
 | AT25 | UI: EDA shows 'Full data, n = 1,470', a heatmap, a distribution, a pairwise view and the missing summary | PASS |  |
 | AT25 | UI: Spearman / clustered toggles redraw the heatmap | PASS |  |
+| AT25 | UI: heatmap diagonal is blank (no value, no label) and labels cover only off-diagonal cells | PASS | {"n":6,"labels":30,"diagBlank":true,"noDiagLab":true,"okCol":true,"anyWhite":true,"whiteDark":true,"hoverOk":true} |
+| AT25 | UI: heatmap label colour chosen by luminance (white on dark cells, black on light cells, >= 4.5:1 WCAG AA) | PASS | {"n":6,"labels":30,"diagBlank":true,"noDiagLab":true,"okCol":true,"anyWhite":true,"whiteDark":true,"hoverOk":true} |
+| AT25 | UI: heatmap hover still shows r and n on every off-diagonal cell (diagonal says 'same variable') | PASS | {"n":6,"labels":30,"diagBlank":true,"noDiagLab":true,"okCol":true,"anyWhite":true,"whiteDark":true,"hoverOk":true} |
+| AT16 | UI (S1): Explore distribution flags IBM EducationField 'Human Resources' (n = 27) with the n<30 badge and grey/amber bar | PASS | {"note":"n<30 Groups with fewer than 30 rows: Human Resources (n = 27).","badge":true,"cols":["#BFC4CA","#B26B00","#1F3A5F"]} |
+| AT25 | UI: no e-notation in the rendered missing-values and Cramer's V tables | PASS |  |
 | AT22 | every control/metric/chart/header has a glossary tooltip - Explore data tab | PASS | 36 elements checked; 0 missing  |
-| AT22 | Help tab shows the full glossary | PASS | 183 of 183 terms |
+| AT22 | Help tab shows the full glossary | PASS | 186 of 186 terms |
 | AT22 | a tooltip shows the glossary wording on hover (Go button) | PASS |  |
 | AT1 | UI badge: Concrete strength -> Regression | PASS | Regression tree · Y = strength · continuous |
 | AT10 | real browser clicks on the jittered plot select the column under the pointer (top/middle/bottom) | PASS | 24/24 correct over 4 columns  |
@@ -206,7 +235,9 @@ Generated 2026-11-29 14:15 HST by tests/run_all.R.
 | AT1 | UI badge: penguins | PASS | Classification tree · Y = species · nominal |
 | AT1 | UI badge: ibm_js | PASS | Classification tree · Y = JobSatisfaction · ordinal |
 | AT1 | UI badge: diamonds | PASS | Regression tree · Y = price · continuous |
-| AT24 | UI: warnings and notes show (common sample, separation) next to the verdicts | PASS | Step 2: possible separation (some rows predicted with probability near 1); coefficients may be extreme. |
+| AT24 | UI: warnings and notes show (common sample, separation) next to the verdicts | PASS | Step 2: possible separation (some rows predicted with probability near 1); coefficients may be extreme. 4 coefficient row(s) are flagged in the coefficient tabl |
+| AT24 | UI: separation flags rows (islandTorgersen included) with the note, greyed out, and a note under the table | PASS | Chinstrap: islandDream, Chinstrap: islandTorgersen, Gentoo: islandDream, Gentoo: islandTorgersen |
+| AT24 | UI: no e-notation in the separated-step tables | PASS |  |
 | AT17 | no raw R error text on any visited tab (desktop) | PASS |  |
 | AT17 | no browser console errors (desktop) | PASS |  |
 | AT17 | phone: primary controls reachable with >= 44 px targets | PASS |  |

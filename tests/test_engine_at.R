@@ -415,6 +415,73 @@ try_chk("AT24", "hierarchical regression", {
   chk("AT24", "no interaction terms: only main effects enter the models", !any(grepl(":", unlist(lapply(r$coefs, function(x) x$Term)))) && !any(grepl("interact", names(formals(hier_fit)))))
 })
 
+# ---- v1.1 polish: number formatting, separation flags, heatmap contrast ----
+try_chk("AT24", "v1.1 polish", {
+  enot <- function(df) any(grepl("[0-9]e[-+]?[0-9]", unlist(lapply(df, as.character)), ignore.case = TRUE))
+  pa <- prep_for(IBM, "Attrition"); ra <- hier_fit(pa, list(c("Age", "MonthlyIncome"), "JobRole"), event = "Yes")
+  pm <- prep_for(IBM, "MonthlyIncome"); rm_ <- hier_fit(pm, list(c("TotalWorkingYears", "Age"), "Gender"))
+  pp <- prep_for(D("penguins.csv"), "species"); rp <- hier_fit(pp, list("bill_len", "island"))
+  tabs <- c(list(hier_steps_display(ra), hier_steps_display(rm_), hier_steps_display(rp)), lapply(1:2, function(k) hier_coef_display(ra, k)), lapply(1:2, function(k) hier_coef_display(rm_, k)),
+            lapply(1:2, function(k) hier_coef_display(rp, k)), list(cramers_display(cramers_table(pa$data, c("Attrition", "OverTime", "JobRole", "Gender"))), missing_display(missing_summary(pa$data, names(pa$data)))))
+  chk("AT24", "no e-notation in any hierarchical or EDA table (steps, LR / F change, coefficients, Cramer's V, missing)", !any(vapply(tabs, enot, logical(1))))
+  cd <- hier_coef_display(rm_, 2); pv <- hier_coef_display(ra, 2)$p
+  chk("AT24", "p shown as '< 0.001' below 0.001 and with 3 decimals otherwise; estimates with 3 significant digits", all(grepl("^(< 0\\.001|[01]\\.[0-9]{3})$", pv)) && any(pv == "< 0.001") &&
+      fmt_est(0.00004713) == "0.0000471" && fmt_est(-1.600741) == "-1.60" && fmt_est(1234.6) == "1,235" && fmt_p(0.0004) == "< 0.001", paste(head(pv, 4), collapse = " "))
+  cp <- hier_coef_display(rp, 2); un <- rp$coefs[[2]]$Unreliable
+  chk("AT24", "separation: affected coefficient rows flagged 'Unreliable: groups perfectly separated' (islandTorgersen included), intercepts never", any(un) && !is.null(cp$Note) &&
+      all(cp$Note[un] == "Unreliable: groups perfectly separated") && any(grepl("islandTorgersen", cp$Term[un])) && !any(grepl("Intercept", cp$Term[un])), paste(cp$Term[un], collapse = ", "))
+  chk("AT24", "no separation flags when separation does not fire", is.null(hier_coef_display(ra, 2)$Note) && !any(rp$coefs[[1]]$Unreliable) && "separated_coef" %in% GLOSSARY$key)
+  rg <- seq(-1, 1, by = 0.01); tc <- vapply(rg, heat_text_color, "")
+  cr_ <- vapply(seq_along(rg), function(i) contrast_ratio(rel_lum(heat_rgb(rg[i])), if (tc[i] == "#FFFFFF") 1 else 0), numeric(1))
+  chk("AT25", "heatmap text colour by luminance: white on dark cells (navy end), black on light cells, WCAG-AA (>= 4.5:1) on every cell, both signs incl. the #7A8088 end", tc[rg == 1] == "#FFFFFF" && tc[rg == 0] == "#000000" && min(cr_) >= 4.5 && any(tc[rg < 0] == "#FFFFFF" | tc[rg < 0] == "#000000"),
+      sprintf("min contrast %.2f; r=-1 -> %s (%.2f); r=1 -> %s", min(cr_), tc[1], cr_[1], tc[length(tc)]))
+  # QA v4 follow-ups
+  stp <- hier_steps_display(list(steps = data.frame(Step = 1:2, `R-square change` = c(0.31, 0.00003), `McFadden change` = c(0.2, 0.00002), `p (change)` = c(0.0001, 0.0004), check.names = FALSE)))
+  chk("AT24", "rounding: a non-zero R-square / McFadden change is never shown as 0.0000 (shows '< 0.0001') next to a significant p", stp$`R-square change`[2] == "< 0.0001" && stp$`McFadden change`[2] == "< 0.0001" && stp$`p (change)`[2] == "< 0.001" && fmt_chg(0) == "0.0000",
+      paste(stp$`R-square change`, collapse = " "))
+  ce <- hier_coef_display(rm_, 2)
+  chk("AT24", "tiny coefficients keep 3 significant digits (signif-based), e.g. -0.00004713 -> -0.0000471; odds ratios near 1 keep digits", fmt_est(-0.00004713) == "-0.0000471" && fmt_est(0.00005671) == "0.0000567" &&
+      !any(grepl("^-?0(\\.0+)?$", c(ce$Estimate, ce$SE))) && fmt_or(0.99997) != "1.00" && fmt_or(exp(-0.00004713)) == "0.9999529" && !any(hier_coef_display(ra, 2)$`Odds ratio` %in% c("1.00", "1")), paste(fmt_or(0.99997), hier_coef_display(ra, 2)$`Odds ratio`[3]))
+  trm <- rp$coefs[[2]]$Term
+  chk("AT24", "separation greying hits only the separated island dummies in penguins step 2, never bill_len; warning count equals the greyed rows", !any(un[grepl("bill_len", trm)]) && all(un[grepl("islandTorgersen|Gentoo: islandDream", trm)]) &&
+      grepl(sprintf(" %d coefficient row", sum(un)), paste(rp$warnings, collapse = " ")), paste(trm[un], collapse = ", "))
+  set.seed(7); nn <- 240; g <- sample(c("A", "B", "C"), nn, TRUE); x1 <- rnorm(nn); yy <- ifelse(g == "A", "yes", ifelse(runif(nn) < plogis(0.5 * x1), "yes", "no"))
+  tf <- tempfile(fileext = ".csv"); utils::write.csv(data.frame(y = yy, x1 = x1, g = g), tf, row.names = FALSE)
+  pl <- prep_for(tf, "y"); rl <- hier_fit(pl, list("x1", "g"), event = "yes"); ul <- rl$coefs[[2]]$FlagNote == SEPARATED_NOTE
+  pc <- prep_for(D("concrete.csv"), "strength"); rc <- hier_fit(pc, list(c("cement", "water"), "age", c("slag", "fly_ash", "superplasticizer")))
+  chk("AT24", "planted perfect predictor (logistic): its dummies are greyed, x1 is not; non-separated fits (IBM logistic, Concrete OLS) grey nothing", any(ul) && all(grepl("^g", rl$coefs[[2]]$Term[ul])) && !ul[rl$coefs[[2]]$Term == "x1"] &&
+      is.null(hier_coef_display(ra, 1)$Note) && is.null(hier_coef_display(ra, 2)$Note) && all(vapply(1:3, function(k) is.null(hier_coef_display(rc, k)$Note), logical(1))), paste(rl$coefs[[2]]$Term[ul], collapse = ", "))
+  # R1: level columns and odds ratios never show a zero for a non-zero value
+  dd <- utils::read.csv(D("diamonds_5k.csv")); set.seed(2); z <- stats::rnorm(nrow(dd)); z <- stats::residuals(stats::lm(z ~ dd$price)); dd$noise <- z / stats::sd(z) + 0.004 * as.numeric(scale(dd$price))
+  tfd <- tempfile(fileext = ".csv"); utils::write.csv(dd, tfd, row.names = FALSE); pdn <- prep_for(tfd, "price"); rdn <- hier_fit(pdn, list("noise", "carat")); sdn <- hier_steps_display(rdn)
+  r2 <- rdn$steps$`R-square`[1]
+  chk("AT24", "R1: R-square / Adj. R-square / McFadden / Nagelkerke show '< 0.0001' for non-zero values below 0.0001 (diamonds noise block), never 0.0000; tiny negative changes show 0.0000; fmt_est never prints all zeros",
+      r2 > 0 && r2 < 5e-5 && sdn$`R-square`[1] == "< 0.0001" && sdn$`R-square change`[1] == "< 0.0001" && !any(unlist(lapply(c(list(sdn), lapply(list(ra, rp, rm_), hier_steps_display)), function(df) unlist(df[grepl("square|McFadden|Nagelkerke", names(df))]))) %in% c("0.0000", "-0.0000")) &&
+      fmt_chg(-1e-9) == "0.0000" && !grepl("^-?0(\\.0+)?$", fmt_est(1e-13)) && hier_steps_display(list(steps = data.frame(McFadden = 3e-6, Nagelkerke = 2e-6)))$McFadden == "< 0.0001",
+      sprintf("R2 = %.2e shown as '%s'", r2, sdn$`R-square`[1]))
+  orp <- cp$`Odds ratio`
+  chk("AT24", "R1: odds ratios below 0.001 show '< 0.001' (penguins intercepts), above 1000 show '> 1000', never '0.00'", all(orp[grepl("Intercept", cp$Term)] == "< 0.001") && !any(orp %in% c("0.00", "0.000", "0")) &&
+      fmt_or(0.0004) == "< 0.001" && fmt_or(2e5) == "> 1000" && fmt_or(0.0012) == "0.00120" && fmt_or(3.95) == "3.95" && fmt_or(0.99997) == "0.9999700", paste(orp, collapse = " "))
+  # R2: scale-free separation flags
+  pm2 <- pp; pm2$data$bill_len <- pm2$data$bill_len / 1000; rpm <- hier_fit(pm2, list("bill_len", "island")); fm <- rpm$coefs[[2]]
+  chk("AT24", "R2: scale-free flag: bill_len in metres is never greyed, the island terms still are (same as in mm)", !any(fm$Unreliable[grepl("bill_len", fm$Term)]) && all(fm$FlagNote[grepl("island", fm$Term)] == SEPARATED_NOTE) &&
+      identical(fm$Unreliable, rp$coefs[[2]]$Unreliable), paste(fm$Term[fm$Unreliable], collapse = ", "))
+  dl <- utils::read.csv(IBM); dl$Leak <- ifelse(dl$Attrition == "Yes", "B", "A"); tfl <- tempfile(fileext = ".csv"); utils::write.csv(dl, tfl, row.names = FALSE)
+  rlk <- hier_fit(prep_for(tfl, "Attrition"), list(c("Age", "OverTime"), "Leak"), event = "Yes"); fl2 <- stats::setNames(rlk$coefs[[2]]$FlagNote, rlk$coefs[[2]]$Term)
+  chk("AT24", "m13: planted Leak = Attrition: LeakB is 'separated'; Age and OverTimeYes (SE inflated) are 'unstable', not 'separated'; glossary entry", fl2[["LeakB"]] == SEPARATED_NOTE && fl2[["Age"]] == UNSTABLE_NOTE &&
+      fl2[["OverTimeYes"]] == UNSTABLE_NOTE && fl2[["(Intercept)"]] == "" && any(GLOSSARY$key == "unstable_coef") && grepl("3 coefficient row", paste(rlk$warnings, collapse = " ")), paste(names(fl2), fl2, sep = "=", collapse = "; "))
+  chk("AT24", "S3: a multiple-testing caveat appears with 3+ steps (not with 2), and in the p (change) glossary", MULTI_TEST_NOTE %in% rc$notes && !(MULTI_TEST_NOTE %in% ra$notes) && grepl("arise by chance", gloss("p_change")))
+  chk("AT24", "m3/m5/m11: McFadden verdict says 'raises McFadden pseudo-R-square by'; coefficient glossary says association; header 'Odds ratio'", grepl("raises McFadden pseudo-R-square by 0\\.[0-9]{3}", ra$verdicts[2]) && grepl("association", gloss("hier_coef")) &&
+      "Odds ratio" %in% names(hier_coef_display(ra, 2)) && col_key("Odds ratio") == "odds_ratio", ra$verdicts[2])
+  chk("AT24", "'Unreliable' has a glossary entry (and the full row note too)", any(GLOSSARY$term == "Unreliable") && any(GLOSSARY$term == SEPARATED_NOTE))
+  pe <- prep_for(D("edge_cases.csv"), "churned"); ml <- missing_y_line(pe$dropped_missing_y, nrow(pe$data), pe$y)
+  chk("AT25", "S2: the missing summary states that rows with a missing Y are excluded (edge_cases: 15 of 600)", pe$dropped_missing_y == 15 && grepl("^15 row\\(s\\) with a missing Y \\(churned\\) are not included \\(the file has 600 rows\\)", ml) && is.null(missing_y_line(0, 10, "y")), ml)
+  sg <- small_groups(pa$data$EducationField)
+  chk("AT25", "S1: Explore data flags groups with n<30 (IBM EducationField 'Human Resources', n = 27)", identical(as.numeric(sg[["Human Resources"]]), 27) && all(sg < 30) && grepl("Human Resources \\(n = 27\\)", small_line(sg)), small_line(sg))
+  chk("AT25", "m2/m6/m7: df1 notes ordered scores; heatmap glossary says pairwise complete rows; Cramer's V labelled uncorrected", grepl("ordered categories enter as one numeric score", gloss("df1")) && grepl("pairwise complete", gloss("corr_heatmap")) &&
+      grepl("Uncorrected", gloss("cramers_v")) && "Cramer's V (uncorrected)" %in% names(cramers_display(cramers_table(pa$data, c("OverTime", "JobRole")))))
+})
+
 # ---- AT25 EDA helpers (full data) ----
 try_chk("AT25", "EDA", {
   pc <- prep_for(D("concrete.csv"), "strength"); v <- c("strength", "cement", "water", "age", "slag")

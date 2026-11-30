@@ -4,12 +4,14 @@
 upd <- "--update-docs" %in% commandArgs(TRUE)
 OUT <- if (upd) "docs" else "test_output"; dir.create(OUT, showWarnings = FALSE)
 Sys.setenv(DTP_TEST_OUT = OUT, DTP_SHOT_DIR = if (upd) "screenshots" else "test_output/screenshots", LEAK_LOG = file.path(OUT, "leak_check.log"))
-run <- function(f) { cat("\n=====", f, "=====\n"); system2("Rscript", f) }
-run("tests/test_engine_at.R"); run("tests/test_single_file_at.R"); run("tests/test_ui_at.R")
+# Remove old result files first, so a script that stops early can never be counted with stale results.
+unlink(file.path(OUT, c("at_engine_results.csv", "at_single_file_results.csv", "at_ui_results.csv")))
+run <- function(f) { cat("\n=====", f, "=====\n"); st <- system2("Rscript", f); data.frame(at = "AT0", check = paste(f, "ran to the end (exit status 0)"), pass = identical(as.integer(st), 0L), detail = paste("exit", st)) }
+runs <- rbind(run("tests/test_engine_at.R"), run("tests/test_single_file_at.R"), run("tests/test_ui_at.R"))
 lk <- system2("bash", "tools/leak_check.sh", stdout = TRUE); lk_pass <- grepl("PASS", lk[1])
 res <- do.call(rbind, lapply(file.path(OUT, c("at_engine_results.csv", "at_single_file_results.csv", "at_ui_results.csv")), function(f) if (file.exists(f)) read.csv(f, stringsAsFactors = FALSE)))
-res <- rbind(res, data.frame(at = "AT19", check = "tools/leak_check.sh passes on the tree and the history", pass = lk_pass, detail = file.path(OUT, "leak_check.log")))
-title <- c(AT1 = "Any-Y routing", AT2 = "Type override", AT3 = "Edge-case file", AT4 = "Regression engine vs rpart", AT5 = "Classification G^2 / LogWorth",
+res <- rbind(runs, res, data.frame(at = "AT19", check = "tools/leak_check.sh passes on the tree and the history", pass = lk_pass, detail = file.path(OUT, "leak_check.log")))
+title <- c(AT0 = "Test scripts complete", AT1 = "Any-Y routing", AT2 = "Type override", AT3 = "Edge-case file", AT4 = "Regression engine vs rpart", AT5 = "Classification G^2 / LogWorth",
   AT6 = "Ordinal vs nominal X", AT7 = "Interactive controls (desktop + phone)", AT8 = "Go (CV / Validation, Test untouched)", AT9 = "Partition tab", AT10 = "Reports per set",
   AT11 = "Scoring", AT12 = "Tree-variables model by Y type", AT13 = "Relative weights", AT14 = "Profiler", AT15 = "Labels and fallbacks", AT16 = "n and warnings",
   AT17 = "Theme and UX", AT18 = "Single file", AT19 = "Public repo and leak check", AT20 = "QA sign-off", AT21 = "Three deliverables", AT22 = "Tooltips + shared glossary", AT24 = "Hierarchical regression tab (v1.1)", AT25 = "Explore data tab (v1.1)")
@@ -17,7 +19,7 @@ partial <- c(AT17 = "Lighthouse accessibility score not measured on the box.",
   AT18 = "Not run on a clean R 4.0.x install (box has R 4.5); syntax/package checks and tests 1/11/13 pass on the single file.",
   AT19 = "Local leak check only; the public repo does not exist yet (push waits for QA sign-off and the user). Current app repo untouched.")
 pending <- c(AT20 = "v1.0 signed off; v1.1 waits for QA review.", AT21 = "v1.0 published; v1.1 push and deploy wait for QA sign-off.")
-lines <- c("# Acceptance test results (Decision Tree Pro v1.0)", "", paste0("Generated ", format(Sys.time(), "%Y-%m-%d %H:%M %Z"), " by tests/run_all.R."), "",
+lines <- c("# Acceptance test results (Decision Tree Pro v1.1)", "", paste0("Generated ", format(Sys.time(), "%Y-%m-%d %H:%M %Z"), " by tests/run_all.R."), "",
   "| AT | Test | Status | Checks passed | Notes |", "|---|---|---|---|---|")
 for (a in names(title)) {
   r <- res[res$at == a, ]

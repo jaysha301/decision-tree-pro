@@ -47,3 +47,27 @@ eda_filter <- function(df, var = NULL, levels = NULL, range = NULL) {
           else if (length(levels)) !is.na(x) & as.character(x) %in% levels else rep(TRUE, length(x))
   df[keep, , drop = FALSE]
 }
+
+cramers_display <- function(ct) { ct$`Cramer's V` <- fmt_fix(ct$`Cramer's V`, 3); names(ct)[names(ct) == "Cramer's V"] <- "Cramer's V (uncorrected)"; ct$`Chi-square p` <- fmt_pv(ct$`Chi-square p`); ct$n <- fmt_n(ct$n); ct }
+missing_display <- function(ms) { ms$Missing <- fmt_n(ms$Missing); ms$`% missing` <- fmt_fix(ms$`% missing`, 1); ms$`Non-missing n` <- fmt_n(ms$`Non-missing n`); ms }
+
+# Heatmap cell colour (grey -1 .. white 0 .. navy +1) and a readable text colour chosen by luminance.
+HEAT_STOPS <- list(neg = c(122, 128, 136), mid = c(255, 255, 255), pos = c(31, 58, 95))
+heat_rgb <- function(r) { t <- abs(r); end <- if (r < 0) HEAT_STOPS$neg else HEAT_STOPS$pos; HEAT_STOPS$mid + (end - HEAT_STOPS$mid) * t }
+rel_lum <- function(rgb) { c <- rgb / 255; c <- ifelse(c <= 0.03928, c / 12.92, ((c + 0.055) / 1.055)^2.4); sum(c(0.2126, 0.7152, 0.0722) * c) }
+contrast_ratio <- function(l1, l2) (max(l1, l2) + 0.05) / (min(l1, l2) + 0.05)
+heat_text_color <- function(r) {
+  if (is.na(r)) return(NA_character_)
+  L <- rel_lum(heat_rgb(r))
+  # White or black, whichever contrasts more; with these two the worse case is still about 4.6:1 (WCAG AA).
+  if (contrast_ratio(L, 1) >= contrast_ratio(L, 0)) "#FFFFFF" else "#000000"
+}
+
+# S2: rows with a missing Y never reach the prepared data, so say so next to the missing summary.
+missing_y_line <- function(dropped, n_kept, y) {
+  if (!length(dropped) || is.na(dropped) || dropped == 0) return(NULL)
+  sprintf("%s row(s) with a missing Y (%s) are not included (the file has %s rows), so %s shows 0 missing here.", fmt_n(dropped), y, fmt_n(n_kept + dropped), y)
+}
+# S1: groups with fewer than 30 rows in a category view.
+small_groups <- function(x) { tab <- table(as.character(x[!is.na(x)])); tab[tab < 30] }
+small_line <- function(sm) if (!length(sm)) NULL else sprintf("Groups with fewer than 30 rows: %s.", paste(sprintf("%s (n = %s)", names(sm), fmt_n(as.numeric(sm))), collapse = ", "))

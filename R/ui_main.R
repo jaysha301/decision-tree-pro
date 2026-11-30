@@ -168,7 +168,7 @@ tab_hier <- function() {
         gcard("Fit by step (chart)", "hier_plot", plotly::plotlyOutput("hier_plot", height = "260px")))),
     gcard("Coefficients by step", "hier_coef",
       tinput(shiny::selectInput("hier_coef_step", lab("Step", "hier_step"), choices = NULL, width = "200px"), "hier_step"),
-      DT::DTOutput("hier_coef_table")))
+      DT::DTOutput("hier_coef_table"), shiny::uiOutput("hier_coef_note")))
 }
 
 tab_eda <- function() {
@@ -189,7 +189,7 @@ tab_eda <- function() {
         htmltools::tags$div(class = "inline-ctrls",
           tinput(shiny::selectInput("eda_dist_var", lab("Variable", "eda_dist_var"), choices = NULL, width = "220px"), "eda_dist_var"),
           tinput(shiny::radioButtons("eda_dist_type", lab("Numeric view", "dist_type"), c("Histogram" = "hist", "Density" = "density"), inline = TRUE), "dist_type")),
-        plotly::plotlyOutput("eda_dist_plot", height = "300px")),
+        plotly::plotlyOutput("eda_dist_plot", height = "300px"), shiny::uiOutput("eda_dist_note")),
       gcard("Pairwise view", "pairwise",
         htmltools::tags$div(class = "inline-ctrls",
           tinput(shiny::selectInput("eda_pair_x", lab("X", "pair_x"), choices = NULL, width = "180px"), "pair_x"),

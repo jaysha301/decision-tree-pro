@@ -107,3 +107,4 @@ table.dataTable thead th { color: var(--ink); }
 .inline-ctrls .form-group { margin-bottom: 6px; }
 .pair-stat { color: #5F6368; font-size: .85rem; margin: 6px 0 0; }
 @media (max-width: 576px) { .inline-ctrls { display: block; } .inline-ctrls .form-group, .inline-ctrls .shiny-input-container { width: 100% !important; } }
+.coef-note { color: #5F6368; font-size: .85rem; margin: 8px 0 0; }

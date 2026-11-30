@@ -133,6 +133,9 @@ scenarios|Scenarios|Profiler|Saved settings with their predictions. Download the
 separation|Separation|Model|Some rows are predicted perfectly (probability 0 or 1), so the model cannot settle on finite effects. Predictions may still be usable, but coefficients and odds ratios become extreme.
 row|Row|Data|The position of a row in the data used for modeling, counted after rows with a missing Y are dropped (1 = the first row kept).
 level|Level|Data|One category of a predictor. For a numeric predictor the row shows its average instead.
+unreliable|Unreliable|Hierarchical|A coefficient row greyed out because its groups are perfectly separated; its estimate, SE and p-value should not be trusted.
+unstable_coef|Unstable: SE inflated by separation elsewhere in the model|Hierarchical|This term is not itself separated, but separation by another term makes its standard error (and so its p-value) blow up. Treat its estimate and p-value with caution.
+separated_coef|Unreliable: groups perfectly separated|Hierarchical|A category or value that perfectly sorts the rows into classes, so the model pushes its effect toward infinity. Its estimate, SE and p-value are not trustworthy; merge categories or drop the variable.
 full_data|Full data|General|These views use every row in your file that has a Y value, not only the Training set, so n is larger than on the tree tabs.
 hier_blocks|Blocks|Hierarchical|Groups of variables entered one after another. Block 1 is the base model; each later block is added on top, so you can see what it adds beyond the earlier ones.
 hier_block|Block variables|Hierarchical|The variables entered at this step. A variable can be in only one block.
@@ -145,14 +148,14 @@ hier_steps|Model fit by step|Hierarchical|One row per step with how well the mod
 hier_plot|Fit by step chart|Hierarchical|The fit statistic after each step. The navy bar is the step shown in the coefficient table.
 hier_step|Step|Hierarchical|A model that includes Block 1 up to this block.
 hier_added|Added terms|Hierarchical|The variables that entered at this step.
-hier_coef|Coefficients by step|Hierarchical|The estimated effect of each term in the model at the chosen step.
+hier_coef|Coefficients by step|Hierarchical|The estimated association of each term with Y in the model at the chosen step (not a causal effect).
 n_used|n used|Hierarchical|The rows every step uses: those with no missing value in Y or in any block variable.
 complete_cases|Complete cases|Hierarchical|Rows with no missing value in Y or in the variables up to this step. Steps still use the smaller common set (n used) so they can be compared.
 r2_change|R-square change|Hierarchical|How much more of the variation in Y this step explains than the step before (for step 1, than no predictors).
 f_change|F change|Hierarchical|A test of whether the R-square gain is bigger than chance would give. Larger F means a more convincing gain.
-df1|df1|Hierarchical|The number of new terms added at this step (a category variable with k levels adds k-1).
+df1|df1|Hierarchical|The number of new terms added at this step (a category variable with k levels adds k-1; ordered categories enter as one numeric score).
 df2|df2|Hierarchical|The rows left over after fitting this step\'s model: n minus the number of terms minus 1.
-p_change|p (change)|Hierarchical|The chance of a gain at least this large if the new block truly added nothing. Below 0.05 is called significant here.
+p_change|p (change)|Hierarchical|The chance of a gain at least this large if the new block truly added nothing. Below 0.05 is called significant here. Each step is tested at 0.05; with many steps, some "significant" gains can arise by chance, so judge gains by the R-square change as well as p.
 mcfadden_change|McFadden change|Hierarchical|How much the McFadden pseudo-R-square rose at this step.
 lr_test|LR chi-square|Hierarchical|Likelihood-ratio test of the new block: twice the gain in log-likelihood. Larger means a more convincing gain.
 lr_df|df|Hierarchical|The number of new parameters the block added (for a multinomial model, one per term per extra class).
@@ -160,7 +163,7 @@ epv|Events per variable|Hierarchical|For a class outcome: rows in the smallest c
 eda_vars|Variables|Explore|The columns to show in the heatmap, the missing-data table and the Cramer\'s V table.
 eda_filter|Filter rows|Explore|Show only some rows: pick a column, then the categories or the number range to keep.
 eda_filter_values|Filter values|Explore|The categories, or the range of numbers, to keep.
-corr_heatmap|Correlation heatmap|Explore|How strongly each pair of numeric columns moves together, from -1 (grey: one goes up as the other goes down) to +1 (navy: they go up together). Hover for the value and n.
+corr_heatmap|Correlation heatmap|Explore|How strongly each pair of numeric columns moves together, from -1 (grey: one goes up as the other goes down) to +1 (navy: they go up together). Hover for the value and n. Each pair uses the rows where both columns have a value (pairwise complete rows), so n can differ between cells; * marks a pair with n<30.
 cor_method|Correlation method|Explore|Pearson measures straight-line association. Spearman uses ranks, so it also catches curved but steady patterns and is less affected by outliers.
 cor_order|Order|Explore|Sorted puts the most strongly related columns first. Clustered places columns that move together next to each other.
 distribution|Distribution|Explore|How the values of one column are spread: a histogram or density for numbers, bars sorted by count for categories.
@@ -170,9 +173,9 @@ pairwise|Pairwise view|Explore|Two columns together. Number by number: scatter w
 pair_x|X|Explore|The first column of the pair (horizontal axis).
 pair_y|Y|Explore|The second column of the pair (vertical axis).
 box_violin|Number by group|Explore|A box shows the middle half of the values and the median; a violin shows the full shape of the spread.
-cramers_v|Cramer\'s V|Explore|How strongly two category columns are related, from 0 (unrelated) to 1 (one fully decides the other).
+cramers_v|Cramer\'s V|Explore|How strongly two category columns are related, from 0 (unrelated) to 1 (one fully decides the other). Uncorrected (no small-sample bias correction), so small tables can show a little association even when there is none.
 chisq_p|Chi-square p|Explore|The chance of a relation at least this strong if the two columns were unrelated.
-missing_summary|Missing-data summary|Explore|How many values are blank in each chosen column, and how many rows are complete.
+missing_summary|Missing-data summary|Explore|How many values are blank in each chosen column, and how many rows are complete. Rows with a missing Y are not part of the app data, so they are counted in a separate line.
 missing_count|Missing|Explore|The number of blank values in this column.
 nonmissing_n|Non-missing n|Explore|The number of rows with a value in this column.
 pair_var|Variable 1 / Variable 2|Explore|The two category columns compared.
@@ -230,7 +233,7 @@ COLUMN_KEYS <- c(Metric = "metric", N = "n", n = "n", RSquare = "rsquare", RMSE 
   AUC = "auc", Splits = "splits_count", Training = "training", Validation = "validation", Test = "test",
   Variable = "x_vars", Type = "modeling_type", Split = "rule", LogWorth = "logworth", `G^2` = "g2", SS = "ss",
   n_left = "n", n_right = "n", Leaf = "leaf_id", Rule = "rule", Mean = "mean", SD = "sd", Portion = "column_contrib",
-  Set = "set_col", Term = "term", Estimate = "estimate", SE = "se", p = "pvalue", OddsRatio = "odds_ratio", VIF = "vif",
+  Set = "set_col", Term = "term", Estimate = "estimate", SE = "se", p = "pvalue", OddsRatio = "odds_ratio", `Odds ratio` = "odds_ratio", `Cramer's V (uncorrected)` = "cramers_v", VIF = "vif",
   McFadden = "mcfadden", Nagelkerke = "nagelkerke", AdjRSquare = "adj_rsquare", Predicted = "predicted",
   Leaf_ID = "leaf_id", Leaf_rule = "rule", Unseen_level = "unseen_level", Missing_X = "missing_flag",
   Weight_pct = "weights", Scenario = "scenarios", Prediction = "predicted",
@@ -241,7 +244,7 @@ COLUMN_KEYS <- c(Metric = "metric", N = "n", n = "n", RSquare = "rsquare", RMSE 
   Step = "hier_step", `Added terms` = "hier_added", `n used` = "n_used", `Complete cases` = "complete_cases", `Adj. R-square` = "adj_rsquare",
   `R-square change` = "r2_change", `F change` = "f_change", df1 = "df1", df2 = "df2", `p (change)` = "p_change", `McFadden change` = "mcfadden_change",
   `LR chi-square` = "lr_test", df = "lr_df", `Variable 1` = "pair_var", `Variable 2` = "pair_var", `Cramer's V` = "cramers_v", `Chi-square p` = "chisq_p",
-  Missing = "missing_count", `% missing` = "pct_missing", `Non-missing n` = "nonmissing_n")
+  Missing = "missing_count", `% missing` = "pct_missing", `Non-missing n` = "nonmissing_n", Note = "separated_coef")
 
 METRIC_LABELS <- c(N = "N", RMSE = "RMSE", MAE = "MAE", AICc = "AICc", Misclassification = "Misclassification rate", Accuracy = "Accuracy",
   BalancedAccuracy = "Balanced accuracy", LogLoss = "Log-loss", AUC = "AUC", Splits = "Number of splits", AdjRSquare = "Adjusted R-square",

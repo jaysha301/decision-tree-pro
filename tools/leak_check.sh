@@ -43,11 +43,16 @@ if [ -n "$data_bad" ]; then fail=1; note "FAIL tree [data files]:"; note "$data_
 
 # Private patterns from the local denylist (never committed). Scans everything, this script included.
 if [ -f "$DENY" ]; then
-  pats=$(mktemp); grep -vE '^[[:space:]]*(#|$)' "$DENY" > "$pats"
-  npat=$(wc -l < "$pats")
-  hits=$(git ls-files -co --exclude-standard | grep -v '^local/' | tr '\n' '\0' | xargs -0 grep -lIiF -f "$pats" 2>/dev/null | head -20)
-  hh=$( { git log --all -p --no-color; git log --all --format='%an %ae %cn %ce %B'; } 2>/dev/null | grep -ciF -f "$pats")
-  rm -f "$pats"
+  # Lines starting with "re:" are case-sensitive extended regexes (use \b for word boundaries); all others are case-insensitive fixed strings.
+  pats=$(mktemp); grep -vE '^[[:space:]]*(#|$)' "$DENY" | grep -v '^re:' > "$pats"
+  rpats=$(mktemp); grep '^re:' "$DENY" | sed 's/^re://' > "$rpats"
+  npat=$(( $(wc -l < "$pats") + $(wc -l < "$rpats") ))
+  [ -s "$pats" ] || echo '@@never-matches-anything@@' > "$pats"; [ -s "$rpats" ] || echo '@@never-matches-anything@@' > "$rpats"
+  tracked=$(git ls-files -co --exclude-standard | grep -v '^local/')
+  hits=$( { echo "$tracked" | tr '\n' '\0' | xargs -0 grep -lIiF -f "$pats" 2>/dev/null; echo "$tracked" | tr '\n' '\0' | xargs -0 grep -lIE -f "$rpats" 2>/dev/null; } | sort -u | head -20)
+  hist=$( { git log --all -p --no-color; git log --all --format='%an %ae %cn %ce %B'; } 2>/dev/null)
+  hh=$(( $(echo "$hist" | grep -ciF -f "$pats") + $(echo "$hist" | grep -cE -f "$rpats") ))
+  rm -f "$pats" "$rpats"
   if [ -n "$hits" ]; then fail=1; note "FAIL tree [local denylist, $npat pattern(s)] in files:"; note "$hits"; else note "ok   tree [local denylist, $npat pattern(s)]"; fi
   if [ "$hh" != "0" ]; then fail=1; note "FAIL history [local denylist]: $hh matching line(s)"; else note "ok   history [local denylist, $npat pattern(s)]"; fi
 else
@@ -68,6 +73,8 @@ if git rev-parse --verify HEAD >/dev/null 2>&1; then
   if [ -n "$mails$authors" ]; then fail=1; note "FAIL history [e-mail addresses]:"; note "$mails $authors"; else note "ok   history [no e-mail addresses; authors use noreply]"; fi
 fi
 
+# A log written before a commit describes HEAD plus the uncommitted changes that commit will contain; say so.
+dirty=$(git status --porcelain 2>/dev/null | grep -v " $LOG\$" | head -1); [ -n "$dirty" ] && dirty=" + uncommitted changes (the commit that includes this log)"
 status=$([ $fail -eq 0 ] && echo PASS || echo FAIL)
-{ echo "Decision Tree Pro leak check: $status"; echo "date: $(date '+%Y-%m-%d %H:%M %Z')  commit: $(git rev-parse --short HEAD 2>/dev/null)"; echo "$out"; } | tee "$LOG"
+{ echo "Decision Tree Pro leak check: $status"; echo "date: $(date '+%Y-%m-%d %H:%M %Z')  commit: $(git rev-parse --short HEAD 2>/dev/null)$dirty"; echo "$out"; } | tee "$LOG"
 exit $fail
