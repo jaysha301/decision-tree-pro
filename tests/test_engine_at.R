@@ -658,6 +658,9 @@ testServer(app_server, {
   session$setInputs(btn_go = 1)
   chk("AT27", "S5 server: a menu-click split is marked manual (user = TRUE), Go keeps it at the root, grows below it, says so, and the node shows a manual tag", isTRUE(rv$tree$nodes[["1"]]$split$user) && identical(rv$tree$nodes[["1"]]$split$var, third) && n_splits(rv$tree) > 1 &&
       grepl("kept your 1 manual split", as.character(output$go_status$html)) && grepl("manual-tag", as.character(output$tree_html$html)), sprintf("%s; %d splits", third, n_splits(rv$tree)))
+  th <- as.character(output$tree_html$html)
+  chk("AT27", "S6 server: the tree badge names the small set (Test n<30 (k)) and does not use a bare n<30 label", grepl("Test n&lt;30 (", th, fixed = TRUE) && !grepl(">n&lt;30<", th, fixed = TRUE),
+      substr(paste(regmatches(th, gregexpr(">[^<]*n(&lt;|<)30[^<]*<", th))[[1]], collapse = " "), 1, 160))
   session$setInputs(btn_reset = 2); session$setInputs(menu_custom = list(node = "1", var = "MonthlyIncome", nonce = 1), ss_var = "MonthlyIncome"); session$setInputs(ss_cut = 1051)
   ctl <- as.character(output$ss_controls$html)
   chk("AT27", "server: the custom split controls render (numeric cut and a slider with its tooltip placed above the preview)", grepl('id="ss_cut_slider"', ctl, fixed = TRUE) && grepl('data-bs-placement="top"', ctl, fixed = TRUE) && grepl('id="ss_cut"', ctl, fixed = TRUE))
@@ -674,6 +677,27 @@ testServer(app_server, {
   chk("AT27", "m23 server: the Prune button asks too when its target is a locked node; an unlocked prune runs at once", identical(rv$prune_pending, "2") && n_splits(rv$tree) == ns1, sprintf("pending %s", rv$prune_pending %||% "none"))
   session$setInputs(menu_action = list(node = "2", act = "lock", nonce = 5)); session$setInputs(btn_prune = 2)
   chk("AT27", "m23 server: after unlocking, Prune removes the split at once", n_splits(rv$tree) == ns1 - 1)
+})
+
+# ---- AT27 S6 / m25: n<30 set labels and run_all failure exit ----
+try_chk("AT27", "S6 small-set labels and m25 harness", {
+  chk("AT27", "S6: small_set_label names the set and its n", identical(small_set_label(c(Training = 54, Test = 21)), "Test n<30 (21)") &&
+      identical(small_set_label(c(Training = 11, Validation = 40, Test = 3)), "Training n<30 (11); Test n<30 (3)") &&
+      is.null(small_set_label(c(Training = 54, Test = 40))) && is.null(small_set_label(c(Training = 30))))
+  pr <- prep_for(IBM, "Attrition"); ctx <- make_ctx(pr); s <- split3(pr)
+  tr <- grow_tree(new_tree(ctx, s$tr), ctx, 6)
+  d0 <- leaf_graph_data(tr, ctx)
+  big <- d0$leaf[d0$n >= 30][1]; stopifnot(length(big) == 1L)
+  set_n <- list(Test = setNames(rep(40, nrow(d0)), d0$leaf)); set_n$Test[[big]] <- 21
+  d1 <- leaf_graph_data(tr, ctx, set_n = set_n)
+  i0 <- match(big, d0$leaf); i1 <- match(big, d1$leaf)
+  chk("AT27", "S6: the mosaic flags a leaf as small when Test n<30 even if Training n is 30 or more, with the set label",
+      d0$n[i0] >= 30 && !isTRUE(d0$small[i0]) && isTRUE(d1$small[i1]) && identical(d1$small_note[i1], "Test n<30 (21)"))
+  keep <- d0$leaf[d0$n >= 30 & d0$leaf != big][1]; stopifnot(length(keep) == 1L)
+  chk("AT27", "S6: a leaf with Training n>=30 and Test n>=30 stays unflagged; Training n<30 stays flagged when no other sets are given",
+      !isTRUE(d1$small[d1$leaf == keep]) && identical(d0$small, d0$n < 30) && all(d0$small_note[d0$small] == paste0("Training n<30 (", format(d0$n[d0$small], big.mark = ",", trim = TRUE), ")")))
+  src <- paste(readLines("tests/run_all.R"), collapse = "\n")
+  chk("AT27", "m25: run_all.R exits with status 1 if any check fails", grepl("quit\\(status\\s*=\\s*1\\)", src) && grepl("nfail > 0L || !isTRUE\\(lk_pass\\)", src))
 })
 
 # ---- AT22 static glossary checks ----

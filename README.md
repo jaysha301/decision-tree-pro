@@ -79,7 +79,7 @@ Both tabs always use the full data (every row with a Y value), labelled "Full da
 - Accepted deviation: missing values in a nominal predictor are not offered as their own group; they go to the better child, and the rule says (or missing, n = k).
 - Accepted deviation: ordinal levels are reordered with up/down buttons instead of drag and drop.
 - Node menu: the custom cut point is dragged on a slider in the custom split dialog, not on the tree picture itself.
-- Small screens: very wide data tables (for example a 35-column preview) and large trees on a phone scroll inside their own box rather than the page; Fit tree shrinks a wide tree to the box width.
+- Small screens: very wide data tables (for example a 35-column preview) and large trees on a phone scroll inside their own box rather than the page; Fit tree shrinks a wide tree to the box width. The automated responsive checks look for page-level sideways scroll (the document wider than the viewport), not overflow inside a card, table or the tree box.
 - Accepted deviation: for a multi-class Y the profiler shows one row of cells per class.
 - Many-level categories are tested cautiously: for a categorical predictor with many levels, LogWorth is strongly adjusted and can miss moderate real effects, so lump levels or use a custom split to test a grouping you expect.
 - Hierarchical regression: main effects only (no interaction terms); an ordinal Y with 3+ classes uses multinomial steps (the order is not used); every step uses one common complete-case sample.

@@ -1,6 +1,6 @@
 # Acceptance test results (Decision Tree Pro v1.2.1)
 
-Generated 2026-11-29 21:42 HST by tests/run_all.R.
+Generated 2026-11-30 00:08 HST by tests/run_all.R.
 
 | AT | Test | Status | Checks passed | Notes |
 |---|---|---|---|---|
@@ -30,7 +30,7 @@ Generated 2026-11-29 21:42 HST by tests/run_all.R.
 | AT24 | Hierarchical regression tab (v1.1) | PASS | 43/43 |  |
 | AT25 | Explore data tab (v1.1) | PASS | 21/21 |  |
 | AT26 | Node menu, custom split and lock (v1.2) | PASS | 28/28 |  |
-| AT27 | Manual splits kept by Go and menu fixes (v1.2.1) | PASS | 53/53 |  |
+| AT27 | Manual splits kept by Go and menu fixes (v1.2.1) | PASS | 62/62 |  |
 
 ## All checks
 
@@ -113,7 +113,7 @@ Generated 2026-11-29 21:42 HST by tests/run_all.R.
 | AT11 | penguins file returns 3 probability columns | PASS |  |
 | AT11 | regression predictions equal the leaf means | PASS |  |
 | AT14 | setting a factor, Lock, Reset, Set to row, Remember Settings (server) | PASS | TRUE TRUE TRUE TRUE TRUE TRUE |
-| AT14 | a factor change recomputes the prediction within 500 ms (server side) | PASS | 307 ms |
+| AT14 | a factor change recomputes the prediction within 500 ms (server side) | PASS | 276 ms |
 | AT10 | mosaic column widths are proportional to leaf n | PASS | 16:45 6:114 7:179 17:78 9:196 5:417 |
 | AT10 | mosaic columns sorted from highest to lowest share of the chosen class | PASS | 0.556 0.535 0.168 0.167 0.087 0.048 |
 | AT10 | the sort-level control reverses the order (No vs Yes) | PASS | 5 9 17 7 6 16 |
@@ -208,14 +208,19 @@ Generated 2026-11-29 21:42 HST by tests/run_all.R.
 | AT27 | m23: prunes that would remove or unsplit a locked node are detected (node itself, an ancestor, the Prune target) | PASS |  |
 | AT27 | m19: the Split and lock icons are inline SVG (no U+2442 or emoji font needed) | PASS |  |
 | AT27 | S5 server: a menu-click split is marked manual (user = TRUE), Go keeps it at the root, grows below it, says so, and the node shows a manual tag | PASS | StockOptionLevel; 7 splits |
+| AT27 | S6 server: the tree badge names the small set (Test n<30 (k)) and does not use a bare n<30 label | PASS | >Test n&lt;30 (15)< >Test n&lt;30 (21)< >Test n&lt;30 (21)< |
 | AT27 | server: the custom split controls render (numeric cut and a slider with its tooltip placed above the preview) | PASS |  |
 | AT27 | m21 server: the custom preview says the child is below the Minimum size split and Apply is blocked | PASS |  |
 | AT27 | m22 server: the custom preview shows both LogWorths, each labelled (unadjusted; adjusted with the number of candidate splits searched) | PASS |  |
 | AT27 | m23 server: Prune below over a locked subtree asks first (nothing removed), and prunes only after Prune anyway | PASS | 2 splits before |
 | AT27 | m23 server: the Prune button asks too when its target is a locked node; an unlocked prune runs at once | PASS | pending 2 |
 | AT27 | m23 server: after unlocking, Prune removes the split at once | PASS |  |
+| AT27 | S6: small_set_label names the set and its n | PASS |  |
+| AT27 | S6: the mosaic flags a leaf as small when Test n<30 even if Training n is 30 or more, with the set label | PASS |  |
+| AT27 | S6: a leaf with Training n>=30 and Test n>=30 stays unflagged; Training n<30 stays flagged when no other sets are given | PASS |  |
+| AT27 | m25: run_all.R exits with status 1 if any check fails | PASS |  |
 | AT22 | glossary defines every required term | PASS |  |
-| AT22 | every tooltip key in the code and the rendered UI exists in the glossary | PASS | 96 keys in rendered UI; bad:  |
+| AT22 | every tooltip key in the code and the rendered UI exists in the glossary | PASS | 97 keys in rendered UI; bad:  |
 | AT22 | Help tab renders every glossary term with identical wording | PASS |  |
 | AT18 | single file is byte-identical to a fresh build-script run (no drift) | PASS |  |
 | AT18 | .R and .txt are identical | PASS |  |
@@ -263,7 +268,9 @@ Generated 2026-11-29 21:42 HST by tests/run_all.R.
 | AT26 | UI: Prune below from the menu removes that node's subtree | PASS |  |
 | AT26 | UI: Lock from the menu shows the lock icon and Go does not grow the locked node | PASS | 4 splits after Go; lock icon TRUE; node 4 FALSE; menu before lock {"open":true,"node":"2","content_node":"2","left":378,"top":8,"bottom":358.46875,"width":980," |
 | AT27 | UI S5: a menu-chosen root split survives Go (tagged manual); Go grows below it and says it kept it | PASS | StockOptionLevel; 7 splits; Go chose 7 split(s) using 5-fold CV on Training. The Test set was not used. It kept your 1 manual split fixed and grew below them. |
-| AT27 | UI: focus class defaults to the event class (Yes); its Count and Rate are bold, larger and accent-coloured in every node; the mosaic sorts by it | PASS | 15 nodes; weight 700; colour rgb(31, 58, 95); size 15.2 vs 12.0; focus Yes sort Yes |
+| AT27 | UI S6: the n<30 badge names the set and its n (e.g. Test n<30 (21)) and matches every shown set under 30 | PASS | 15 nodes, 3 Test-only small; Test n<30 (15) / Test n<30 (21) / Test n<30 (21) |
+| AT27 | UI S7: the focus-class row in an n<30 node is grey/amber, not navy | PASS | 6 small focus cells; colour rgb(95, 107, 122) bg rgb(255, 244, 224) |
+| AT27 | UI: focus class defaults to the event class (Yes); its Count and Rate are bold, larger and accent-coloured in every node that is not small; the mosaic sorts by it | PASS | 15 nodes; weight 700; colour rgb(31, 58, 95); size 15.2 vs 12.0; focus Yes sort Yes |
 | AT27 | UI: the tree toolbar items (Focus class, hint, legend, Reset layout, Fit tree) never overlap (1366 px) | PASS |  |
 | AT27 | UI: the focus-class picker and the mosaic sort class stay in sync both ways | PASS | No No Yes Yes |
 | AT27 | UI: branch lines are drawn for every child, width scales with n (1.5 + up to 16 px, mosaic-style), hover shows n, with a legend | PASS | 14 branches for 15 nodes; Branch to node 2: n = 440 (42.8% of Training) |
@@ -276,6 +283,7 @@ Generated 2026-11-29 21:42 HST by tests/run_all.R.
 | AT22 | every control/metric/chart/header has a glossary tooltip - node menu (v1.2.1) | PASS | 183 elements checked; 0 missing  |
 | AT27 | UI: dragging the menu corner resizes it | PASS | 980 -> 820 px |
 | AT27 | UI: the menu can be dragged by its header and stays where it was put | PASS | moved (120, 50) |
+| AT27 | UI m24: a click that follows a grip resize ending outside the menu does not close it | PASS | open TRUE; click (522, 512); menu (412,519)-(772,719) |
 | AT27 | UI m20 (1024 px): every Custom button is fully visible, no sideways scroll, no mid-word breaks | PASS | menu 980 of 1009 px; broken:  |
 | AT27 | UI (1024 px): dragging works and branches follow | PASS |  |
 | AT16 | metrics table shows N for every set | PASS |  |
@@ -285,7 +293,7 @@ Generated 2026-11-29 21:42 HST by tests/run_all.R.
 | AT22 | every control/metric/chart/header has a glossary tooltip - Score tab | PASS | 49 elements checked; 0 missing  |
 | AT15 | Tab 6 names the model and the weights statistic | PASS |  |
 | AT13 | (d) weights title shows the total McFadden value | PASS |  |
-| AT14 | UI: changing a factor updates the prediction within 500 ms | PASS | 309 ms |
+| AT14 | UI: changing a factor updates the prediction within 1 s | PASS | 488 ms |
 | AT14 | profiler has a draggable (editable) current-value line per cell | PASS |  |
 | AT22 | every control/metric/chart/header has a glossary tooltip - Tree-variables model tab | PASS | 74 elements checked; 0 missing  |
 | AT24 | UI: hierarchical tab shows 'Full data, n = 1,470', 3 steps and a verdict per step | PASS | Step 1: adding JobLevel, OverTime, StockOptionLevel raises McFadden pseudo-R-square by 0.126 and is statistically significant (LR chi-square(3) = 163.46, p < 0. |
@@ -304,7 +312,7 @@ Generated 2026-11-29 21:42 HST by tests/run_all.R.
 | AT22 | a tooltip shows the glossary wording on hover (Go button) | PASS |  |
 | AT1 | UI badge: Concrete strength -> Regression | PASS | Regression tree · Y = strength · continuous |
 | AT10 | real browser clicks on the jittered plot select the column under the pointer (top/middle/bottom) | PASS | 24/24 correct over 4 columns  |
-| AT27 | UI: for a continuous Y every node highlights its mean (bold, accent colour) | PASS |  |
+| AT27 | UI: for a continuous Y every node that is not small highlights its mean (bold, accent colour) | PASS |  |
 | AT15 | Tab 6 shows OLS with LMG for a continuous Y | PASS |  |
 | AT22 | every control/metric/chart/header has a glossary tooltip - Tab 6 (regression) | PASS | 47 elements checked; 0 missing  |
 | AT1 | UI badge: penguins | PASS | Classification tree · Y = species · nominal |
@@ -336,6 +344,7 @@ Generated 2026-11-29 21:42 HST by tests/run_all.R.
 | AT26 | phone: the node panel is a bottom sheet (full width, docked at the bottom, at most 70% of the screen) | PASS | sheet 253-844 of 844 |
 | AT27 | phone S5: a tap on a variable in the sheet splits on it; Go keeps that manual root split (tagged manual) and says so | PASS | StockOptionLevel; splits after the tap 1; menu open TRUE |
 | AT27 | phone: dragging a node by its grip (touch) moves it; branches follow; no split, no menu | PASS | moved (40, 60) |
+| AT27 | phone m26: a node dragged toward the edge stays inside the tree area (not clipped off-canvas) | PASS | node (132,380)-(332,524) box (54,344)-(336,935) wide=FALSE |
 | AT22 | every control/metric/chart/header has a glossary tooltip - phone Tree tab (v1.2.1) | PASS | 184 elements checked; 0 missing  |
 | AT17 | phone: one profiler cell per row | PASS |  |
 | AT22 | every control/metric/chart/header has a glossary tooltip - phone Tab 6 | PASS | 83 elements checked; 0 missing  |

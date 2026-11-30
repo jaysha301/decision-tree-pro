@@ -484,7 +484,7 @@ app_server <- function(input, output, session) {
       nd <- t$nodes[[id]]; s <- nd$summary
       edge <- if (id == "1") "All Training rows" else { par <- format(floor(as.numeric(id) / 2), scientific = FALSE, trim = TRUE); r <- split_rules(t$nodes[[par]]$split); if (as.numeric(id) %% 2 == 0) r$left else r$right }
       others <- vapply(names(nc), function(sn) { v <- nc[[sn]][id]; if (is.na(v)) 0 else v }, numeric(1))
-      small <- s$n < 30 || any(others < 30)
+      lab <- small_set_label(c(Training = s$n, others)); small <- !is.null(lab)
       body <- if (c0$tree_type == "regression") htmltools::tags$div(class = "nstat", htmltools::tags$span(class = "nmean focus-val gtip", `data-gloss` = "focus_class", `data-bs-title` = gloss("focus_class"), paste("Mean", fmt_num(s$mean))), " \u00b7 ",
                                                                      htmltools::tags$span(class = "gtip", `data-gloss` = "sd", `data-bs-title` = gloss("sd"), paste("SD", fmt_num(s$sd))))
               else { pr <- leaf_prob(t, id)
@@ -498,7 +498,7 @@ app_server <- function(input, output, session) {
         htmltools::tags$div(class = "nhead", htmltools::tags$span(class = "nid", paste0(if (is.null(nd$split)) "Leaf " else "Node ", id)),
           htmltools::tags$span(class = "nlab gtip", `data-gloss` = "training", `data-bs-title` = gloss("training"), paste0("n = ", fmt_n(s$n))),
           lapply(names(others), function(sn) htmltools::tags$span(class = "nother gtip", `data-gloss` = tolower(sn), `data-bs-title` = gloss(tolower(sn)), paste0(substr(sn, 1, 1), " ", fmt_n(others[[sn]])))),
-          if (small) htmltools::tags$span(class = "badge-small gtip", `data-gloss` = "small_n", `data-bs-title` = gloss("small_n"), "n<30"),
+          if (small) htmltools::tags$span(class = "badge-small gtip", `data-gloss` = "small_n", `data-bs-title` = gloss("small_n"), lab),
           if (isTRUE(nd$locked)) htmltools::tags$span(class = "lockico gtip", `data-gloss` = "lock", `data-bs-title` = gloss("lock"), lock_svg()),
           if (isTRUE(nd$split$user)) htmltools::tags$span(class = "manual-tag gtip", `data-gloss` = "manual_split", `data-bs-title` = gloss("manual_split"), "manual")),
         body)
@@ -561,13 +561,13 @@ app_server <- function(input, output, session) {
   leaf_gd <- shiny::reactive({
     t <- rv$tree; shiny::req(t); c0 <- ctx()
     lvl <- if (c0$tree_type == "classification") (if (isTRUE(input$leaf_sort_level %in% c0$ylev)) input$leaf_sort_level else c0$ylev[event_idx() %||% 1L]) else NULL
-    leaf_graph_data(t, c0, lvl)
+    leaf_graph_data(t, c0, lvl, set_n = node_counts())
   })
   output$leaf_plot <- plotly::renderPlotly({
     t <- rv$tree; shiny::req(t); c0 <- ctx(); d <- leaf_gd(); sel <- rv$sel
     is_sel <- d$leaf == sel
     tip_base <- sprintf("<b>Leaf %s</b><br>%s<br>n = %s (%.1f%% of Training rows)", d$leaf, d$rule, fmt_n(d$n), 100 * d$pct)
-    tip_base <- paste0(tip_base, ifelse(d$small, "<br>n<30: Very small group, results unreliable", ""))
+    tip_base <- paste0(tip_base, ifelse(nzchar(d$small_note), paste0("<br>", d$small_note, ": Very small group, results unreliable"), ""))
     # Every column keeps its label and n (and * for n<30); crowded labels are rotated, never blanked.
     pw <- shiny::isolate(session$clientData$output_leaf_plot_width); pw <- if (is.null(pw) || !is.numeric(pw) || pw < 100) 900 else pw - 70   # plot area width
     tick <- list(tickvals = d$xmid, ticktext = sprintf("L%s%s / n=%s", d$leaf, ifelse(d$small, "*", ""), fmt_n(d$n)),

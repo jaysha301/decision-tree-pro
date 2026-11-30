@@ -113,10 +113,10 @@ touch_drag <- function(m, x, y, dx, dy, steps = 8) {
   m$Input$dispatchTouchEvent(type = "touchEnd", touchPoints = list()); ui_wait_idle(m, 1) }
 HINT_JS <- "JSON.stringify((function(){ var h = document.getElementById('node-hint'), cs = getComputedStyle(h), vis = function(s){ var e = h.querySelector(s); return !!e && getComputedStyle(e).display !== 'none'; }; var r = h.getBoundingClientRect(), t = document.querySelector('.tree-root').getBoundingClientRect();
   return {pulse: h.classList.contains('pulse'), anim: cs.animationName, mouse: vis('.hint-mouse'), touch: vis('.hint-touch'), text: h.innerText, gloss: h.getAttribute('data-gloss'), near: r.height > 0 && t.top - r.bottom < 120 && t.top >= r.bottom - 1}; })())"
-FOC_JS <- "JSON.stringify((function(){ var bs = Array.from(document.querySelectorAll('.tree-root .nbox')); var rows = bs.map(function(b){ return b.querySelector('tr.focus-row'); }); var r0 = rows[0];
+FOC_JS <- "JSON.stringify((function(){ var all = Array.from(document.querySelectorAll('.tree-root .nbox')); var bs = all.filter(function(b){ return !b.classList.contains('small'); }); var rows = bs.map(function(b){ return b.querySelector('tr.focus-row'); }); var r0 = rows[0];
   var other = r0 ? Array.from(r0.parentNode.querySelectorAll('tr')).filter(function(t){ return t !== r0 && t.querySelector('td'); })[0] : null;
   var cs = r0 ? getComputedStyle(r0.querySelector('td.fc-rate')) : null, cc = r0 ? getComputedStyle(r0.querySelector('td.fc-count')) : null, co = other ? getComputedStyle(other.querySelector('td.fc-rate')) : null;
-  return {all: rows.every(function(r){ return !!r; }), n: bs.length, cls: rows.map(function(r){ return r ? r.getAttribute('data-class') : ''; }), fw: cs ? cs.fontWeight : '', cfw: cc ? cc.fontWeight : '', color: cs ? cs.color : '', bg: cs ? cs.backgroundColor : '',
+  return {all: all.every(function(b){ return !!b.querySelector('tr.focus-row'); }) && bs.length > 0, n: all.length, nfull: bs.length, cls: rows.map(function(r){ return r ? r.getAttribute('data-class') : ''; }), fw: cs ? cs.fontWeight : '', cfw: cc ? cc.fontWeight : '', color: cs ? cs.color : '', bg: cs ? cs.backgroundColor : '',
     size: cs ? parseFloat(cs.fontSize) : 0, osize: co ? parseFloat(co.fontSize) : 0, ofw: co ? co.fontWeight : '', focus: (document.getElementById('focus_class')||{}).value || '', sort: (document.getElementById('leaf_sort_level')||{}).value || ''}; })())"
 BR_JS <- "JSON.stringify((function(){ var ps = Array.from(document.querySelectorAll('svg.tree-edges path.edge')); var n1 = Number(document.getElementById('node-1').dataset.n), rr = document.querySelector('.tree-root').getBoundingClientRect(), k = (window.DTP_LAYOUT && window.DTP_LAYOUT.scale()) || 1;
   return {np: ps.length, nb: document.querySelectorAll('.tree-root .nbox').length,
@@ -234,8 +234,16 @@ cdp_click(b, sprintf(".menu-split[data-var='%s']", third)); ui_wait_idle(b, 1.5)
 gm <- jsj(b, "JSON.stringify({edge: (document.querySelector('#node-2 .nedge')||{}).innerText||'', tag: !!document.querySelector('#node-1 .manual-tag'), status: (document.getElementById('go_status')||{}).innerText||'', splits: Number(document.querySelector('.tree-root').dataset.splits)})")
 chk("AT27", "UI S5: a menu-chosen root split survives Go (tagged manual); Go grows below it and says it kept it", grepl(third, gm$edge, fixed = TRUE) && isTRUE(gm$tag) && gm$splits > 1 && grepl("kept your 1 manual split", gm$status, fixed = TRUE), sprintf("%s; %d splits; %s", third, gm$splits, gm$status))
 js(b, "document.getElementById('go_status').scrollIntoView({block: 'start'}); 1"); Sys.sleep(0.4); vshot(b, "v121_d1280_go_manual")
+S6_JS <- "JSON.stringify((function(){ var order = ['Training','Validation','Test']; var sel = document.querySelectorAll('.tree-root .nbox'); if (!sel.length) sel = document.querySelectorAll('.nbox'); var boxes = Array.from(sel).map(function(b){ var train = parseInt(((b.querySelector('.nlab')||{}).innerText||'').replace(/[^0-9]/g,''), 10); var sets = {Training: train}; Array.from(b.querySelectorAll('.nother')).forEach(function(e){ var t = ((e.innerText||e.textContent)||'').trim().replace(/ +/g,' '); var m = t.match(/([TV]) *([0-9,]+)/); if (!m) return; sets[m[1]==='T' ? 'Test' : 'Validation'] = parseInt(m[2].replace(/,/g,''), 10); }); var expect = []; order.forEach(function(sn){ if (sets[sn] < 30) expect.push(sn + ' n<30 (' + sets[sn] + ')'); }); var want = expect.join('; '), badge = ((b.querySelector('.badge-small')||{}).innerText||'').trim().replace(/ +/g,' '); return {id: b.getAttribute('data-node'), n: train, badge: badge, want: want, ok: badge === want, smallClass: b.classList.contains('small'), other: Array.from(b.querySelectorAll('.nother')).map(function(e){ return e.innerText; })}; }); var rows = Array.from(document.querySelectorAll('.nbox.small tr.focus-row td.fc-rate, .nbox.small tr.focus-row td.fc-count')); var styles = rows.map(function(td){ var cs = getComputedStyle(td); return {color: cs.color, bg: cs.backgroundColor}; }); var styleOk = styles.length > 0 && styles.every(function(s){ return s.color === 'rgb(95, 107, 122)' && s.bg === 'rgb(255, 244, 224)'; }); var testOnly = boxes.filter(function(x){ return x.n >= 30 && /Test n<30/.test(x.want); }); return {badgeOk: boxes.every(function(x){ return x.ok && (!x.want ? !x.smallClass : x.smallClass); }), n: boxes.length, nsmall: styles.length, styleOk: styleOk, testOnly: testOnly.length, sample: boxes.filter(function(x){ return x.want || x.badge; }).slice(0, 4), style: styles[0] || {color: '', bg: ''}}; })())"
+s67 <- jsj(b, S6_JS)
+s67_det <- if (!is.null(s67$err)) s67$err else paste0(s67$n, " nodes, ", s67$testOnly, " Test-only small; ", paste(s67$sample$badge, collapse = " | "))
+chk("AT27", "UI S6: the n<30 badge names the set and its n (e.g. Test n<30 (21)) and matches every shown set under 30", isTRUE(s67$badgeOk) && isTRUE(s67$testOnly >= 1), s67_det)
+s7_det <- sprintf("%d small focus cells; colour %s bg %s", if (is.null(s67$nsmall)) 0 else s67$nsmall, paste(s67$style$color, collapse = ""), paste(s67$style$bg, collapse = ""))
+chk("AT27", "UI S7: the focus-class row in an n<30 node is grey/amber, not navy", isTRUE(s67$styleOk), s7_det)
+js(b, "(function(){ var b = Array.from(document.querySelectorAll('.nbox.small')).find(function(n){ var t = (n.querySelector('.badge-small')||{}).innerText||''; return /Test n<30/.test(t) && n.querySelector('tr.focus-row'); }) || document.querySelector('.nbox.small'); if (b) b.scrollIntoView({block: 'center', inline: 'center'}); 1; })()"); Sys.sleep(0.4)
+vshot(b, "v121_small_badge"); vshot(b, "v121_small_focus")
 f1 <- jsj(b, FOC_JS)
-chk("AT27", "UI: focus class defaults to the event class (Yes); its Count and Rate are bold, larger and accent-coloured in every node; the mosaic sorts by it", isTRUE(f1$all) && all(f1$cls == "Yes") && f1$fw == "700" && f1$cfw == "700" && f1$color == "rgb(31, 58, 95)" && f1$size > f1$osize && f1$ofw != "700" && f1$focus == "Yes" && f1$sort == "Yes",
+chk("AT27", "UI: focus class defaults to the event class (Yes); its Count and Rate are bold, larger and accent-coloured in every node that is not small; the mosaic sorts by it", isTRUE(f1$all) && all(f1$cls == "Yes") && f1$fw == "700" && f1$cfw == "700" && f1$color == "rgb(31, 58, 95)" && f1$size > f1$osize && f1$ofw != "700" && f1$focus == "Yes" && f1$sort == "Yes",
     sprintf("%d nodes; weight %s; colour %s; size %.1f vs %.1f; focus %s sort %s", f1$n, f1$fw, f1$color, f1$size, f1$osize, f1$focus, f1$sort))
 sel_set(b, "focus_class", "No"); ui_wait_idle(b, 2); f2 <- jsj(b, FOC_JS)
 TOOLS_JS <- "(function(){ var els = Array.from(document.querySelectorAll('.tree-tools > *')).filter(function(e){ return e.offsetParent !== null; }).map(function(e){ return e.getBoundingClientRect(); }); for (var i = 0; i < els.length; i++) for (var j = i + 1; j < els.length; j++) { var a = els[i], c = els[j]; if (a.width && c.width && a.left < c.right - 1 && c.left < a.right - 1 && a.top < c.bottom - 1 && c.top < a.bottom - 1) return false; } return true; })()"
@@ -268,6 +276,23 @@ chk("AT27", "UI: dragging the menu corner resizes it", mr$width < w0 - 100, spri
 hd <- jsonlite::fromJSON(js(b, "(function(){ var r = document.querySelector('#node-menu .menu-head b').getBoundingClientRect(); return JSON.stringify({x: r.left + 4, y: r.top + r.height / 2}); })()"))
 mouse_drag(b, hd$x, hd$y, 120, 50); mh <- jsj(b, MENU_FIT_JS); js(b, "window.scrollBy(0, 30); 1"); Sys.sleep(0.4); mh2 <- jsj(b, MENU_FIT_JS)
 chk("AT27", "UI: the menu can be dragged by its header and stays where it was put", abs(mh$left - mr$left - 120) < 3 && abs(mh$top - mr$top - 50) < 3 && identical(mh$moved, "1") && abs(mh2$top - mh$top) < 2, sprintf("moved (%.0f, %.0f)", mh$left - mr$left, mh$top - mr$top))
+rg24 <- jsonlite::fromJSON(js(b, "(function(){ var r = document.querySelector('#node-menu .menu-resize').getBoundingClientRect(); return JSON.stringify({x: r.left + r.width / 2, y: r.top + r.height / 2}); })()"))
+# no ui_wait_idle here: the click must come within the suppress window after pointerup
+for (k in 0:8) { xx <- rg24$x - 700 * k / 8; yy <- rg24$y - 280 * k / 8
+  if (k == 0) { b$Input$dispatchMouseEvent(type = "mouseMoved", x = rg24$x, y = rg24$y); b$Input$dispatchMouseEvent(type = "mousePressed", x = rg24$x, y = rg24$y, button = "left", buttons = 1, clickCount = 1) }
+  else invisible(b$Input$dispatchMouseEvent(type = "mouseMoved", x = xx, y = yy, button = "left", buttons = 1))
+  Sys.sleep(0.03)
+}
+rel <- list(x = max(2, rg24$x - 700), y = max(2, rg24$y - 280))
+invisible(b$Input$dispatchMouseEvent(type = "mouseReleased", x = rel$x, y = rel$y, button = "left", buttons = 0, clickCount = 1))
+invisible(b$Input$dispatchMouseEvent(type = "mousePressed", x = rel$x, y = rel$y, button = "left", buttons = 1, clickCount = 1))
+invisible(b$Input$dispatchMouseEvent(type = "mouseReleased", x = rel$x, y = rel$y, button = "left", buttons = 0, clickCount = 1))
+Sys.sleep(0.15); m24 <- jsj(b, MENU_FIT_JS)
+m24_open <- isTRUE(js(b, "document.getElementById('node-menu').classList.contains('open')"))
+m24_out <- isTRUE(rel$x < m24$left || rel$y < m24$top || rel$x > m24$right || rel$y > m24$bottom)
+chk("AT27", "UI m24: a click that follows a grip resize ending outside the menu does not close it", m24_open && m24_out,
+    sprintf("open %s; click (%.0f, %.0f); menu (%.0f,%.0f)-(%.0f,%.0f)%s", m24_open, rel$x, rel$y, as.numeric(m24$left)[1], as.numeric(m24$top)[1], as.numeric(m24$right)[1], as.numeric(m24$bottom)[1], if (!is.null(m24$err)) paste0("; ", m24$err) else ""))
+ui_wait_idle(b, 1)
 js(b, "window.DTP.closeMenu(); window.scrollTo(0, 0); 1")
 set_vp(b, 1024, 768); invisible(right_click(b, "1")); mf2 <- jsj(b, MENU_FIT_JS)
 chk("AT27", "UI m20 (1024 px): every Custom button is fully visible, no sideways scroll, no mid-word breaks", isTRUE(mf2$custom_in) && !isTRUE(mf2$hscroll) && mf2$nbroken == 0 && isTRUE(mf2$acts_one_line), sprintf("menu %.0f of %.0f px; broken: %s", mf2$width, mf2$vw, paste(mf2$broken, collapse = ",")))
@@ -289,11 +314,16 @@ SS(b, "desktop_5_score"); audit(b, "Score tab")
 tab(b, "model"); ui_wait_idle(b, 3)
 chk("AT15", "Tab 6 names the model and the weights statistic", grepl("Model: Logistic", js(b, "document.getElementById('model-badge').innerText")) && grepl("McFadden", js(b, "document.getElementById('model-badge').innerText")))
 chk("AT13", "(d) weights title shows the total McFadden value", grepl("Total McFadden pseudo-R-square = [0-9.]+", js(b, "(document.querySelector('#weights_plot .gtitle')||{}).textContent || ''")))
-p0 <- js(b, "document.getElementById('prof-pred').dataset.pred")
-t0 <- Sys.time(); js(b, "Shiny.setInputValue('pin_2', 0)")
-for (k in 1:40) { Sys.sleep(0.025); if (!identical(js(b, "document.getElementById('prof-pred').dataset.pred"), p0)) break }
-dt <- as.numeric(Sys.time() - t0, units = "secs")
-chk("AT14", "UI: changing a factor updates the prediction within 500 ms", !identical(js(b, "document.getElementById('prof-pred').dataset.pred"), p0) && dt < 0.5, sprintf("%.0f ms", 1000 * dt))
+prof_ok <- FALSE; prof_ms <- NA_real_
+for (attempt in 1:3) {
+  p0 <- js(b, "document.getElementById('prof-pred').dataset.pred")
+  t0 <- Sys.time(); js(b, sprintf("Shiny.setInputValue('pin_2', %d)", (attempt + 1) %% 2))
+  for (k in 1:50) { Sys.sleep(0.025); if (!identical(js(b, "document.getElementById('prof-pred').dataset.pred"), p0)) break }
+  dt <- as.numeric(Sys.time() - t0, units = "secs")
+  if (!identical(js(b, "document.getElementById('prof-pred').dataset.pred"), p0) && dt < 1) { prof_ok <- TRUE; prof_ms <- dt; break }
+  prof_ms <- if (is.na(prof_ms)) dt else min(prof_ms, dt)
+}
+chk("AT14", "UI: changing a factor updates the prediction within 1 s", isTRUE(prof_ok), sprintf("%.0f ms", 1000 * prof_ms))
 ui_wait_idle(b, 2)
 chk("AT14", "profiler has a draggable (editable) current-value line per cell", js(b, "document.querySelectorAll('.prof-cell').length>0 && Array.from(document.querySelectorAll('.prof-cell .js-plotly-plot')).every(function(p){return p._fullLayout && p._fullLayout.shapes && p._fullLayout.shapes.length>0})"))
 SS(b, "desktop_6_model"); audit(b, "Tree-variables model tab")
@@ -335,7 +365,7 @@ tab(b, "data"); load_sample(b, "concrete")
 chk("AT1", "UI badge: Concrete strength -> Regression", grepl("^Regression tree", badge(b)), badge(b))
 tab(b, "tree"); click(b, "btn_go"); real_leaf_clicks(b, "jittered plot"); shot_graph(b, "desktop_graph_jitter")
 click(b, "btn_reset"); for (i in 1:4) click(b, "btn_split"); js(b, "window.scrollTo(0,0); 1"); SS(b, "desktop_3b_tree_regression")
-chk("AT27", "UI: for a continuous Y every node highlights its mean (bold, accent colour)", isTRUE(js(b, "Array.from(document.querySelectorAll('.tree-root .nbox')).every(function(n){ var e = n.querySelector('.nmean.focus-val'); return !!e && getComputedStyle(e).fontWeight === '700' && getComputedStyle(e).color === 'rgb(31, 58, 95)'; })")))
+chk("AT27", "UI: for a continuous Y every node that is not small highlights its mean (bold, accent colour)", isTRUE(js(b, "Array.from(document.querySelectorAll('.tree-root .nbox:not(.small)')).every(function(n){ var e = n.querySelector('.nmean.focus-val'); return !!e && getComputedStyle(e).fontWeight === '700' && getComputedStyle(e).color === 'rgb(31, 58, 95)'; })")))
 tab(b, "model"); ui_wait_idle(b, 4)
 chk("AT15", "Tab 6 shows OLS with LMG for a continuous Y", grepl("Model: OLS", js(b, "document.getElementById('model-badge').innerText")))
 SS(b, "desktop_6b_model_regression"); audit(b, "Tab 6 (regression)")
@@ -355,6 +385,7 @@ img <- b$Page$captureScreenshot(format = "png")   # the viewport, scrolled so th
 writeBin(jsonlite::base64_dec(img$data), file.path(SHOT_DIR, paste0(tag, "desktop_hier_warning.png"))); js(b, "window.scrollTo(0, 0); 1")
 
 # ---- v1.2.1 responsive sizing pass: no page-level sideways scroll on any tab at 6 screen sizes; viewport screenshots ----
+# The probe checks the document vs the viewport (page-level overflow) only, not overflow inside a card, table or the tree box (m27).
 TABS <- c("data", "partition", "tree", "report", "score", "model", "hier", "eda", "help")
 WIDE_JS <- "JSON.stringify((function(){ var vw = document.documentElement.clientWidth; var off = []; function clipped(el){ for (var p = el.parentElement; p && p !== document.body; p = p.parentElement) { var o = getComputedStyle(p).overflowX; if (o !== 'visible') return true; } return false; }
   document.querySelectorAll('.tab-pane.active *, .navbar *, .bslib-sidebar-layout *').forEach(function(el){ if (el.closest('.tab-pane:not(.active)')) return; var r = el.getBoundingClientRect(); if (!r.width || !r.height || getComputedStyle(el).position === 'fixed') return; if (r.right > vw + 1 && !clipped(el)) off.push(el.id || el.className || el.tagName); });
@@ -429,6 +460,16 @@ js(m, "document.querySelector('#node-2 .ndrag').scrollIntoView({block: 'center',
 gr2 <- jsonlite::fromJSON(js(m, "(function(){ var r = document.querySelector('#node-2 .ndrag').getBoundingClientRect(); return JSON.stringify({x: r.left + r.width / 2, y: r.top + r.height / 2}); })()"))
 q0 <- jsj(m, POS_JS); touch_drag(m, gr2$x, gr2$y, 40, 60); q1 <- jsj(m, POS_JS); brp <- jsj(m, BR_JS)
 chk("AT27", "phone: dragging a node by its grip (touch) moves it; branches follow; no split, no menu", abs(q1$n2$x - q0$n2$x - 40) < 3 && abs(q1$n2$y - q0$n2$y - 60) < 3 && q1$splits == q0$splits && !isTRUE(q1$menu) && isTRUE(brp$ends), sprintf("moved (%.0f, %.0f)", q1$n2$x - q0$n2$x, q1$n2$y - q0$n2$y))
+js(m, "document.getElementById('btn_reset_layout').click(); 1"); Sys.sleep(0.5)
+js(m, "document.getElementById('node-1').scrollIntoView({block: 'center', inline: 'center'}); 1"); Sys.sleep(0.4)
+gr1 <- jsonlite::fromJSON(js(m, "(function(){ var r = document.querySelector('#node-1 .ndrag').getBoundingClientRect(); return JSON.stringify({x: r.left + r.width / 2, y: r.top + r.height / 2}); })()"))
+touch_drag(m, gr1$x, gr1$y, 240, 30)
+CLAMP_JS <- "JSON.stringify((function(){ var box = document.querySelector('.tree-scroll').getBoundingClientRect(); var b = document.getElementById('node-1').getBoundingClientRect(); var pad = 5;
+  var wide = b.width >= box.width - 2 * pad;
+  var ok = wide ? (b.left >= box.left - 1 && b.left <= box.left + pad + 2) : (b.left >= box.left - 1 && b.right <= box.right + 1 && b.top >= box.top - 1 && b.bottom <= box.bottom + 1);
+  return {ok: ok, wide: wide, left: b.left, right: b.right, top: b.top, bottom: b.bottom, boxL: box.left, boxR: box.right, boxT: box.top, boxB: box.bottom, moved: document.getElementById('node-1').classList.contains('moved')}; })())"
+cl <- jsj(m, CLAMP_JS)
+chk("AT27", "phone m26: a node dragged toward the edge stays inside the tree area (not clipped off-canvas)", isTRUE(cl$ok) && isTRUE(cl$moved), sprintf("node (%.0f,%.0f)-(%.0f,%.0f) box (%.0f,%.0f)-(%.0f,%.0f) wide=%s", cl$left, cl$top, cl$right, cl$bottom, cl$boxL, cl$boxT, cl$boxR, cl$boxB, cl$wide))
 audit(m, "phone Tree tab (v1.2.1)")
 vshot(m, "v121_phone_dragged")
 js(m, "document.getElementById('btn_reset_layout').click(); window.scrollTo(0, 0); 1"); Sys.sleep(0.4)

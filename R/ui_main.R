@@ -78,7 +78,7 @@ tab_tree <- function() {
         tip(htmltools::tags$button(id = "btn_drawer", type = "button", class = "btn btn-outline-primary btn-lg-touch", `aria-controls` = "node-drawer", `aria-expanded` = "false", "Node panel"), "node_drawer")),
       shiny::uiOutput("go_status"),
       gcard("Leaf graph", "leaf_graph", shiny::uiOutput("leaf_sort_ui"), plotly::plotlyOutput("leaf_plot", height = "360px"),
-        htmltools::tags$p(class = "leaf-legend", tip(htmltools::tags$span("Column width = n"), "column_width_n"), " \u00b7 ", tip(htmltools::tags$span("Mosaic plot"), "mosaic_plot"), " \u00b7 ", tip(htmltools::tags$span("Jittered plot"), "jittered_plot"), " \u00b7 ", tip(htmltools::tags$span("Mean line"), "mean_line"), " \u00b7 * = n<30")),
+        htmltools::tags$p(class = "leaf-legend", tip(htmltools::tags$span("Column width = n"), "column_width_n"), " \u00b7 ", tip(htmltools::tags$span("Mosaic plot"), "mosaic_plot"), " \u00b7 ", tip(htmltools::tags$span("Jittered plot"), "jittered_plot"), " \u00b7 ", tip(htmltools::tags$span("Mean line"), "mean_line"), " \u00b7 ", tip(htmltools::tags$span("* = n<30 in any shown set"), "small_n"))),
       gcard("Tree", "node",
         htmltools::tags$div(class = "tree-tools",
           shiny::uiOutput("focus_ui", inline = TRUE),

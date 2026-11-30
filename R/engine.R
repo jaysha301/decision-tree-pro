@@ -632,10 +632,21 @@ leaf_report <- function(tree, ctx) {
   do.call(rbind, rows)
 }
 
+# Label for the n<30 badge: names every shown set under 30, e.g. "Test n<30 (21)".
+# `counts` is a named numeric vector (Training, and Validation / Test when shown).
+small_set_label <- function(counts) {
+  counts <- counts[!is.na(counts)]
+  w <- which(counts < 30)
+  if (!length(w)) return(NULL)
+  paste(sprintf("%s n<30 (%s)", names(counts)[w], format(counts[w], big.mark = ",", trim = TRUE)), collapse = "; ")
+}
+
 # Data for the JMP-style partition graph (Training rows). One column per leaf, width
 # proportional to its n, sorted high to low by the rate of `sort_level` (classification)
 # or by the leaf mean (regression). x0/x1 are the column edges on a 0-1 axis.
-leaf_graph_data <- function(tree, ctx, sort_level = NULL) {
+# set_n: optional named list of other-set counts by node id (as from the Tree tab);
+# a leaf is small if Training n < 30 or any of those sets has n < 30 (same rule as the node badge).
+leaf_graph_data <- function(tree, ctx, sort_level = NULL, set_n = NULL) {
   lv <- leaf_ids(tree)
   d <- data.frame(leaf = lv, rule = vapply(lv, function(i) node_path(tree, i), ""),
                   n = vapply(lv, function(i) tree$nodes[[i]]$summary$n, numeric(1)), stringsAsFactors = FALSE)
@@ -651,7 +662,20 @@ leaf_graph_data <- function(tree, ctx, sort_level = NULL) {
   o <- order(-d$sort_value, as.numeric(d$leaf)); d <- d[o, , drop = FALSE]
   if (ctx$tree_type == "classification") d$share <- I(sh[o, , drop = FALSE])
   d$pct <- d$n / sum(d$n); d$x1 <- cumsum(d$pct); d$x0 <- d$x1 - d$pct; d$xmid <- (d$x0 + d$x1) / 2
-  d$small <- d$n < 30
+  d$small <- FALSE; note <- character(nrow(d))
+  for (i in seq_len(nrow(d))) {
+    counts <- c(Training = d$n[i])
+    if (length(set_n)) {
+      for (sn in names(set_n)) {
+        v <- set_n[[sn]][d$leaf[i]]
+        counts[[sn]] <- if (length(v) != 1L || is.na(v)) 0 else unname(v)
+      }
+    }
+    lab <- small_set_label(counts)
+    d$small[i] <- !is.null(lab)
+    note[i] <- if (is.null(lab)) "" else lab
+  }
+  d$small_note <- note
   rownames(d) <- NULL
   d
 }

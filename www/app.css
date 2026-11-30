@@ -194,7 +194,9 @@ table.menu-cands { width: 100%; border-collapse: collapse; font-size: .82rem; }
 .branch-legend { font-size: .8rem; color: #5F6368; display: inline-flex; align-items: center; gap: 4px; }
 .ntab tr.focus-row td { font-weight: 700; color: #1F3A5F; background: #E3EAF3; }
 .ntab tr.focus-row td.fc-count, .ntab tr.focus-row td.fc-rate { font-size: .95rem; }
+.nbox.small tr.focus-row td { color: #5F6B7A; background: #FFF4E0; }
 .nstat .focus-val { font-weight: 700; font-size: .95rem; color: #1F3A5F; background: #E3EAF3; padding: 0 4px; border-radius: 3px; }
+.nbox.small .nstat .focus-val { color: #5F6B7A; background: #FFF4E0; }
 .tree-root { position: relative; }
 .tree-root.svg-edges .tkids::before, .tree-root.svg-edges .tkids > .tnode::before { display: none; }
 .tree-root.svg-edges .tkids { padding-top: 26px; }

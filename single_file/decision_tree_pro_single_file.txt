@@ -213,7 +213,9 @@ table.menu-cands { width: 100%; border-collapse: collapse; font-size: .82rem; }
 .branch-legend { font-size: .8rem; color: #5F6368; display: inline-flex; align-items: center; gap: 4px; }
 .ntab tr.focus-row td { font-weight: 700; color: #1F3A5F; background: #E3EAF3; }
 .ntab tr.focus-row td.fc-count, .ntab tr.focus-row td.fc-rate { font-size: .95rem; }
+.nbox.small tr.focus-row td { color: #5F6B7A; background: #FFF4E0; }
 .nstat .focus-val { font-weight: 700; font-size: .95rem; color: #1F3A5F; background: #E3EAF3; padding: 0 4px; border-radius: 3px; }
+.nbox.small .nstat .focus-val { color: #5F6B7A; background: #FFF4E0; }
 .tree-root { position: relative; }
 .tree-root.svg-edges .tkids::before, .tree-root.svg-edges .tkids > .tnode::before { display: none; }
 .tree-root.svg-edges .tkids { padding-top: 26px; }
@@ -351,6 +353,8 @@ INLINE_JS <- r"---(/* Decision Tree Pro: tooltips from the shared glossary, tree
   document.addEventListener("touchend", function () { if (lp) { clearTimeout(lp.timer); lp = null; } }, { passive: true });
   document.addEventListener("click", function (e) {
     var t = e.target;
+    // m24: a click that follows a menu drag or resize (often landing outside the menu) must not close it
+    if (suppressMenuClick) { e.stopPropagation(); e.preventDefault(); return; }
     // the tap that ends a long-press must not land on the sheet that just opened under the finger
     if (Date.now() < suppressAllUntil || (suppressClick && t.closest && t.closest(".nbox"))) { e.stopPropagation(); e.preventDefault(); return; }
     var m = menuEl(), node = m && m.getAttribute("data-node");
@@ -387,26 +391,30 @@ INLINE_JS <- r"---(/* Decision Tree Pro: tooltips from the shared glossary, tree
   document.addEventListener("mouseover", function (e) { if (e.target.closest && e.target.closest("#node-hint")) { var h = document.getElementById("node-hint"); if (h) h.classList.remove("pulse"); } });
   function hintInit() { var h = document.getElementById("node-hint"); var seen = false; try { seen = localStorage.getItem("dtp_menu_seen") === "1"; } catch (e) {} if (h && seen) h.classList.remove("pulse"); }
   // drag the menu by its header
-  var mdrag = null;
+  var mdrag = null, mres = null, suppressMenuClick = false;
   document.addEventListener("pointerdown", function (e) {
     var head = e.target.closest && e.target.closest("#node-menu .menu-head"); if (!head || phoneView() || e.button !== 0) return;
     if (e.target.closest("button")) return;
-    var m = menuEl(), r = m.getBoundingClientRect(); mdrag = { x: e.clientX, y: e.clientY, l: r.left, t: r.top }; e.preventDefault();
+    var m = menuEl(), r = m.getBoundingClientRect(); mdrag = { x: e.clientX, y: e.clientY, l: r.left, t: r.top, moved: false }; e.preventDefault();
   });
   document.addEventListener("pointermove", function (e) {
     if (!mdrag) return; var m = menuEl();
+    if (Math.abs(e.clientX - mdrag.x) >= 3 || Math.abs(e.clientY - mdrag.y) >= 3) mdrag.moved = true;
     m.style.left = (mdrag.l + e.clientX - mdrag.x) + "px"; m.style.top = Math.max(0, mdrag.t + e.clientY - mdrag.y) + "px"; m.setAttribute("data-moved", "1");
   });
-  var mres = null;
   document.addEventListener("pointerdown", function (e) {
     var g = e.target.closest && e.target.closest("#node-menu .menu-resize"); if (!g || phoneView()) return;
-    var m = menuEl(); mres = { x: e.clientX, y: e.clientY, w: m.offsetWidth, h: m.offsetHeight }; e.preventDefault(); e.stopPropagation();
+    var m = menuEl(); mres = { x: e.clientX, y: e.clientY, w: m.offsetWidth, h: m.offsetHeight, moved: false }; e.preventDefault(); e.stopPropagation();
   }, true);
   document.addEventListener("pointermove", function (e) {
     if (!mres) return; var m = menuEl();
+    if (Math.abs(e.clientX - mres.x) >= 3 || Math.abs(e.clientY - mres.y) >= 3) mres.moved = true;
     m.style.width = Math.max(360, mres.w + e.clientX - mres.x) + "px"; m.style.height = Math.max(200, mres.h + e.clientY - mres.y) + "px"; m.style.maxHeight = "none"; m.setAttribute("data-sized", "1");
   });
-  document.addEventListener("pointerup", function () { mdrag = null; mres = null; });
+  document.addEventListener("pointerup", function () {
+    if ((mdrag && mdrag.moved) || (mres && mres.moved)) { suppressMenuClick = true; setTimeout(function () { suppressMenuClick = false; }, 500); }
+    mdrag = null; mres = null;
+  });
   // node offsets from dragging (screen layout only; kept across re-renders by node id)
   var offsets = {};
   function isBelow(d, id) { d = Number(d); id = Number(id); while (d > id) d = Math.floor(d / 2); return d === id; }
@@ -451,7 +459,49 @@ INLINE_JS <- r"---(/* Decision Tree Pro: tooltips from the shared glossary, tree
     }
     var bt = document.getElementById("btn_fit_tree"); if (bt) { bt.setAttribute("aria-pressed", fitScale < 1 ? "true" : "false"); bt.classList.toggle("active", fitScale < 1); }
   }
-  function relayout() { applyOffsets(); applyFit(); drawEdges(); if (menuAnchor) placeMenu(); }
+  // On a phone, a drag must not pull the grabbed node further off the visible tree area.
+  // Only that node is constrained: shifting a whole subtree to fit every descendant would yank it off-screen.
+  // Overflow already present at pointer-down is kept (a child in a wide tree may start partly out of view).
+  // After Fit tree runs at the end of the drag, the same rule is applied again so a scale change cannot
+  // leave the node clipped off-canvas.
+  var lastClamp = null;
+  function boxOverflow(r, br, pad) {
+    return { L: br.left + pad - r.left, R: r.right - (br.right - pad), T: br.top + pad - r.top, B: r.bottom - (br.bottom - pad) };
+  }
+  function clampPhoneDrag(job) {
+    if (!phoneView() || !job) return false;
+    var box = document.querySelector(".tree-scroll"); if (!box) return false;
+    var el = document.querySelector('.tree-root .nbox[data-node="' + job.id + '"]'); if (!el) return false;
+    var br = box.getBoundingClientRect(), r = el.getBoundingClientRect(), k = fitScale || 1, pad = 4, dx = 0, dy = 0;
+    var ov = boxOverflow(r, br, pad), ov0 = job.ov || { L: 0, R: 0, T: 0, B: 0 };
+    function cap(cur, start) { start = Math.max(0, start || 0); return cur > start ? cur - start : 0; }
+    if (r.width < br.width - 2 * pad) {
+      var exL = cap(ov.L, ov0.L), exR = cap(ov.R, ov0.R);
+      dx = exL ? exL : (exR ? -exR : 0);
+    } else {
+      var exLw = cap(ov.L, ov0.L); if (exLw) dx = exLw;
+    }
+    if (r.height < br.height - 2 * pad) {
+      var exT = cap(ov.T, ov0.T), exB = cap(ov.B, ov0.B);
+      dy = exT ? exT : (exB ? -exB : 0);
+    } else {
+      var exTw = cap(ov.T, ov0.T); if (exTw) dy = exTw;
+    }
+    if (!dx && !dy) return false;
+    Array.prototype.forEach.call(document.querySelectorAll(".tree-root .nbox[data-node]"), function (b) {
+      var id = b.getAttribute("data-node"); if (!isBelow(id, job.id)) return;
+      if (!offsets[id]) offsets[id] = { dx: 0, dy: 0 };
+      offsets[id].dx += dx / k; offsets[id].dy += dy / k;
+    });
+    return true;
+  }
+  function relayout() {
+    applyOffsets();
+    if (!ndrag) applyFit();
+    var job = ndrag ? { id: ndrag.id, ov: ndrag.ov } : lastClamp;
+    if (phoneView() && clampPhoneDrag(job)) applyOffsets();
+    drawEdges(); if (menuAnchor) placeMenu();
+  }
   document.addEventListener("click", function (e) { if (e.target.closest && e.target.closest("#btn_fit_tree")) { fitMode = fitScale < 1 ? "off" : "on"; relayout(); } });
   window.DTP_LAYOUT = { offsets: function () { return offsets; }, redraw: relayout, scale: function () { return fitScale; } };
   var ndrag = null, DRAG_PX = 6;
@@ -459,8 +509,12 @@ INLINE_JS <- r"---(/* Decision Tree Pro: tooltips from the shared glossary, tree
     var b = e.target.closest && e.target.closest(".tree-root .nbox[data-node]"); if (!b) return;
     var grip = e.target.closest(".ndrag");
     if (e.pointerType === "mouse" ? e.button !== 0 : !grip) return;   // mouse: anywhere on the node; touch/pen: the grip only (the rest scrolls)
-    ndrag = { id: b.getAttribute("data-node"), x: e.clientX, y: e.clientY, moved: false, pid: e.pointerId, start: {} };
+    ndrag = { id: b.getAttribute("data-node"), x: e.clientX, y: e.clientY, moved: false, pid: e.pointerId, start: {}, ov: { L: 0, R: 0, T: 0, B: 0 } };
     Object.keys(offsets).forEach(function (k) { ndrag.start[k] = { dx: offsets[k].dx, dy: offsets[k].dy }; });
+    if (phoneView()) {
+      var box0 = document.querySelector(".tree-scroll");
+      if (box0) ndrag.ov = boxOverflow(b.getBoundingClientRect(), box0.getBoundingClientRect(), 4);
+    }
     if (grip) e.preventDefault();
   });
   document.addEventListener("pointermove", function (e) {
@@ -475,8 +529,15 @@ INLINE_JS <- r"---(/* Decision Tree Pro: tooltips from the shared glossary, tree
     relayout(); e.preventDefault();
   });
   function endDrag() {
-    if (!ndrag) return; var moved = ndrag.moved; ndrag = null; document.body.classList.remove("node-dragging");
-    if (moved) { suppressClick = true; setTimeout(function () { suppressClick = false; }, 350); }
+    if (!ndrag) return;
+    var moved = ndrag.moved;
+    if (moved) lastClamp = { id: ndrag.id, ov: ndrag.ov };
+    ndrag = null; document.body.classList.remove("node-dragging");
+    if (moved) {
+      relayout();
+      lastClamp = null;
+      suppressClick = true; setTimeout(function () { suppressClick = false; }, 350);
+    }
   }
   document.addEventListener("pointerup", endDrag); document.addEventListener("pointercancel", endDrag);
   document.addEventListener("contextmenu", function (e) { if (suppressClick && e.target.closest && e.target.closest(".nbox")) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
@@ -545,7 +606,7 @@ apply_partition|Apply partition|Partition|Re-draw the sets with these settings. 
 kfold|K-fold cross-validation|Partition|Without a Validation set, Go splits the Training rows into K parts, grows a tree on K-1 parts, checks it on the part left out, and repeats.
 set_download|Download set|Partition|Save the rows of this set as a CSV file.
 n|n (row count)|General|The number of rows a number is based on. Small n means less certainty.
-small_n|Small sample warning (n<30)|General|Very small group, results unreliable. Shown when a group has fewer than 30 rows; it is never highlighted as a finding.
+small_n|Small sample warning (n<30)|General|Very small group, results unreliable. Shown when a group has fewer than 30 rows in any shown set (Training, Validation or Test); the badge names the set and its n. It is never highlighted as a finding.
 tree_type|Tree type|Tree|A regression tree predicts a number (each leaf shows an average). A classification tree predicts a class (each leaf shows class shares).
 split|Split|Tree|Make the single best split available anywhere in the tree.
 prune|Prune|Tree|Remove the most recent split whose two children are leaves.
@@ -572,7 +633,7 @@ min_logworth|Minimum LogWorth|Tree|Split and Go only make splits at least this c
 search|Find a variable|Tree|Highlight every node that splits on a variable whose name contains this text.
 rule|Rule|Tree|The plain-language conditions that define a node, such as "Carat < 0.95 AND Cut in {Ideal}".
 or_missing|(or missing)|Tree|Rows with a blank value for this variable go to this side, the side that gave the better split.
-leaf_graph|Leaf graph|Tree|A picture of the leaves, one column per leaf. Classification shows a mosaic plot, regression a jittered plot. Click a column to select that leaf in the tree.\nmosaic_plot|Mosaic plot|Tree|Each column is a leaf, divided into the share of each class, with the chosen class at the bottom of each column. Columns are sorted from the highest to the lowest share of the chosen class.\njittered_plot|Jittered plot|Tree|Each dot is a Training row, placed in its leaf\'s column and spread sideways at random so dots do not hide each other. Leaves are sorted from the highest to the lowest average.\ncolumn_width_n|Column width = n|Tree|A wider column holds more rows: each column\'s width is its share of the Training rows.\nmean_line|Mean line|Tree|The short line across a column is that leaf\'s average; the dotted line across the whole chart is the overall average.\nleaf_sort_level|Sort by class|Tree|The class whose share decides the order of the columns, from highest to lowest. Its share is shown in navy, except in columns with fewer than 30 rows, which are grey with amber hatching.
+leaf_graph|Leaf graph|Tree|A picture of the leaves, one column per leaf. Classification shows a mosaic plot, regression a jittered plot. Click a column to select that leaf in the tree.\nmosaic_plot|Mosaic plot|Tree|Each column is a leaf, divided into the share of each class, with the chosen class at the bottom of each column. Columns are sorted from the highest to the lowest share of the chosen class.\njittered_plot|Jittered plot|Tree|Each dot is a Training row, placed in its leaf\'s column and spread sideways at random so dots do not hide each other. Leaves are sorted from the highest to the lowest average.\ncolumn_width_n|Column width = n|Tree|A wider column holds more rows: each column\'s width is its share of the Training rows.\nmean_line|Mean line|Tree|The short line across a column is that leaf\'s average; the dotted line across the whole chart is the overall average.\nleaf_sort_level|Sort by class|Tree|The class whose share decides the order of the columns, from highest to lowest. Its share is shown in navy, except in columns with fewer than 30 rows in any shown set, which are grey with amber hatching.
 rate|Rate|Tree|The share of the node\'s Training rows in each class.
 prob|Prob|Tree|The predicted probability of each class for a new row in this leaf. It is the rate nudged slightly toward the overall mix so it is never exactly 0 or 1.
 mean|Mean|Tree|The average Y of the rows in the node.
@@ -1669,10 +1730,21 @@ leaf_report <- function(tree, ctx) {
   do.call(rbind, rows)
 }
 
+# Label for the n<30 badge: names every shown set under 30, e.g. "Test n<30 (21)".
+# `counts` is a named numeric vector (Training, and Validation / Test when shown).
+small_set_label <- function(counts) {
+  counts <- counts[!is.na(counts)]
+  w <- which(counts < 30)
+  if (!length(w)) return(NULL)
+  paste(sprintf("%s n<30 (%s)", names(counts)[w], format(counts[w], big.mark = ",", trim = TRUE)), collapse = "; ")
+}
+
 # Data for the JMP-style partition graph (Training rows). One column per leaf, width
 # proportional to its n, sorted high to low by the rate of `sort_level` (classification)
 # or by the leaf mean (regression). x0/x1 are the column edges on a 0-1 axis.
-leaf_graph_data <- function(tree, ctx, sort_level = NULL) {
+# set_n: optional named list of other-set counts by node id (as from the Tree tab);
+# a leaf is small if Training n < 30 or any of those sets has n < 30 (same rule as the node badge).
+leaf_graph_data <- function(tree, ctx, sort_level = NULL, set_n = NULL) {
   lv <- leaf_ids(tree)
   d <- data.frame(leaf = lv, rule = vapply(lv, function(i) node_path(tree, i), ""),
                   n = vapply(lv, function(i) tree$nodes[[i]]$summary$n, numeric(1)), stringsAsFactors = FALSE)
@@ -1688,7 +1760,20 @@ leaf_graph_data <- function(tree, ctx, sort_level = NULL) {
   o <- order(-d$sort_value, as.numeric(d$leaf)); d <- d[o, , drop = FALSE]
   if (ctx$tree_type == "classification") d$share <- I(sh[o, , drop = FALSE])
   d$pct <- d$n / sum(d$n); d$x1 <- cumsum(d$pct); d$x0 <- d$x1 - d$pct; d$xmid <- (d$x0 + d$x1) / 2
-  d$small <- d$n < 30
+  d$small <- FALSE; note <- character(nrow(d))
+  for (i in seq_len(nrow(d))) {
+    counts <- c(Training = d$n[i])
+    if (length(set_n)) {
+      for (sn in names(set_n)) {
+        v <- set_n[[sn]][d$leaf[i]]
+        counts[[sn]] <- if (length(v) != 1L || is.na(v)) 0 else unname(v)
+      }
+    }
+    lab <- small_set_label(counts)
+    d$small[i] <- !is.null(lab)
+    note[i] <- if (is.null(lab)) "" else lab
+  }
+  d$small_note <- note
   rownames(d) <- NULL
   d
 }
@@ -2590,7 +2675,7 @@ tab_tree <- function() {
         tip(htmltools::tags$button(id = "btn_drawer", type = "button", class = "btn btn-outline-primary btn-lg-touch", `aria-controls` = "node-drawer", `aria-expanded` = "false", "Node panel"), "node_drawer")),
       shiny::uiOutput("go_status"),
       gcard("Leaf graph", "leaf_graph", shiny::uiOutput("leaf_sort_ui"), plotly::plotlyOutput("leaf_plot", height = "360px"),
-        htmltools::tags$p(class = "leaf-legend", tip(htmltools::tags$span("Column width = n"), "column_width_n"), " \u00b7 ", tip(htmltools::tags$span("Mosaic plot"), "mosaic_plot"), " \u00b7 ", tip(htmltools::tags$span("Jittered plot"), "jittered_plot"), " \u00b7 ", tip(htmltools::tags$span("Mean line"), "mean_line"), " \u00b7 * = n<30")),
+        htmltools::tags$p(class = "leaf-legend", tip(htmltools::tags$span("Column width = n"), "column_width_n"), " \u00b7 ", tip(htmltools::tags$span("Mosaic plot"), "mosaic_plot"), " \u00b7 ", tip(htmltools::tags$span("Jittered plot"), "jittered_plot"), " \u00b7 ", tip(htmltools::tags$span("Mean line"), "mean_line"), " \u00b7 ", tip(htmltools::tags$span("* = n<30 in any shown set"), "small_n"))),
       gcard("Tree", "node",
         htmltools::tags$div(class = "tree-tools",
           shiny::uiOutput("focus_ui", inline = TRUE),
@@ -3295,7 +3380,7 @@ app_server <- function(input, output, session) {
       nd <- t$nodes[[id]]; s <- nd$summary
       edge <- if (id == "1") "All Training rows" else { par <- format(floor(as.numeric(id) / 2), scientific = FALSE, trim = TRUE); r <- split_rules(t$nodes[[par]]$split); if (as.numeric(id) %% 2 == 0) r$left else r$right }
       others <- vapply(names(nc), function(sn) { v <- nc[[sn]][id]; if (is.na(v)) 0 else v }, numeric(1))
-      small <- s$n < 30 || any(others < 30)
+      lab <- small_set_label(c(Training = s$n, others)); small <- !is.null(lab)
       body <- if (c0$tree_type == "regression") htmltools::tags$div(class = "nstat", htmltools::tags$span(class = "nmean focus-val gtip", `data-gloss` = "focus_class", `data-bs-title` = gloss("focus_class"), paste("Mean", fmt_num(s$mean))), " \u00b7 ",
                                                                      htmltools::tags$span(class = "gtip", `data-gloss` = "sd", `data-bs-title` = gloss("sd"), paste("SD", fmt_num(s$sd))))
               else { pr <- leaf_prob(t, id)
@@ -3309,7 +3394,7 @@ app_server <- function(input, output, session) {
         htmltools::tags$div(class = "nhead", htmltools::tags$span(class = "nid", paste0(if (is.null(nd$split)) "Leaf " else "Node ", id)),
           htmltools::tags$span(class = "nlab gtip", `data-gloss` = "training", `data-bs-title` = gloss("training"), paste0("n = ", fmt_n(s$n))),
           lapply(names(others), function(sn) htmltools::tags$span(class = "nother gtip", `data-gloss` = tolower(sn), `data-bs-title` = gloss(tolower(sn)), paste0(substr(sn, 1, 1), " ", fmt_n(others[[sn]])))),
-          if (small) htmltools::tags$span(class = "badge-small gtip", `data-gloss` = "small_n", `data-bs-title` = gloss("small_n"), "n<30"),
+          if (small) htmltools::tags$span(class = "badge-small gtip", `data-gloss` = "small_n", `data-bs-title` = gloss("small_n"), lab),
           if (isTRUE(nd$locked)) htmltools::tags$span(class = "lockico gtip", `data-gloss` = "lock", `data-bs-title` = gloss("lock"), lock_svg()),
           if (isTRUE(nd$split$user)) htmltools::tags$span(class = "manual-tag gtip", `data-gloss` = "manual_split", `data-bs-title` = gloss("manual_split"), "manual")),
         body)
@@ -3372,13 +3457,13 @@ app_server <- function(input, output, session) {
   leaf_gd <- shiny::reactive({
     t <- rv$tree; shiny::req(t); c0 <- ctx()
     lvl <- if (c0$tree_type == "classification") (if (isTRUE(input$leaf_sort_level %in% c0$ylev)) input$leaf_sort_level else c0$ylev[event_idx() %||% 1L]) else NULL
-    leaf_graph_data(t, c0, lvl)
+    leaf_graph_data(t, c0, lvl, set_n = node_counts())
   })
   output$leaf_plot <- plotly::renderPlotly({
     t <- rv$tree; shiny::req(t); c0 <- ctx(); d <- leaf_gd(); sel <- rv$sel
     is_sel <- d$leaf == sel
     tip_base <- sprintf("<b>Leaf %s</b><br>%s<br>n = %s (%.1f%% of Training rows)", d$leaf, d$rule, fmt_n(d$n), 100 * d$pct)
-    tip_base <- paste0(tip_base, ifelse(d$small, "<br>n<30: Very small group, results unreliable", ""))
+    tip_base <- paste0(tip_base, ifelse(nzchar(d$small_note), paste0("<br>", d$small_note, ": Very small group, results unreliable"), ""))
     # Every column keeps its label and n (and * for n<30); crowded labels are rotated, never blanked.
     pw <- shiny::isolate(session$clientData$output_leaf_plot_width); pw <- if (is.null(pw) || !is.numeric(pw) || pw < 100) 900 else pw - 70   # plot area width
     tick <- list(tickvals = d$xmid, ticktext = sprintf("L%s%s / n=%s", d$leaf, ifelse(d$small, "*", ""), fmt_n(d$n)),

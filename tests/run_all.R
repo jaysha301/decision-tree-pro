@@ -30,4 +30,6 @@ for (a in names(title)) {
 lines <- c(lines, "", "## All checks", "", "| AT | Check | Result | Detail |", "|---|---|---|---|",
   sprintf("| %s | %s | %s | %s |", res$at, gsub("\\|", "/", res$check), ifelse(res$pass, "PASS", "FAIL"), gsub("\\|", "/", substr(res$detail, 1, 160))))
 writeLines(lines, file.path(OUT, "AT_RESULTS.md"))
-cat(sprintf("\nTOTAL: %d checks, %d pass, %d fail. Leak check: %s\n", nrow(res), sum(res$pass), sum(!res$pass), if (lk_pass) "PASS" else "FAIL"))
+nfail <- sum(!res$pass)
+cat(sprintf("\nTOTAL: %d checks, %d pass, %d fail. Leak check: %s\n", nrow(res), sum(res$pass), nfail, if (lk_pass) "PASS" else "FAIL"))
+if (nfail > 0L || !isTRUE(lk_pass)) quit(status = 1)

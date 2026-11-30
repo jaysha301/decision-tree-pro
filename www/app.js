@@ -102,6 +102,8 @@
   document.addEventListener("touchend", function () { if (lp) { clearTimeout(lp.timer); lp = null; } }, { passive: true });
   document.addEventListener("click", function (e) {
     var t = e.target;
+    // m24: a click that follows a menu drag or resize (often landing outside the menu) must not close it
+    if (suppressMenuClick) { e.stopPropagation(); e.preventDefault(); return; }
     // the tap that ends a long-press must not land on the sheet that just opened under the finger
     if (Date.now() < suppressAllUntil || (suppressClick && t.closest && t.closest(".nbox"))) { e.stopPropagation(); e.preventDefault(); return; }
     var m = menuEl(), node = m && m.getAttribute("data-node");
@@ -138,26 +140,30 @@
   document.addEventListener("mouseover", function (e) { if (e.target.closest && e.target.closest("#node-hint")) { var h = document.getElementById("node-hint"); if (h) h.classList.remove("pulse"); } });
   function hintInit() { var h = document.getElementById("node-hint"); var seen = false; try { seen = localStorage.getItem("dtp_menu_seen") === "1"; } catch (e) {} if (h && seen) h.classList.remove("pulse"); }
   // drag the menu by its header
-  var mdrag = null;
+  var mdrag = null, mres = null, suppressMenuClick = false;
   document.addEventListener("pointerdown", function (e) {
     var head = e.target.closest && e.target.closest("#node-menu .menu-head"); if (!head || phoneView() || e.button !== 0) return;
     if (e.target.closest("button")) return;
-    var m = menuEl(), r = m.getBoundingClientRect(); mdrag = { x: e.clientX, y: e.clientY, l: r.left, t: r.top }; e.preventDefault();
+    var m = menuEl(), r = m.getBoundingClientRect(); mdrag = { x: e.clientX, y: e.clientY, l: r.left, t: r.top, moved: false }; e.preventDefault();
   });
   document.addEventListener("pointermove", function (e) {
     if (!mdrag) return; var m = menuEl();
+    if (Math.abs(e.clientX - mdrag.x) >= 3 || Math.abs(e.clientY - mdrag.y) >= 3) mdrag.moved = true;
     m.style.left = (mdrag.l + e.clientX - mdrag.x) + "px"; m.style.top = Math.max(0, mdrag.t + e.clientY - mdrag.y) + "px"; m.setAttribute("data-moved", "1");
   });
-  var mres = null;
   document.addEventListener("pointerdown", function (e) {
     var g = e.target.closest && e.target.closest("#node-menu .menu-resize"); if (!g || phoneView()) return;
-    var m = menuEl(); mres = { x: e.clientX, y: e.clientY, w: m.offsetWidth, h: m.offsetHeight }; e.preventDefault(); e.stopPropagation();
+    var m = menuEl(); mres = { x: e.clientX, y: e.clientY, w: m.offsetWidth, h: m.offsetHeight, moved: false }; e.preventDefault(); e.stopPropagation();
   }, true);
   document.addEventListener("pointermove", function (e) {
     if (!mres) return; var m = menuEl();
+    if (Math.abs(e.clientX - mres.x) >= 3 || Math.abs(e.clientY - mres.y) >= 3) mres.moved = true;
     m.style.width = Math.max(360, mres.w + e.clientX - mres.x) + "px"; m.style.height = Math.max(200, mres.h + e.clientY - mres.y) + "px"; m.style.maxHeight = "none"; m.setAttribute("data-sized", "1");
   });
-  document.addEventListener("pointerup", function () { mdrag = null; mres = null; });
+  document.addEventListener("pointerup", function () {
+    if ((mdrag && mdrag.moved) || (mres && mres.moved)) { suppressMenuClick = true; setTimeout(function () { suppressMenuClick = false; }, 500); }
+    mdrag = null; mres = null;
+  });
   // node offsets from dragging (screen layout only; kept across re-renders by node id)
   var offsets = {};
   function isBelow(d, id) { d = Number(d); id = Number(id); while (d > id) d = Math.floor(d / 2); return d === id; }
@@ -202,7 +208,49 @@
     }
     var bt = document.getElementById("btn_fit_tree"); if (bt) { bt.setAttribute("aria-pressed", fitScale < 1 ? "true" : "false"); bt.classList.toggle("active", fitScale < 1); }
   }
-  function relayout() { applyOffsets(); applyFit(); drawEdges(); if (menuAnchor) placeMenu(); }
+  // On a phone, a drag must not pull the grabbed node further off the visible tree area.
+  // Only that node is constrained: shifting a whole subtree to fit every descendant would yank it off-screen.
+  // Overflow already present at pointer-down is kept (a child in a wide tree may start partly out of view).
+  // After Fit tree runs at the end of the drag, the same rule is applied again so a scale change cannot
+  // leave the node clipped off-canvas.
+  var lastClamp = null;
+  function boxOverflow(r, br, pad) {
+    return { L: br.left + pad - r.left, R: r.right - (br.right - pad), T: br.top + pad - r.top, B: r.bottom - (br.bottom - pad) };
+  }
+  function clampPhoneDrag(job) {
+    if (!phoneView() || !job) return false;
+    var box = document.querySelector(".tree-scroll"); if (!box) return false;
+    var el = document.querySelector('.tree-root .nbox[data-node="' + job.id + '"]'); if (!el) return false;
+    var br = box.getBoundingClientRect(), r = el.getBoundingClientRect(), k = fitScale || 1, pad = 4, dx = 0, dy = 0;
+    var ov = boxOverflow(r, br, pad), ov0 = job.ov || { L: 0, R: 0, T: 0, B: 0 };
+    function cap(cur, start) { start = Math.max(0, start || 0); return cur > start ? cur - start : 0; }
+    if (r.width < br.width - 2 * pad) {
+      var exL = cap(ov.L, ov0.L), exR = cap(ov.R, ov0.R);
+      dx = exL ? exL : (exR ? -exR : 0);
+    } else {
+      var exLw = cap(ov.L, ov0.L); if (exLw) dx = exLw;
+    }
+    if (r.height < br.height - 2 * pad) {
+      var exT = cap(ov.T, ov0.T), exB = cap(ov.B, ov0.B);
+      dy = exT ? exT : (exB ? -exB : 0);
+    } else {
+      var exTw = cap(ov.T, ov0.T); if (exTw) dy = exTw;
+    }
+    if (!dx && !dy) return false;
+    Array.prototype.forEach.call(document.querySelectorAll(".tree-root .nbox[data-node]"), function (b) {
+      var id = b.getAttribute("data-node"); if (!isBelow(id, job.id)) return;
+      if (!offsets[id]) offsets[id] = { dx: 0, dy: 0 };
+      offsets[id].dx += dx / k; offsets[id].dy += dy / k;
+    });
+    return true;
+  }
+  function relayout() {
+    applyOffsets();
+    if (!ndrag) applyFit();
+    var job = ndrag ? { id: ndrag.id, ov: ndrag.ov } : lastClamp;
+    if (phoneView() && clampPhoneDrag(job)) applyOffsets();
+    drawEdges(); if (menuAnchor) placeMenu();
+  }
   document.addEventListener("click", function (e) { if (e.target.closest && e.target.closest("#btn_fit_tree")) { fitMode = fitScale < 1 ? "off" : "on"; relayout(); } });
   window.DTP_LAYOUT = { offsets: function () { return offsets; }, redraw: relayout, scale: function () { return fitScale; } };
   var ndrag = null, DRAG_PX = 6;
@@ -210,8 +258,12 @@
     var b = e.target.closest && e.target.closest(".tree-root .nbox[data-node]"); if (!b) return;
     var grip = e.target.closest(".ndrag");
     if (e.pointerType === "mouse" ? e.button !== 0 : !grip) return;   // mouse: anywhere on the node; touch/pen: the grip only (the rest scrolls)
-    ndrag = { id: b.getAttribute("data-node"), x: e.clientX, y: e.clientY, moved: false, pid: e.pointerId, start: {} };
+    ndrag = { id: b.getAttribute("data-node"), x: e.clientX, y: e.clientY, moved: false, pid: e.pointerId, start: {}, ov: { L: 0, R: 0, T: 0, B: 0 } };
     Object.keys(offsets).forEach(function (k) { ndrag.start[k] = { dx: offsets[k].dx, dy: offsets[k].dy }; });
+    if (phoneView()) {
+      var box0 = document.querySelector(".tree-scroll");
+      if (box0) ndrag.ov = boxOverflow(b.getBoundingClientRect(), box0.getBoundingClientRect(), 4);
+    }
     if (grip) e.preventDefault();
   });
   document.addEventListener("pointermove", function (e) {
@@ -226,8 +278,15 @@
     relayout(); e.preventDefault();
   });
   function endDrag() {
-    if (!ndrag) return; var moved = ndrag.moved; ndrag = null; document.body.classList.remove("node-dragging");
-    if (moved) { suppressClick = true; setTimeout(function () { suppressClick = false; }, 350); }
+    if (!ndrag) return;
+    var moved = ndrag.moved;
+    if (moved) lastClamp = { id: ndrag.id, ov: ndrag.ov };
+    ndrag = null; document.body.classList.remove("node-dragging");
+    if (moved) {
+      relayout();
+      lastClamp = null;
+      suppressClick = true; setTimeout(function () { suppressClick = false; }, 350);
+    }
   }
   document.addEventListener("pointerup", endDrag); document.addEventListener("pointercancel", endDrag);
   document.addEventListener("contextmenu", function (e) { if (suppressClick && e.target.closest && e.target.closest(".nbox")) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
