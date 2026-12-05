@@ -1,0 +1,191 @@
+# v1.3 headless-browser checks (Addendum 6): AT26 bulk edits, AT27 R Code tab, AT28 inline ordinal order,
+# AT29 light redesign and step navigation, on desktop (1366x768) and phone (390x844), with real pointer/touch input.
+#   Rscript tests/test_v13_ui.R [app_dir]
+args <- commandArgs(TRUE); app_dir <- if (length(args)) args[1] else "."
+source("tests/at_lib.R"); source("tests/ui_helpers_chromote.R"); source("R/glossary.R")
+port_free <- function(p) tryCatch({ close(serverSocket(p)); TRUE }, error = function(e) FALSE)
+port <- 8860 + sample(0:30, 1); while (!port_free(port)) port <- 8860 + sample(0:30, 1)
+log <- tempfile(fileext = ".log")
+system2("Rscript", c("-e", shQuote(sprintf("shiny::runApp('%s', port=%d, launch.browser=FALSE)", app_dir, port))), wait = FALSE, stdout = log, stderr = log)
+url <- sprintf("http://localhost:%d", port)
+for (i in 1:60) { ok <- tryCatch({ suppressWarnings(readLines(url, n = 1)); TRUE }, error = function(e) FALSE); if (ok) break; Sys.sleep(0.5) }
+stop_server <- function(...) system(sprintf("pkill -f 'port=%d,'", port)); srv_guard <- new.env(); reg.finalizer(srv_guard, stop_server, onexit = TRUE)
+SHOT_DIR <- Sys.getenv("DTP_SHOT_DIR", "test_output/screenshots"); dir.create(SHOT_DIR, showWarnings = FALSE, recursive = TRUE)
+jsj <- function(b, code) jsonlite::fromJSON(js(b, code))
+vshot <- function(b, name) { img <- b$Page$captureScreenshot(format = "png"); writeBin(jsonlite::base64_dec(img$data), file.path(SHOT_DIR, paste0(name, ".png"))) }
+set_vp <- function(b, w, h, mobile = FALSE) { b$Emulation$setDeviceMetricsOverride(width = w, height = h, deviceScaleFactor = 1, mobile = mobile); if (mobile) b$Emulation$setTouchEmulationEnabled(enabled = TRUE, maxTouchPoints = 5); Sys.sleep(0.4) }
+# centre of the first visible element matching a selector, scrolled into view
+pt <- function(b, sel) jsj(b, sprintf("(function(){ var el = Array.from(document.querySelectorAll(%s)).find(function(e){ return e.offsetParent !== null; }); if (!el) return 'null';
+  el.scrollIntoView({block: 'center', behavior: 'instant'}); var r = el.getBoundingClientRect(); return JSON.stringify({x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height}); })()", jsonlite::toJSON(sel, auto_unbox = TRUE)))
+mclick <- function(b, sel, shift = FALSE, wait = 0.5) {   # a real mouse click (CDP), optionally with Shift held
+  p <- pt(b, sel); if (is.null(p)) stop("no element ", sel); Sys.sleep(0.15); md <- if (shift) 8L else 0L
+  b$Input$dispatchMouseEvent(type = "mouseMoved", x = p$x, y = p$y, modifiers = md)
+  b$Input$dispatchMouseEvent(type = "mousePressed", x = p$x, y = p$y, button = "left", buttons = 1, clickCount = 1, modifiers = md)
+  b$Input$dispatchMouseEvent(type = "mouseReleased", x = p$x, y = p$y, button = "left", buttons = 0, clickCount = 1, modifiers = md); Sys.sleep(wait); invisible(p) }
+tap <- function(b, sel, wait = 0.5) {   # a real finger tap (CDP touch)
+  p <- pt(b, sel); if (is.null(p)) stop("no element ", sel); Sys.sleep(0.15)
+  b$Input$dispatchTouchEvent(type = "touchStart", touchPoints = list(list(x = p$x, y = p$y))); Sys.sleep(0.08)
+  b$Input$dispatchTouchEvent(type = "touchEnd", touchPoints = list()); Sys.sleep(wait); invisible(p) }
+sel_count <- function(b) as.integer(js(b, "+document.querySelector('#bulk-count b').textContent"))
+checked <- function(b) js(b, "Array.from(document.querySelectorAll('#spec-table tbody .row-check')).filter(function(c){ return c.checked; }).map(function(c){ return c.dataset.col; }).join(',')")
+cols_js <- "Array.from(document.querySelectorAll('#spec-table tbody tr.spec-row')).map(function(r){ return r.dataset.col; })"
+type_of <- function(b, col) js(b, sprintf("(document.querySelector('select.spec-sel[data-col=\"%s\"][data-field=\"type\"]')||{}).value", col))
+role_of <- function(b, col) js(b, sprintf("(document.querySelector('select.spec-sel[data-col=\"%s\"][data-field=\"role\"]')||{}).value", col))
+ord_now <- function(b) js(b, "Array.from(document.querySelectorAll('#order-editor .ord-item')).map(function(e){ return e.dataset.level; }).join(',')")
+preview <- function(b, col) js(b, sprintf("(document.querySelector('tr.spec-row[data-col=\"%s\"] .ord-preview')||{}).textContent", col))
+NOWIDE_JS <- "JSON.stringify({sw: document.documentElement.scrollWidth, vw: document.documentElement.clientWidth})"
+gl_keys <- jsonlite::toJSON(GLOSSARY$key)
+GLOSS_JS <- sprintf("(function(){ var keys = new Set(%s), bad = [], n = 0; document.querySelectorAll('%%s').forEach(function(el){ if (el.offsetParent === null) return; n++; var h = el.closest('[data-gloss]');
+  if (!h || !keys.has(h.getAttribute('data-gloss'))) bad.push((el.id || el.className.toString().slice(0, 30)) + ':' + (el.innerText || '').slice(0, 20)); }); return JSON.stringify({n: n, bad: bad}); })()", gl_keys)
+gloss_ok <- function(b, sel) jsj(b, sprintf(GLOSS_JS, sel))
+lum_js <- "function lum(c){ var m = c.match(/[0-9.]+/g); if (!m) return 1; if (m.length > 3 && +m[3] < 0.5) return -1; var v = m.slice(0, 3).map(function(x){ x = x / 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); }); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; }"
+DARK_JS <- paste0("(function(){ ", lum_js, " var dark = []; document.querySelectorAll('body, nav, .navbar, .card, .card-header, .bslib-sidebar-layout > .sidebar, .tab-pane.active div, .tab-pane.active pre, .tab-pane.active table, .tab-pane.active details, .modal-content, .dropdown-menu').forEach(function(el){
+  if (el.offsetParent === null && el.tagName !== 'BODY') return; var r = el.getBoundingClientRect(); if (r.width * r.height < 4000) return; var l = lum(getComputedStyle(el).backgroundColor); if (l >= 0 && l < 0.45) dark.push((el.id || el.tagName + '.' + el.className.toString().slice(0, 25)) + ' ' + getComputedStyle(el).backgroundColor); });
+  return JSON.stringify({dark: dark.slice(0, 6), n: dark.length, body: lum(getComputedStyle(document.body).backgroundColor), text: lum(getComputedStyle(document.body).color), nav: lum(getComputedStyle(document.querySelector('.navbar')).backgroundColor)}); })()")
+
+# ===================== desktop 1366x768 =====================
+b <- ui_open(url, 1366, 768)
+b$Browser$grantPermissions(permissions = list("clipboardReadWrite", "clipboardSanitizedWrite"), origin = url)
+load_sample(b, "ibm"); ui_wait_idle(b, 1.5)
+# ---- AT29 light theme, step navigation, progress ----
+d <- jsj(b, DARK_JS)
+chk("AT29", "UI desktop: light theme only (light page, white navbar, dark text; no large dark panels)", d$body > 0.85 && d$nav > 0.9 && d$text < 0.1 && d$n == 0, sprintf("bg %.2f, nav %.2f, text %.3f; dark: %s", d$body, d$nav, d$text, paste(d$dark, collapse = "; ")))
+nav <- jsj(b, "JSON.stringify((function(){ var ul = document.querySelector('.navbar .navbar-nav'), as = Array.from(ul.querySelectorAll('a.nav-link')), r = ul.getBoundingClientRect();
+  return {n: as.length, nums: as.filter(function(a){ return a.querySelector('.step-num'); }).length, fits: ul.scrollWidth <= ul.clientWidth + 1, oneRow: as.every(function(a){ return Math.abs(a.getBoundingClientRect().top - as[0].getBoundingClientRect().top) < 2; }),
+    vis: as.every(function(a){ var q = a.getBoundingClientRect(); return q.left >= r.left - 1 && q.right <= r.right + 1; }), prog: document.querySelector('#step-progress .sp-text').textContent, active: (document.querySelector('.navbar a.nav-link.active')||{}).dataset.value}; })())")
+chk("AT29", "UI desktop: clear step navigation: 10 numbered steps on one row, all visible at 1366 px, with a progress meter", nav$n == 10 && nav$nums == 10 && nav$fits && nav$oneRow && nav$vis && grepl("of 9 steps done", nav$prog), sprintf("%d links; %s; active %s", nav$n, nav$prog, nav$active))
+p0 <- as.integer(js(b, "+document.getElementById('step-progress').dataset.done"))
+tab(b, "tree"); click(b, "btn_go"); ui_wait_idle(b, 3)
+for (k in 1:8) click(b, "btn_split"); ui_wait_idle(b, 2)   # grow past Go so the tree has small nodes too
+go <- jsj(b, paste0("(function(){ ", lum_js, " var g = document.getElementById('btn_go'), r = g.getBoundingClientRect(), cs = getComputedStyle(g); return JSON.stringify({h: r.height, bg: lum(cs.backgroundColor), fg: lum(cs.color)}); })()"))
+chk("AT29", "UI: the primary action (Go) is prominent: solid accent button, light text, at least 38 px tall", go$h >= 38 && go$bg < 0.1 && go$fg > 0.9, sprintf("h %.0f, bg lum %.3f", go$h, go$bg))
+sm <- jsj(b, "JSON.stringify((function(){ var bx = Array.from(document.querySelectorAll('.nbox')), small = 0, ok = bx.length > 0;
+  bx.forEach(function(n){ var ns = Array.from(n.querySelectorAll('.nlab, .nother')).map(function(e){ return parseInt(e.innerText.replace(/[^0-9]/g, '')); }); var s = ns.some(function(v){ return v < 30; });
+    if (!ns.length) ok = false; if (s) { small++; if (!n.querySelector('.badge-small') || !n.classList.contains('small')) ok = false; } }); return {ok: ok, small: small, n: bx.length}; })())")
+chk("AT29", "UI: in the redesigned tree every node shows n and every node under 30 keeps its n<30 badge and dashed amber outline (never highlighted)", isTRUE(sm$ok) && sm$small >= 1, sprintf("%d nodes, %d small", sm$n, sm$small))
+tab(b, "data")
+pr <- jsj(b, "JSON.stringify({done: +document.getElementById('step-progress').dataset.done, ticks: Array.from(document.querySelectorAll('.navbar a.step-done')).map(function(a){ return a.dataset.value; })})")
+chk("AT29", "UI: progress advances as steps are finished (ticks on finished steps)", pr$done > p0 && all(c("data", "tree") %in% pr$ticks), sprintf("%d -> %d: %s", p0, pr$done, paste(pr$ticks, collapse = ",")))
+# ---- AT26 bulk edits: real clicks, shift-click range, select all / none, bulk bar, undo ----
+cols <- js(b, cols_js); cols <- unlist(cols)
+chk("AT26", "UI: every Column roles row has a checkbox", length(cols) > 30 && as.integer(js(b, "document.querySelectorAll('#spec-table tbody tr.spec-row .row-check').length")) == length(cols), paste(length(cols), "rows"))
+chk("AT26", "UI: with nothing selected the bulk buttons are disabled and the count reads 0", sel_count(b) == 0 && isTRUE(js(b, "Array.from(document.querySelectorAll('.bulk-go')).every(function(x){ return x.disabled; })")))
+r1 <- cols[2]; r2 <- cols[4]; r3 <- cols[9]
+mclick(b, sprintf(".row-check[data-col='%s']", r1)); mclick(b, sprintf(".row-check[data-col='%s']", r2))
+chk("AT26", "UI: clicking row checkboxes selects them and the count shows 2", sel_count(b) == 2 && identical(checked(b), paste(c(r1, r2), collapse = ",")), checked(b))
+mclick(b, sprintf(".row-check[data-col='%s']", r3), shift = TRUE)
+chk("AT26", "UI: shift-click selects the whole range from the last clicked row", sel_count(b) == 7 && identical(checked(b), paste(cols[c(2, 4:9)], collapse = ",")), sprintf("%d selected: %s", sel_count(b), checked(b)))
+mclick(b, sprintf(".row-check[data-col='%s']", cols[6]))
+chk("AT26", "UI: clicking a selected row clears it (count 6)", sel_count(b) == 6 && !grepl(paste0("(^|,)", cols[6], "(,|$)"), checked(b)))
+mclick(b, "#spec_check_all")
+chk("AT26", "UI: the header checkbox selects every row", sel_count(b) == length(cols) && isTRUE(js(b, "document.getElementById('spec_check_all').checked")))
+mclick(b, "#bulk_none")
+chk("AT26", "UI: Select none clears the selection", sel_count(b) == 0 && identical(checked(b), ""))
+mclick(b, "#bulk_all"); n_all <- sel_count(b); mclick(b, "#bulk_none")
+chk("AT26", "UI: Select all in the bulk bar selects every row", n_all == length(cols))
+tgt <- c("Education", "JobLevel", "StockOptionLevel"); before <- vapply(tgt, function(c) type_of(b, c), "")
+for (c1 in tgt) mclick(b, sprintf(".row-check[data-col='%s']", c1))
+vshot(b, "v13_desktop_bulk_selected")
+invisible(js(b, "var s = document.querySelector('.bulk-type'); s.value = 'Nominal'; s.dispatchEvent(new Event('change', {bubbles: true})); 1")); mclick(b, "#bulk_type_btn"); ui_wait_idle(b, 1.5)
+after <- vapply(tgt, function(c) type_of(b, c), "")
+chk("AT26", "UI: the bulk bar sets the Assigned type of every selected row at once (3 rows -> Nominal), and the selection survives the table refresh", all(after == "Nominal") && sel_count(b) == 3, paste(before, "->", after, collapse = "; "))
+chk("AT26", "UI: an Undo last bulk change button appears", isTRUE(js(b, "!!document.getElementById('bulk_undo_btn') && document.getElementById('bulk_undo_btn').offsetParent !== null")))
+vshot(b, "v13_desktop_bulk_applied")
+mclick(b, "#bulk_undo_btn"); ui_wait_idle(b, 1.5)
+chk("AT26", "UI: Undo restores the previous types", identical(unname(vapply(tgt, function(c) type_of(b, c), "")), unname(before)))
+invisible(js(b, "var s = document.querySelector('.bulk-role'); s.value = 'Ignore'; s.dispatchEvent(new Event('change', {bubbles: true})); 1")); mclick(b, "#bulk_role_btn"); ui_wait_idle(b, 1.5)
+chk("AT26", "UI: the bulk bar sets Role for every selected row (Ignore)", all(vapply(tgt, function(c) role_of(b, c), "") == "Ignore"))
+mclick(b, "#bulk_undo_btn"); ui_wait_idle(b, 1.5); mclick(b, "#bulk_none")
+a1 <- gloss_ok(b, "#bulk-bar button, #bulk-bar select, #spec-table .row-check, #spec_check_all, #bulk-count")
+chk("AT26", "UI: every bulk control has a glossary tooltip", length(a1$bad) == 0 && a1$n >= 8, sprintf("%d checked %s", a1$n, paste(a1$bad, collapse = "; ")))
+# ---- AT28 inline Set order: open, arrows, real drag and drop, reset, done ----
+chk("AT28", "UI: Ordinal rows show an inline Set order button and a short order preview (1 < 2 < 3 < ... < 5)", isTRUE(js(b, "!!document.querySelector(\"tr.spec-row[data-col='Education'] .ord-open\")")) && grepl("^1 < 2 < 3 < \u2026 < 5$", preview(b, "Education")) &&
+    !isTRUE(js(b, "!!document.querySelector(\"tr.spec-row[data-col='Age'] .ord-open\")")), preview(b, "Education"))
+mclick(b, "tr.spec-row[data-col='Education'] .ord-open"); ui_wait_idle(b, 1.2)
+chk("AT28", "UI: Set order opens a compact editor right under that row", isTRUE(js(b, "(function(){ var e = document.getElementById('order-editor'); if (!e) return false; var tr = e.closest('tr'); return tr.previousElementSibling && tr.previousElementSibling.dataset.col === 'Education' && e.dataset.col === 'Education'; })()")) && identical(ord_now(b), "1,2,3,4,5"))
+mclick(b, "#order-editor .ord-item[data-level='1'] .lvl-move[data-dir='down']"); ui_wait_idle(b, 1.2)
+chk("AT28", "UI: the down arrow moves a level (2 < 1 < 3 < 4 < 5) and the preview updates", identical(ord_now(b), "2,1,3,4,5") && grepl("^2 < 1 < 3", preview(b, "Education")), preview(b, "Education"))
+drag <- function(b, from, to_after, touch = FALSE) {
+  p <- pt(b, sprintf("#order-editor .ord-item[data-level='%s'] .ord-label", from)); q <- jsj(b, sprintf("(function(){ var r = document.querySelector(\"#order-editor .ord-item[data-level='%s']\").getBoundingClientRect(); return JSON.stringify({y: r.bottom - 2}); })()", to_after))
+  ys <- seq(p$y, q$y + 6, length.out = 8)
+  if (touch) { b$Input$dispatchTouchEvent(type = "touchStart", touchPoints = list(list(x = p$x, y = p$y))); for (y in ys[-1]) { Sys.sleep(0.05); b$Input$dispatchTouchEvent(type = "touchMove", touchPoints = list(list(x = p$x, y = y))) }; Sys.sleep(0.1); b$Input$dispatchTouchEvent(type = "touchEnd", touchPoints = list()) }
+  else { b$Input$dispatchMouseEvent(type = "mouseMoved", x = p$x, y = p$y); b$Input$dispatchMouseEvent(type = "mousePressed", x = p$x, y = p$y, button = "left", buttons = 1, clickCount = 1)
+    for (y in ys[-1]) { Sys.sleep(0.05); b$Input$dispatchMouseEvent(type = "mouseMoved", x = p$x, y = y, button = "left", buttons = 1) }
+    b$Input$dispatchMouseEvent(type = "mouseReleased", x = p$x, y = ys[length(ys)], button = "left", buttons = 0, clickCount = 1) }
+  ui_wait_idle(b, 1.5) }
+drag(b, "2", "4")
+chk("AT28", "UI: drag and drop with the mouse reorders the levels (2 dropped after 4 -> 1 < 3 < 4 < 2 < 5), saved to the app", identical(ord_now(b), "1,3,4,2,5") && grepl("^1 < 3 < 4", preview(b, "Education")), ord_now(b))
+vshot(b, "v13_desktop_order_editor")
+a2 <- gloss_ok(b, "#order-editor button, #order-editor .ord-grip, .ord-open, .ord-preview")
+chk("AT28", "UI: every control in the order editor has a glossary tooltip", length(a2$bad) == 0 && a2$n >= 10, sprintf("%d checked %s", a2$n, paste(a2$bad, collapse = "; ")))
+mclick(b, "#order-editor .lvl-reset"); ui_wait_idle(b, 1.2)
+chk("AT28", "UI: Reset returns to the natural order", identical(ord_now(b), "1,2,3,4,5"))
+mclick(b, "#order-editor .lvl-move[data-idx='5'][data-dir='up']"); ui_wait_idle(b, 1.2)
+mclick(b, "#order-editor .ord-open"); ui_wait_idle(b, 1.2)
+chk("AT28", "UI: Done closes the editor and the row keeps the new order in its preview", !isTRUE(js(b, "!!document.getElementById('order-editor')")) && grepl("\u2026 < 4$", preview(b, "Education")) &&
+    identical(js(b, "document.querySelector(\"tr.spec-row[data-col='Education'] .ord-preview\").dataset.order"), "1 < 2 < 3 < 5 < 4"), preview(b, "Education"))
+# ---- AT27 R Code tab ----
+tab(b, "tree"); click(b, "btn_go"); ui_wait_idle(b, 3); tab(b, "rcode"); ui_wait_idle(b, 2)
+rc <- jsj(b, "JSON.stringify({steps: document.querySelectorAll('.rc-outline a').length, lines: +document.getElementById('rcode_box').dataset.lines, txt: window.DTP_RCODE.text().length, nl: window.DTP_RCODE.text().split('\\n').length - 1,
+  go: /tree_go\\(/.test(window.DTP_RCODE.text()), ord: window.DTP_RCODE.text().indexOf('levels_map[[\"Education\"]] <- c(\"1\", \"2\", \"3\", \"5\", \"4\")') >= 0, dl: (document.getElementById('dl_session_r')||{}).href || ''})")
+chk("AT27", "UI: the R Code tab shows the live script with a step outline and records the actions just made (ordinal order, Go)", rc$steps >= 6 && rc$lines > 1000 && rc$go && rc$ord, sprintf("%d steps, %d lines", rc$steps, rc$lines))
+chk("AT27", "UI: the page holds the whole script (engine included): line count on the page equals the script's", rc$nl == rc$lines, sprintf("%d vs %d", rc$nl, rc$lines))
+mclick(b, "#rc_copy", wait = 1)
+cp <- jsj(b, "JSON.stringify(window.DTP_LAST_COPY || {ok: false})")
+clip <- tryCatch(js(b, "navigator.clipboard.readText()"), error = function(e) NA_character_)
+chk("AT27", "UI: Copy puts the whole script on the clipboard and confirms it", isTRUE(cp$ok) && cp$chars == rc$txt && (is.na(clip) || identical(nchar(clip), rc$txt)) && grepl("^Copied", js(b, "document.getElementById('rc_copied').textContent")),
+    sprintf("%s chars; clipboard %s", cp$chars, if (is.na(clip)) "not readable" else nchar(clip)))
+same_dl <- js(b, "fetch(document.getElementById('dl_session_r').href).then(function(r){ return r.text(); }).then(function(t){ return t.replace(/\\n$/, '') === window.DTP_RCODE.text().replace(/\\n$/, ''); })")
+chk("AT27", "UI: Download .R gives exactly the script shown on the page", isTRUE(same_dl) && nzchar(rc$dl))
+rmd_ok <- js(b, "fetch(document.getElementById('dl_session_rmd').href).then(function(r){ return r.text(); }).then(function(t){ return /^---/.test(t) && (t.match(/```\\{r step/g) || []).length >= 6; })")
+chk("AT27", "UI: Download .Rmd gives an R Markdown report with one chunk per step", isTRUE(rmd_ok))
+invisible(js(b, "document.querySelectorAll('.rc-outline a')[3].click(); 1")); Sys.sleep(0.8)
+chk("AT27", "UI: clicking a step in the outline jumps to that step in the code", isTRUE(js(b, "(function(){ var id = document.querySelectorAll('.rc-outline a')[3].getAttribute('href').slice(1); var r = document.getElementById(id).getBoundingClientRect(); return r.top >= 0 && r.top < innerHeight; })()")))
+a3 <- gloss_ok(b, "#tab-rcode button, #tab-rcode a.btn, .rc-outline a, details.rc-engine summary, .rc-chip, #step-progress")
+chk("AT27", "UI: every R Code control has a glossary tooltip", length(a3$bad) == 0 && a3$n >= 6, sprintf("%d checked %s", a3$n, paste(a3$bad, collapse = "; ")))
+d2 <- jsj(b, DARK_JS)
+chk("AT29", "UI: the code view is light too (no dark code panel)", d2$n == 0, paste(d2$dark, collapse = "; "))
+js(b, "window.scrollTo(0, 0); 1"); vshot(b, "v13_desktop_rcode")
+for (sz in list(c(1280, 720), c(1440, 900), c(1920, 1080))) { set_vp(b, sz[1], sz[2]); Sys.sleep(0.5)
+  nv <- jsj(b, "JSON.stringify((function(){ var ul = document.querySelector('.navbar .navbar-nav'), r = ul.getBoundingClientRect(); return {vis: Array.from(ul.querySelectorAll('a.nav-link')).every(function(a){ var q = a.getBoundingClientRect(); return q.left >= r.left - 1 && q.right <= r.right + 1 && q.height > 0; }), sw: document.documentElement.scrollWidth, vw: document.documentElement.clientWidth}; })())")
+  chk("AT29", sprintf("UI %dx%d: all 10 steps visible in the step bar without page sideways scroll", sz[1], sz[2]), nv$vis && nv$sw <= nv$vw + 1) }
+set_vp(b, 1366, 768)
+chk("AT17", "no browser console errors (v1.3 desktop)", length(attr(b, "errs")$list) == 0, paste(attr(b, "errs")$list, collapse = " | "))
+b$close()
+
+# ===================== phone 390x844 =====================
+m <- ui_open(url, 390, 844, mobile = TRUE); set_vp(m, 390, 844, mobile = TRUE)
+load_sample(m, "ibm"); ui_wait_idle(m, 1.5)
+pn <- jsj(m, "JSON.stringify((function(){ var ul = document.querySelector('.navbar .navbar-nav'), r = ul.getBoundingClientRect(), a = document.querySelector('.navbar a.nav-link.active').getBoundingClientRect();
+  return {w: r.width, h: r.height, act: a.left >= r.left - 1 && a.right <= r.right + 1, sw: document.documentElement.scrollWidth, vw: document.documentElement.clientWidth, num: getComputedStyle(document.querySelector('.navbar .step-num')).display}; })())")
+chk("AT29", "UI phone: the step bar is a full-width swipeable row under the title with the active step in view; no page sideways scroll", pn$w >= 360 && pn$h >= 30 && pn$act && pn$sw <= pn$vw + 1, sprintf("bar %.0fx%.0f; page %d/%d", pn$w, pn$h, pn$sw, pn$vw))
+vshot(m, "v13_phone_nav")
+pc <- unlist(js(m, cols_js))
+tap(m, sprintf(".row-check[data-col='%s']", pc[4])); tap(m, sprintf(".row-check[data-col='%s']", pc[5])); tap(m, sprintf("tr.spec-row[data-col='%s'] td.sel-cell", pc[7]))
+chk("AT26", "UI phone: tapping checkboxes (or their cell) selects rows; count shows 3", sel_count(m) == 3, checked(m))
+bb <- jsj(m, "JSON.stringify((function(){ var bar = document.getElementById('bulk-bar'), r = bar.getBoundingClientRect(), ctl = Array.from(bar.querySelectorAll('button, select')).filter(function(e){ return e.offsetParent !== null; });
+  return {right: r.right, inside: ctl.every(function(e){ var q = e.getBoundingClientRect(); return q.left >= 0 && q.right <= innerWidth + 1; }), minh: Math.min.apply(null, ctl.map(function(e){ return e.getBoundingClientRect().height; })), sw: document.documentElement.scrollWidth, vw: document.documentElement.clientWidth}; })())")
+chk("AT26", "UI phone: the bulk bar fits the screen with touch-sized controls (>= 36 px), no sideways page scroll", bb$inside && bb$minh >= 36 && bb$sw <= bb$vw + 1, sprintf("min height %.0f; page %d/%d", bb$minh, bb$sw, bb$vw))
+js(m, "var s = document.querySelector('.bulk-role'); s.value = 'Ignore'; s.dispatchEvent(new Event('change', {bubbles: true})); 1"); tap(m, "#bulk_role_btn"); ui_wait_idle(m, 1.5)
+ok_role <- all(vapply(pc[c(4, 5, 7)], function(c) identical(role_of(m, c), "Ignore"), logical(1)))
+vshot(m, "v13_phone_bulk")
+tap(m, "#bulk_undo_btn"); ui_wait_idle(m, 1.5); tap(m, "#bulk_all"); n_ph <- sel_count(m); tap(m, "#bulk_none")
+chk("AT26", "UI phone: bulk role change, Undo, Select all and Select none all work by touch", ok_role && n_ph == length(pc) && sel_count(m) == 0, sprintf("all = %d", n_ph))
+tap(m, "tr.spec-row[data-col='Education'] .ord-open"); ui_wait_idle(m, 1.2)
+ed <- jsj(m, "JSON.stringify((function(){ var e = document.getElementById('order-editor'); if (!e) return {ok: false}; var r = e.getBoundingClientRect(), bt = Array.from(e.querySelectorAll('button')).filter(function(x){ return x.offsetParent !== null; });
+  return {ok: true, right: r.right, minh: Math.min.apply(null, bt.map(function(x){ return x.getBoundingClientRect().height; })), sw: document.documentElement.scrollWidth, vw: document.documentElement.clientWidth}; })())")
+chk("AT28", "UI phone: the order editor opens and fits the screen with touch-sized buttons", isTRUE(ed$ok) && ed$minh >= 32 && ed$sw <= ed$vw + 1, sprintf("min button %.0f px", ed$minh))
+drag(m, "1", "3", touch = TRUE)
+chk("AT28", "UI phone: drag and drop by touch reorders the levels (1 dropped after 3 -> 2 < 3 < 1 < 4 < 5)", identical(ord_now(m), "2,3,1,4,5"), ord_now(m))
+vshot(m, "v13_phone_order_editor")
+tap(m, "#order-editor .lvl-reset"); ui_wait_idle(m, 1.2)
+chk("AT28", "UI phone: Reset by touch returns to the natural order", identical(ord_now(m), "1,2,3,4,5"))
+tab(m, "rcode"); ui_wait_idle(m, 2)
+rp <- jsj(m, "JSON.stringify({sw: document.documentElement.scrollWidth, vw: document.documentElement.clientWidth, box: document.getElementById('rcode_box').getBoundingClientRect().right, copy: document.getElementById('rc_copy').getBoundingClientRect().height})")
+chk("AT27", "UI phone: the R Code tab fits the phone (code scrolls inside its box, no page sideways scroll) and Copy is touch-sized", rp$sw <= rp$vw + 1 && rp$box <= rp$vw + 1 && rp$copy >= 36, sprintf("page %d/%d; copy %.0f px", rp$sw, rp$vw, rp$copy))
+js(m, "window.scrollTo(0, 0); 1"); vshot(m, "v13_phone_rcode")
+chk("AT17", "no browser console errors (v1.3 phone)", length(attr(m, "errs")$list) == 0, paste(attr(m, "errs")$list, collapse = " | "))
+m$close()
+write_results(file.path(Sys.getenv("DTP_TEST_OUT", "test_output"), "at_v13_ui_results.csv"))
+cat(sprintf("\nv1.3 UI checks: %d pass, %d fail\n", sum(AT$res$pass), sum(!AT$res$pass)))
+stop_server()

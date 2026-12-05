@@ -15,7 +15,8 @@ JMP-style classification and regression trees for **any** dependent variable in 
 4. **Model report**: every metric for Training next to Validation/Test with n; confusion matrices with a threshold slider, ROC and lift curves (classification) or actual-vs-predicted and residuals (regression); column contributions; split history; leaf report; exports (CSV, R code, SQL CASE WHEN).
 5. **Score**: upload new rows; get the leaf, predicted class with `Prob[class]` columns (or predicted value), with unseen levels and missing values flagged; download as CSV.
 6. **Tree-variables model**: OLS + LMG (continuous Y), or logistic / multinomial / proportional-odds with McFadden pseudo-R-square (Nagelkerke shown) and general-dominance weights (categorical Y). Weights are a sorted bar in % of total. A JMP-like prediction profiler on the same model: confidence/prediction bands, drag or tap to set, lock, reset, Remember Settings, set to a data row, extrapolation warning.
-7. **Help**: method notes and the full glossary. Every control, metric, chart and table header has a plain-language tooltip from the same glossary (`R/glossary.R`).
+7. **Hierarchical regression**, **Explore data** and **R Code** (see below).
+8. **Help**: method notes and the full glossary. Every control, metric, chart and table header has a plain-language tooltip from the same glossary (`R/glossary.R`).
 
 ## Inputs it expects
 - A CSV with a header row. Any outcome column can be Y. Rows with a missing Y are dropped (and counted).
@@ -52,6 +53,16 @@ Profiler timing (AT14): the server recompute is checked at 500 ms or less; the b
 bash tools/leak_check.sh   # must print PASS; log in docs/leak_check.log
 ```
 
+## v1.3: Bulk edits, R Code tab, inline ordinal order, light redesign
+- **Bulk edits** (Data tab, Column roles): a checkbox on every row, the header box or *Select all* / *Select none*, and shift-click to select a range. The bulk bar shows how many rows are selected and sets **Role** (X, Validation, Ignore) or **Assigned type** for all of them at once; columns that cannot take the change (Y, a constant column) are skipped and named. *Undo* reverses the last bulk change. On a phone, tap the boxes (or their cell).
+- **R Code tab** (step 9): a live, commented R script of everything you do, in order: data load, type and role changes (including bulk edits and their undo), ordinal orders, partition and seed, the tree (Go, Split, Split Best at a node, menu and custom splits, prunes, locks, setting changes), the model report, the tree-variables model, scoring, hierarchical blocks and the Explore-data views (plots saved to a PDF). *Copy*, *Download .R* and *Download .Rmd*. The script needs R 4.0+ and CRAN packages only (no Shiny); it carries the app's tree engine, checks each manual split against its explicit rule, and saves a comparison record. Run it on the same file to get the same tree, node counts and statistics:
+  ```sh
+  DTP_DATA_FILE=my_data.csv Rscript decision_tree_pro_session.R      # or edit DATA_FILE at the top
+  ```
+  Undo/Redo in the app also undo/redo the matching script steps. The test suite runs the generated script with `Rscript` for three scenarios and compares every split, node n and statistic with the app.
+- **Ordinal order inside Column roles**: when a column's type is Ordinal, its row shows the current order (for example `1 < 2 < 3 < ... < 5`) and a *Set order* button. The compact editor reorders levels by drag and drop (mouse, pen or touch) or with up/down arrows, and *Reset* returns to the natural order (for a built-in sample, the order it comes with). The order feeds the splits, the models and the R script. The separate order panel is gone.
+- **Light redesign**: light theme only, one navy accent on grey, Inter type, softer cards, a numbered step bar (Data, Partition, Tree, Report, Score, Model, Blocks, Explore, Code, Help) with ticks on finished steps and an "n of 9 steps done" meter; prominent primary buttons; tooltips on every control; n shown everywhere and n<30 groups flagged, never highlighted. No sideways page scroll at 1280x720, 1366x768, 1440x900, 1920x1080, 375 and 390 px.
+
 ## v1.1: Hierarchical regression and Explore data
 Both tabs always use the full data (every row with a Y value), labelled "Full data, n = ...".
 - **Hierarchical regression** (tab 7): enter variables in blocks. Block 1 starts with the tree's split variables and every block is editable; "+ Add block" has no limit. Continuous Y: OLS with R-square, adjusted R-square, R-square change, the F-change test and its p per step. Binary Y: logistic; 3+ classes: multinomial; both report McFadden pseudo-R-square and its change, the likelihood-ratio test and Nagelkerke. Each step has a coefficient table and a plain-language verdict. All steps share one complete-case sample (n used), and the per-step complete cases are shown. Warnings for n < 30, fewer than 10 rows per term (OLS), fewer than 10 events per variable (class Y), possible separation and redundant terms. Main effects only.
@@ -71,7 +82,7 @@ Both tabs always use the full data (every row with a Y value), labelled "Full da
 
 
 ## v1.2.2: Mosaic legend and small polish
-- The mosaic legend keeps a clear colour key even when the first leaf is small (hatched): Yes stays navy and No stays grey in the swatches.
+- The mosaic legend keeps a clear colour key even when the first leaf is small (hatched): Yes stays navy and No stays grey in the swatches, at full opacity, matching the bars. Clicking the key does not hide a class.
 - On a phone, a neighbour node is not left as an empty-looking sliver at the edge of the tree after you drag another node.
 
 ## Method notes
@@ -83,7 +94,6 @@ Both tabs always use the full data (every row with a Y value), labelled "Full da
 ## Known limitations
 - Accepted deviation: the picture of the tree itself cannot yet be exported as PNG/SVG (every Plotly chart can, from its toolbar).
 - Accepted deviation: missing values in a nominal predictor are not offered as their own group; they go to the better child, and the rule says (or missing, n = k).
-- Accepted deviation: ordinal levels are reordered with up/down buttons instead of drag and drop.
 - Node menu: the custom cut point is dragged on a slider in the custom split dialog, not on the tree picture itself.
 - Small screens: very wide data tables (for example a 35-column preview) and large trees on a phone scroll inside their own box rather than the page; Fit tree shrinks a wide tree to the box width. The automated responsive checks look for page-level sideways scroll (the document wider than the viewport), not overflow inside a card, table or the tree box.
 - Accepted deviation: for a multi-class Y the profiler shows one row of cells per class.

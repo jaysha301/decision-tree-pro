@@ -1,6 +1,13 @@
 # Changelog
+## 1.3.0 (2026-12-04)
+- Bulk edits in Column roles (AT26): row checkboxes, select all / none, shift-click ranges, a count of selected rows, a bulk bar that sets Role or Assigned type for every selected row, and Undo for the last bulk change. Y and constant columns are skipped and named. Works by touch on a phone.
+- New R Code tab (AT27): a live, commented, reproducible R script of every action (load, types, roles, bulk edits, ordinal orders, exclusions, partition and seed, Go, manual / custom / Split Best splits, prunes, locks, setting changes, model report, tree-variables model, scoring, hierarchical blocks, Explore-data plots), with Copy, Download .R and Download .Rmd. Standalone (CRAN packages only, R 4.0+); reproduces the same tree, node n's and statistics, verified by running the script with Rscript in the tests. Undo/Redo keep the script in step.
+- Ordinal order inside Column roles (AT28): a Set order button and an order preview in each Ordinal row; a compact editor with drag and drop (mouse, pen, touch), up/down arrows and Reset to the natural order (a sample's preset order). The separate order panel is removed.
+- Visual redesign (AT29): light theme only, refined palette and type, polished cards, a numbered step bar with progress ticks and an "n of 9 steps done" meter, short step labels on narrower screens and a swipeable step row on phones. Every new control has a glossary tooltip; on touch screens only one tooltip shows at a time and a tap on a checkbox or button never leaves one open.
+- Mosaic legend (S10): key swatches are real, visible bars drawn off the axis, so the rendered swatch has the bar colour at full opacity (Yes navy #1F3A5F, No grey #9AA0A6); clicking the key does nothing. Tests read the swatch from the page.
+- Tests: new AT26-AT29 checks (server, Rscript reproduction of three scenarios, real mouse and touch input in the browser); the v1.2 and v1.2.2 checks are now labelled V12 and V122.
 ## 1.2.2 (2026-11-30)
-- Mosaic legend swatches are drawn from unhatched, legend-only traces, so a small (hatched) first column no longer makes every class look the same in the key.
+- Mosaic legend swatches come from unhatched, visible, empty traces at full opacity, so they match the bar colours even when the first leaf is small (hatched). Clicking the key does not toggle traces.
 - After a menu resize or header drag, only a following click outside the menu is ignored; a click on a variable or action inside the menu still works.
 - On a phone, after a node is dragged, a sliver of a neighbour at the scroll edge is scrolled out of sight or faded, so it does not look like an empty box.
 - Profiler timing is stated honestly: the server recompute is checked at 500 ms or less; the browser round trip is checked at 1 s or less. The browser check waits for the server to go idle before each attempt and logs the time.

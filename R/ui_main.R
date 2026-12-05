@@ -1,10 +1,13 @@
 # Decision Tree Pro: page layout. Every control carries a glossary tooltip.
 
 app_theme <- function() {
-  bslib::bs_theme(version = 5, bg = "#FFFFFF", fg = "#333333", primary = "#1F3A5F", secondary = "#5F6368",
+  # v1.3 premium light theme: warm white canvas, navy accent, system UI type (no web-font download).
+  bslib::bs_theme(version = 5, bg = "#FFFFFF", fg = "#1E2A38", primary = "#1F3A5F", secondary = "#5F6368",
                   success = "#1F3A5F", info = "#1F3A5F", warning = "#8A5A00", danger = "#A4262C",
-                  base_font = bslib::font_collection("-apple-system", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", "sans-serif"),
-                  "border-color" = "#D0D4D9", "body-secondary-color" = "#5F6368", "font-size-base" = "0.95rem")
+                  base_font = bslib::font_collection("Inter", "-apple-system", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", "sans-serif"),
+                  heading_font = bslib::font_collection("Inter", "-apple-system", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", "sans-serif"),
+                  "border-color" = "#E3E7EC", "body-secondary-color" = "#5F6368", "font-size-base" = "0.94rem",
+                  "border-radius" = "0.6rem", "border-radius-sm" = "0.45rem", "border-radius-lg" = "0.9rem", "body-bg" = "#F6F7F9")
 }
 
 asset_tags <- function() {
@@ -12,8 +15,27 @@ asset_tags <- function() {
   else htmltools::tagList(htmltools::tags$link(rel = "stylesheet", href = "app.css"), htmltools::tags$script(src = "app.js"))
 }
 
+# Step navigation title: a numbered circle, the label and a tick once the step is done (set by app.js).
+step_title <- function(n, label, short = label) htmltools::tags$span(class = "step", `data-step` = n,
+  htmltools::tags$span(class = "step-num", `aria-hidden` = "true", n), htmltools::tags$span(class = "step-label", htmltools::tags$span(class = "lbl-full", label), htmltools::tags$span(class = "lbl-short", short)),
+  htmltools::tags$span(class = "step-check", `aria-hidden` = "true", htmltools::HTML('<svg viewBox="0 0 12 12" width="10" height="10"><path d="M2.5 6.3l2.3 2.3 4.7-5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>')))
+
+bulk_bar <- function() {
+  sel <- function(cls, key, label, choices) htmltools::tags$select(class = paste("form-select form-select-sm gtip", cls), `data-gloss` = key, `data-bs-title` = gloss(key), `aria-label` = label,
+    lapply(choices, function(ch) htmltools::tags$option(value = ch, ch)))
+  btn <- function(id, label, key, cls = "btn-outline-primary") htmltools::tags$button(id = id, type = "button", class = paste("btn btn-sm gtip", cls), `data-gloss` = key, `data-bs-title` = gloss(key),
+    disabled = if (grepl("bulk-go", cls)) NA, label)   # Set role / Set type start disabled until a row is selected
+  htmltools::tags$div(class = "bulk-bar", id = "bulk-bar", role = "toolbar", `aria-label` = "Bulk edit selected columns",
+    htmltools::tags$div(class = "bulk-sel",
+      htmltools::tags$span(class = "bulk-count gtip", id = "bulk-count", tabindex = "0", `aria-live` = "polite", `data-gloss` = "bulk_count", `data-bs-title` = gloss("bulk_count"), htmltools::tags$b("0"), " selected"),
+      btn("bulk_all", "Select all", "bulk_select_all"), btn("bulk_none", "Select none", "bulk_select_none")),
+    htmltools::tags$div(class = "bulk-group", sel("bulk-role", "bulk_role", "Role for the selected columns", c("X", "Validation", "Ignore")), btn("bulk_role_btn", "Set role", "bulk_apply", "btn-primary bulk-go")),
+    htmltools::tags$div(class = "bulk-group", sel("bulk-type", "bulk_type", "Modeling type for the selected columns", c(MODEL_TYPES, "Excluded")), btn("bulk_type_btn", "Set type", "bulk_apply", "btn-primary bulk-go")),
+    shiny::uiOutput("bulk_undo_ui", inline = TRUE))
+}
+
 tab_data <- function() {
-  bslib::nav_panel("1 Data", value = "data",
+  bslib::nav_panel(step_title(1, "Data"), value = "data",
     bslib::layout_columns(col_widths = c(4, 8),
       htmltools::tags$div(
         gcard("Load data", "upload",
@@ -26,16 +48,14 @@ tab_data <- function() {
           shiny::uiOutput("y_type_line"),
           tinput(shiny::selectInput("event_level", lab("Event level", "event_level"), choices = NULL), "event_level"),
           tinput(shiny::checkboxInput("lump", lab("Lump rare levels of 50+ level predictors into Other", "lump"), TRUE), "lump")),
-        gcard("Ordinal level order", "level_order",
-          tinput(shiny::selectInput("order_col", lab("Ordinal column", "level_order"), choices = NULL), "level_order"),
-          shiny::uiOutput("order_list"))),
+        htmltools::tags$div(class = "tip-card", htmltools::tags$b("Tip: "), "Ordinal columns get a ", htmltools::tags$em("Set order"), " button right in the Column roles table. Tick rows to change many columns at once.")),
       htmltools::tags$div(
-        gcard("Column roles and modeling types", "modeling_type", shiny::uiOutput("spec_table")),
+        gcard("Column roles and modeling types", "modeling_type", bulk_bar(), shiny::uiOutput("spec_table"), class = "spec-card"),
         gcard("Preview (first 100 rows)", "data_column", DT::DTOutput("preview")))))
 }
 
 tab_partition <- function() {
-  bslib::nav_panel("2 Partition", value = "partition",
+  bslib::nav_panel(step_title(2, "Partition"), value = "partition",
     bslib::layout_columns(col_widths = c(4, 8),
       gcard("Partition settings", "partition",
         tinput(shiny::radioButtons("part_mode", lab("Method", "partition_mode"), c("Random split" = "random", "Use a column in my file" = "column", "No partition (in-sample only)" = "off")), "partition_mode"),
@@ -63,7 +83,7 @@ tab_partition <- function() {
 }
 
 tab_tree <- function() {
-  bslib::nav_panel("3 Tree", value = "tree",
+  bslib::nav_panel(step_title(3, "Tree"), value = "tree",
     bslib::layout_sidebar(
       sidebar = bslib::sidebar(width = 300, open = "desktop", title = "Tree settings",
         tinput(shiny::selectInput("criterion", lab("Split criterion", "criterion"), c("LogWorth" = "logworth")), "criterion"),
@@ -107,7 +127,7 @@ tab_tree <- function() {
 }
 
 tab_report <- function() {
-  bslib::nav_panel("4 Model report", value = "report",
+  bslib::nav_panel(step_title(4, "Model report", "Report"), value = "report",
     shiny::uiOutput("summary_card"),
     bslib::layout_columns(col_widths = c(6, 6),
       gcard("Fit by set (in-sample next to held-out)", "metric", DT::DTOutput("metrics_table")),
@@ -125,7 +145,7 @@ tab_report <- function() {
 }
 
 tab_score <- function() {
-  bslib::nav_panel("5 Score", value = "score",
+  bslib::nav_panel(step_title(5, "Score"), value = "score",
     bslib::layout_columns(col_widths = c(4, 8),
       gcard("Score a new file", "score_upload",
         tinput(shiny::fileInput("score_file", lab("Upload rows to score", "score_upload"), accept = c(".csv", ".txt"), buttonLabel = "Upload CSV"), "score_upload"),
@@ -139,7 +159,7 @@ tab_score <- function() {
 }
 
 tab_model <- function() {
-  bslib::nav_panel("6 Tree-variables model", value = "model",
+  bslib::nav_panel(step_title(6, "Tree-variables model", "Model"), value = "model",
     bslib::layout_columns(col_widths = c(3, 9),
       gcard("Model variables", "tv_vars",
         tinput(shiny::checkboxGroupInput("tv_vars", lab("Variables (default: the tree's split variables)", "tv_vars"), choices = NULL), "tv_vars"),
@@ -171,7 +191,7 @@ tab_model <- function() {
 }
 
 tab_hier <- function() {
-  bslib::nav_panel("7 Hierarchical regression", value = "hier",
+  bslib::nav_panel(step_title(7, "Hierarchical", "Blocks"), value = "hier",
     htmltools::tags$div(class = "full-data-label", shiny::uiOutput("hier_n_label", inline = TRUE)),
     bslib::layout_columns(col_widths = c(4, 8),
       gcard("Blocks", "hier_blocks",
@@ -190,7 +210,7 @@ tab_hier <- function() {
 }
 
 tab_eda <- function() {
-  bslib::nav_panel("8 Explore data", value = "eda",
+  bslib::nav_panel(step_title(8, "Explore data", "Explore"), value = "eda",
     htmltools::tags$div(class = "full-data-label", shiny::uiOutput("eda_n_label", inline = TRUE)),
     bslib::layout_columns(col_widths = c(4, 8),
       gcard("Variables and filter", "eda_vars",
@@ -219,21 +239,37 @@ tab_eda <- function() {
       gcard("Cramer's V (category pairs)", "cramers_v", DT::DTOutput("eda_cramers_table"))))
 }
 
+tab_rcode <- function() {
+  bslib::nav_panel(step_title(9, "R Code", "Code"), value = "rcode",
+    htmltools::tags$div(class = "rc-head card gcard", `data-gloss` = "rcode_tab",
+      htmltools::tags$div(class = "card-body rc-head-body",
+        htmltools::tags$div(class = "rc-title", htmltools::tags$h3("Reproducible R script ", info("rcode_tab")),
+          htmltools::tags$p(class = "note", "Every action you take is written here as you go: data, column types and roles, ordinal orders, partition and seed, the tree (Go, manual and custom splits, prunes, locks), the model, scoring, hierarchical blocks and EDA. Run it on the same file to get the same tree and statistics; it needs CRAN packages only."),
+          shiny::uiOutput("rcode_summary")),
+        htmltools::tags$div(class = "rc-actions",
+          tip(htmltools::tags$button(id = "rc_copy", type = "button", class = "btn btn-primary btn-lg-touch", htmltools::tags$span(class = "bico", `aria-hidden` = "true", "\u2398"), "Copy"), "rcode_copy"),
+          tip(shiny::downloadButton("dl_session_r", "Download .R", class = "btn-primary btn-lg-touch"), "rcode_download"),
+          tip(shiny::downloadButton("dl_session_rmd", "Download .Rmd", class = "btn-outline-primary btn-lg-touch"), "rcode_rmd"),
+          htmltools::tags$span(id = "rc_copied", class = "rc-copied", role = "status", `aria-live` = "polite")))),
+    htmltools::tags$div(class = "rc-layout", shiny::uiOutput("rcode_view")))
+}
+
 tab_help <- function() {
-  bslib::nav_panel("9 Help", value = "help",
+  bslib::nav_panel(step_title(10, "Help"), value = "help",
     htmltools::tags$div(class = "help-wrap",
       htmltools::tags$h3("Decision Tree Pro ", htmltools::tags$small(paste0("v", APP_VERSION))),
       htmltools::tags$p("Grow JMP-style classification and regression trees on any CSV, check them honestly on held-out rows, score new files, and see the tree's variables in a regression with relative weights and a prediction profiler."),
       htmltools::tags$h4("How to use each tab"),
       htmltools::tags$ol(
-        htmltools::tags$li(htmltools::tags$b("Data: "), "upload a CSV or load a sample, choose Y, and check each column's modeling type. Your type choice decides the tree: Continuous Y gives a regression tree, any other type a classification tree."),
+        htmltools::tags$li(htmltools::tags$b("Data: "), "upload a CSV or load a sample, choose Y, and check each column's modeling type. Your type choice decides the tree: Continuous Y gives a regression tree, any other type a classification tree. Tick rows (shift-click for a range) to set the role or type of many columns at once, with Undo; an Ordinal column has a Set order button in its row (drag the levels or use the arrows)."),
         htmltools::tags$li(htmltools::tags$b("Partition: "), "by default 70% Training and 30% Test, stratified, seed 1. Add a Validation set if you want Go to use it."),
         htmltools::tags$li(htmltools::tags$b("Tree: "), "Split, Prune and Go. Right-click a node (long-press on a phone) for its menu: candidate splits from most to least significant (click any to split on it), a custom split with a live preview, Prune below, Lock and node details. Go keeps your manual splits (tagged manual) fixed and grows below them. Pick a Focus class to highlight it in every node; drag nodes to rearrange the picture (Reset layout restores it); branch widths show n. The Node panel button opens the selected node details and candidate table (a bottom sheet on a phone). Each node shows n for Training and, in grey, the other sets."),
         htmltools::tags$li(htmltools::tags$b("Model report: "), "every metric for Training next to Validation/Test, with n."),
         htmltools::tags$li(htmltools::tags$b("Score: "), "upload new rows and download predictions."),
         htmltools::tags$li(htmltools::tags$b("Tree-variables model: "), "a regression on the tree's variables, the relative weights and the prediction profiler."),
         htmltools::tags$li(htmltools::tags$b("Hierarchical regression: "), "enter variables in blocks (Block 1 starts with the tree's variables; add as many blocks as you need) and see how much each block adds, on the full data."),
-        htmltools::tags$li(htmltools::tags$b("Explore data: "), "correlations, distributions, pairwise views and missing values on the full data, with an optional filter.")),
+        htmltools::tags$li(htmltools::tags$b("Explore data: "), "correlations, distributions, pairwise views and missing values on the full data, with an optional filter."),
+        htmltools::tags$li(htmltools::tags$b("R Code: "), "a live R script of every step you took, with Copy, Download .R and Download .Rmd. Running it on the same file reproduces the same tree, node counts and statistics.")),
       htmltools::tags$h4("Method notes"),
       htmltools::tags$ul(
         htmltools::tags$li("LogWorth = -log10(m x p), where p is the F-test (regression) or chi-square G^2 test (classification) p-value of the split and m is the number of cuts or level groupings possible for that variable at that node. For a category variable with L levels m = 2^(L-1) - 1, also above 12 levels where only the L-1 cuts of the outcome-ordered levels are scored, so noise in many-level columns is not reported as significant. This is JMP-like, not identical to JMP."),
@@ -264,12 +300,15 @@ tab_help <- function() {
 }
 
 app_ui <- function() {
-  bslib::page_navbar(
-    title = htmltools::tags$span(class = "brand", "Decision Tree Pro"),
-    id = "tabs", theme = app_theme(), fillable = FALSE, lang = "en",
+  nav_opts <- if ("navbar_options" %in% getNamespaceExports("bslib")) list(navbar_options = bslib::navbar_options(collapsible = FALSE)) else list(collapsible = FALSE)
+  do.call(bslib::page_navbar, c(list(
+    title = htmltools::tags$span(class = "brand", htmltools::HTML('<svg class="brand-mark" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="9" y="2" width="6" height="5" rx="1.5" fill="#1F3A5F"/><rect x="2.5" y="16" width="6" height="5" rx="1.5" fill="#9AA0A6"/><rect x="15.5" y="16" width="6" height="5" rx="1.5" fill="#1F3A5F"/><path d="M12 7v4.5M5.5 16v-2.5h13V16" fill="none" stroke="#9AA0A6" stroke-width="1.8" stroke-linecap="round"/></svg>'),
+      htmltools::tags$span(class = "brand-name", "Decision Tree ", htmltools::tags$b("Pro")), htmltools::tags$span(class = "brand-ver", paste0("v", APP_VERSION))),
+    id = "tabs", theme = app_theme(), fillable = FALSE, lang = "en", window_title = "Decision Tree Pro",
     header = htmltools::tagList(plotly_static_deps(), htmltools::tags$head(htmltools::tags$meta(name = "viewport", content = "width=device-width, initial-scale=1"), glossary_script(), asset_tags()),
-                                htmltools::tags$div(class = "badge-row", shiny::uiOutput("type_badge", inline = TRUE))),
-    tab_data(), tab_partition(), tab_tree(), tab_report(), tab_score(), tab_model(), tab_hier(), tab_eda(), tab_help())
+                                htmltools::tags$div(class = "badge-row", shiny::uiOutput("type_badge", inline = TRUE), htmltools::tags$div(class = "step-progress gtip", id = "step-progress", tabindex = "0", `data-gloss` = "step_nav", `data-bs-title` = gloss("step_nav"),
+                                  htmltools::tags$span(class = "sp-text", "0 of 9 steps done"), htmltools::tags$span(class = "sp-track", htmltools::tags$span(class = "sp-fill")))))),
+    nav_opts, list(tab_data(), tab_partition(), tab_tree(), tab_report(), tab_score(), tab_model(), tab_hier(), tab_eda(), tab_rcode(), tab_help())))
 }
 
 # Load plotly's scripts once at startup. Its typedarray polyfill throws in modern
@@ -287,7 +326,8 @@ plotly_static_deps <- function() {
 KNOWN_LIMITS <- c(
   "Accepted deviation: the picture of the tree itself cannot yet be exported as PNG/SVG (every Plotly chart can, from its toolbar).",
   "Accepted deviation: missing values in a nominal predictor are not offered as their own group; they go to the better child, and the rule says (or missing, n = k).",
-  "Accepted deviation: ordinal levels are reordered with up/down buttons instead of drag and drop.",
+  "Bulk edits set Role to X, Validation or Ignore and any modeling type. Freq and Weight roles are not offered: the tree has no frequency or weight column yet. Y is changed on its own row, never in bulk; shift-click ranges need a keyboard (on a phone use Select all / Select none and taps).",
+  "R Code: the script carries the app's own tree engine (about 100 functions) so it runs without the app and gives the same numbers; it is long by design (the engine block is folded on the page). For an uploaded file, set the file path at the top of the script; a built-in sample is downloaded from the public repository.",
   "Node menu: the custom cut point is dragged on a slider in the custom split dialog, not on the tree picture itself.",
   "Small screens: very wide data tables (for example a 35-column preview) and large trees on a phone scroll inside their own box rather than the page; Fit tree shrinks a wide tree to the box width.",
   "Accepted deviation: for a multi-class Y the profiler shows one row of cells per class.",

@@ -11,7 +11,7 @@ chk("AT18", "parses; no native pipe |> and no \\(x) lambdas (parser tokens)", !a
 txt <- readLines(sf)
 pk <- unique(gsub("::.*", "", unlist(regmatches(txt, gregexpr("[A-Za-z][A-Za-z0-9.]+::[A-Za-z._]+\\(", txt)))))
 pk <- setdiff(pk, c("base", "stats", "utils", "tools", "grDevices", "graphics", "methods"))
-cran_ok <- c("shiny", "bslib", "DT", "plotly", "htmltools", "magrittr", "jsonlite", "relaimpo", "nnet", "MASS", "htmlwidgets", "rsconnect")
+cran_ok <- c("shiny", "bslib", "DT", "plotly", "htmltools", "magrittr", "jsonlite", "relaimpo", "nnet", "MASS", "htmlwidgets", "rsconnect", "codetools")
 chk("AT18", "uses only CRAN / recommended packages", all(pk %in% cran_ok), paste(pk, collapse = ","))
 chk("AT18", "no R >= 4.1-only base functions (...names, gregexec, Sys.setLanguage)", !any(grepl("\\.\\.\\.names\\(|\\bgregexec\\(|\\bsimplify2array\\(.*except|\\bSys\\.setLanguage\\(", txt)))
 d <- tempfile("dtp_single_"); dir.create(d); invisible(file.copy(sf, file.path(d, "app.R")))
@@ -30,6 +30,11 @@ testServer(val, {
   chk("AT18", "test 11 in the single file: 200 rows, probabilities sum to 1", nrow(o) == 200 && max(abs(o[["Prob[Yes]"]] + o[["Prob[No]"]] - 1)) < 1e-9)
   session$setInputs(tabs = "model")
   w <- rv$tv$weights
+  L <- rcode_lines(); rf <- tempfile(fileext = ".R"); writeLines(L, rf); res <- tempfile(fileext = ".rds")
+  st <- system2("Rscript", shQuote(rf), env = c(paste0("DTP_DATA_FILE=", f), paste0("DTP_SCORE_FILE=", fs), paste0("DTP_RESULT_FILE=", res)), stdout = FALSE, stderr = FALSE)
+  app_sum <- env$dtp_summary(rv$tree, ctx(), sets(), event_idx(), 0.5, rv$tv, NULL, rv$score)
+  chk("AT27", "single file: its R Code script runs with Rscript and reproduces the same tree, node n's, statistics, model and scores", identical(as.integer(st), 0L) && file.exists(res) &&
+      isTRUE(all.equal(app_sum, readRDS(res), tolerance = 1e-10, check.attributes = FALSE)), paste("exit", st))
   chk("AT18", "test 13 in the single file: weights sorted, sum to 100%", !is.unsorted(rev(w$pct)) && abs(sum(w$pct) - 100) < 0.1)
 })
 setwd(old)

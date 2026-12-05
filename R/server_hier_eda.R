@@ -31,7 +31,7 @@ hier_eda_server <- function(input, output, session, rv, prep_ok, event_level) {
   shiny::observeEvent(input$hier_remove, { if (hv$nb <= 1L) return(); s <- snapshot(); hv$nb <- hv$nb - 1L; hv$sel <- s[seq_len(hv$nb)]; hv$rev <- hv$rev + 1L })
   hier_run <- function() {
     p <- prep_ok(); blocks <- lapply(seq_len(hv$nb), function(b) input[[paste0("hier_block_", b)]] %||% character(0))
-    hv$sel <- blocks
+    hv$sel <- blocks; hv$fit_blocks <- blocks
     hv$res <- tryCatch(hier_fit(p, blocks, event = event_level()), error = function(e) structure(list(msg = friendly_msg(e)), class = "hier_err"))
     r <- hv$res
     if (!inherits(r, "hier_err")) shiny::updateSelectInput(session, "hier_coef_step", choices = stats::setNames(seq_along(r$coefs), paste("Step", seq_along(r$coefs))), selected = length(r$coefs))

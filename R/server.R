@@ -5,7 +5,7 @@ SET_COLORS <- c(Training = "#1F3A5F", Validation = "#7A8CA3", Test = "#5F6368")
 CLASS_COLORS <- c("#1F3A5F", "#9AA0A6", "#5B7FA6", "#C9CED6", "#33475B", "#7A8CA3", "#B0B7C3", "#46607F")
 
 sl_layout <- function(p, ...) {
-  plotly::layout(p, paper_bgcolor = "#FFFFFF", plot_bgcolor = "#FFFFFF", font = list(color = "#333333", size = 12),
+  plotly::layout(p, paper_bgcolor = "#FFFFFF", plot_bgcolor = "#FFFFFF", font = list(color = "#1E2A38", size = 12, family = "Inter, -apple-system, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif"), hoverlabel = list(bgcolor = "#FFFFFF", bordercolor = "#C3CCD8", font = list(color = "#1E2A38")),
                  margin = list(l = 50, r = 10, t = 40, b = 40), ...) %>%
     plotly::config(displaylogo = FALSE, displayModeBar = "hover", modeBarButtonsToRemove = c("lasso2d", "select2d", "autoScale2d"), toImageButtonOptions = list(format = "png"))
 }
@@ -47,7 +47,8 @@ app_server <- function(input, output, session) {
   rv <- shiny::reactiveValues(raw = NULL, spec = NULL, name = NULL, notes = character(0), levels = list(), preset_y = NULL,
                               part = list(mode = "random", test = 30, valid = 0, seed = 1, strat = TRUE, col = NULL, k = 5),
                               tree = NULL, undo = list(), redo = list(), sel = "1", go = NULL, tv = NULL, prof = NULL,
-                              scen = NULL, score = NULL, test_reads = 0L)
+                              scen = NULL, score = NULL, test_reads = 0L,
+                              src = NULL, dlog = list(), tlog = list(), bulk_undo = NULL, spec_rev = 0L, order_open = NULL, score_meta = NULL, tv_vars = NULL)
 
   notify_err <- function(e) shiny::showNotification(friendly_msg(e), type = "error", duration = 6)
 
@@ -57,12 +58,17 @@ app_server <- function(input, output, session) {
     spec <- detect_column_types(df)
     lv <- list()
     if (!is.null(preset)) {
-      for (nm in names(preset$types)) if (nm %in% spec$column) { spec$assigned[spec$column == nm] <- preset$types[[nm]]; if (spec$role[spec$column == nm] == "Ignore" && !grepl("ID|constant", spec$flags[spec$column == nm])) spec$role[spec$column == nm] <- "X" }
+      spec <- spec_preset_types(spec, preset$types)
       if (!is.null(preset$levels)) lv <- preset$levels
     }
-    rv$raw <- df; rv$spec <- spec; rv$name <- name; rv$notes <- attr(df, "notes"); rv$levels <- lv
     ych <- spec$column[spec$assigned != "Excluded"]
     ysel <- if (!is.null(preset) && preset$y %in% ych) preset$y else utils::tail(ych, 1)
+    spec <- spec_set_y(spec, ysel)
+    rv$raw <- df; rv$spec <- spec; rv$name <- name; rv$notes <- attr(df, "notes"); rv$levels <- lv
+    rv$src <- list(kind = if (is.null(preset)) "upload" else "sample", file = if (is.null(preset)) name else preset$file, label = name,
+                   types = if (is.null(preset)) list() else preset$types, levels = lv)
+    rv$dlog <- list(list(title = paste0("Outcome: Y = ", ysel), code = sprintf("spec <- spec_set_y(spec, %s)", rc_lit(ysel))))
+    rv$bulk_undo <- NULL; rv$order_open <- NULL
     rv$preset_y <- ysel
     shiny::updateSelectInput(session, "y_var", choices = ych, selected = ysel)
     shiny::updateSelectInput(session, "part_col", choices = c("(choose)" = "", spec$column))
@@ -88,49 +94,117 @@ app_server <- function(input, output, session) {
   # Y selection marks the role.
   shiny::observeEvent(input$y_var, {
     shiny::req(rv$spec, input$y_var)
-    sp <- rv$spec
-    sp$role[sp$role == "Y"] <- ifelse(sp$assigned[sp$role == "Y"] == "Excluded" | grepl("ID", sp$flags[sp$role == "Y"]), "Ignore", "X")
-    sp$role[sp$column == input$y_var] <- "Y"
-    rv$spec <- sp
+    sp <- spec_set_y(rv$spec, input$y_var)
+    if (!identical(sp$role, rv$spec$role)) { rv$spec <- sp; dlog_add(paste0("Outcome: Y = ", input$y_var), sprintf("spec <- spec_set_y(spec, %s)", rc_lit(input$y_var))) }
   })
+  dlog_add <- function(title, code) rv$dlog <- c(rv$dlog, list(list(title = title, code = code)))
 
   shiny::observeEvent(input$spec_edit, {
-    e <- input$spec_edit; sp <- rv$spec
-    i <- match(e$col, sp$column); if (is.na(i)) return()
-    if (e$field == "type") {
-      if (sp$column[i] == input$y_var && e$value == "Excluded") { shiny::showNotification("Y cannot be excluded. Choose another Y first.", type = "warning"); rv$spec <- sp; return() }
-      if (grepl("constant", sp$flags[i]) && e$value != "Excluded") { shiny::showNotification("A constant column cannot be used.", type = "warning"); return() }
-      sp$assigned[i] <- e$value
-      if (e$value == "Excluded" && sp$role[i] == "X") sp$role[i] <- "Ignore"
-    } else if (e$field == "role") {
-      if (sp$column[i] == input$y_var) return()
-      if (e$value == "X" && sp$assigned[i] == "Excluded") { shiny::showNotification("Set a modeling type before using this column as X.", type = "warning"); return() }
-      sp$role[i] <- e$value
-    }
+    e <- input$spec_edit; if (is.na(match(e$col, rv$spec$column))) return()
+    fn <- if (e$field == "type") "spec_set_type" else "spec_set_role"
+    sp <- do.call(fn, list(rv$spec, e$col, e$value, input$y_var))
+    if (!is.null(attr(sp, "msg"))) { if (!identical(e$col, input$y_var) || e$field == "type") shiny::showNotification(attr(sp, "msg"), type = "warning"); rv$spec_rev <- rv$spec_rev + 1L; return() }
     rv$spec <- sp
+    dlog_add(sprintf("%s of %s set to %s", if (e$field == "type") "Modeling type" else "Role", e$col, e$value),
+             sprintf("spec <- %s(spec, %s, %s, y_var = %s)", fn, rc_lit(e$col), rc_lit(e$value), rc_lit(input$y_var)))
   })
 
+  # ---------- v1.3 bulk edits (AT26) ----------
+  shiny::observeEvent(input$bulk_apply, {
+    e <- input$bulk_apply; cols <- intersect(unlist(e$cols), rv$spec$column); field <- if (identical(e$field, "type")) "type" else "role"
+    if (!length(cols)) { shiny::showNotification("Select one or more rows first (tick the boxes on the left).", type = "warning"); return() }
+    old <- rv$spec; sp <- spec_bulk(old, cols, field, e$value, input$y_var); ch <- attr(sp, "changed"); sk <- attr(sp, "skipped")
+    attr(sp, "changed") <- NULL; attr(sp, "skipped") <- NULL
+    if (length(ch)) {
+      rv$bulk_undo <- list(spec = old, cols = ch, field = field, value = e$value)
+      rv$spec <- sp
+      dlog_add(sprintf("Bulk edit: %s = %s for %d selected column%s (%d changed)", if (field == "type") "Assigned type" else "Role", e$value, length(cols), if (length(cols) == 1) "" else "s", length(ch)),
+               sprintf("spec <- spec_bulk(spec, %s, %s, %s, y_var = %s)", rc_lit(cols), rc_lit(field), rc_lit(e$value), rc_lit(input$y_var)))
+    } else rv$spec_rev <- rv$spec_rev + 1L
+    shiny::showNotification(sprintf("%s set to %s for %d of %d selected column%s.%s", if (field == "type") "Assigned type" else "Role", e$value, length(ch), length(cols), if (length(cols) == 1) "" else "s",
+      if (length(sk)) sprintf(" Skipped %d (%s): %s.", length(sk), "Y or a constant column, or no modeling type", paste(utils::head(sk, 6), collapse = ", ")) else ""), type = if (length(sk)) "warning" else "message", id = "bulk_note")
+  })
+  shiny::observeEvent(input$bulk_undo, {
+    u <- rv$bulk_undo; if (is.null(u)) return()
+    cur <- rv$spec; i <- match(u$cols, u$spec$column)
+    a <- stats::setNames(u$spec$assigned[i], u$cols); r <- stats::setNames(u$spec$role[i], u$cols)
+    rv$spec <- spec_restore(cur, as.list(a), as.list(r)); rv$bulk_undo <- NULL
+    dlog_add(sprintf("Undo the last bulk edit (%d column%s back)", length(u$cols), if (length(u$cols) == 1) "" else "s"),
+             sprintf("spec <- spec_restore(spec, assigned = %s, role = %s)", rc_lit(as.list(a)), rc_lit(as.list(r))))
+    shiny::showNotification(sprintf("Undone: %d column%s restored.", length(u$cols), if (length(u$cols) == 1) "" else "s"), type = "message", id = "bulk_note")
+  })
+  output$bulk_undo_ui <- shiny::renderUI({
+    u <- rv$bulk_undo
+    htmltools::tags$button(id = "bulk_undo_btn", type = "button", class = "btn btn-outline-primary btn-sm bulk-undo gtip", `data-gloss` = "bulk_undo", `data-bs-title` = gloss("bulk_undo"),
+      disabled = if (is.null(u)) "disabled", onclick = "Shiny.setInputValue('bulk_undo', Math.random(), {priority: 'event'})",
+      htmltools::HTML("&#8630;"), if (is.null(u)) " Undo bulk edit" else sprintf(" Undo (%d)", length(u$cols)))
+  })
+
+  # Column roles table: a checkbox per row for bulk edits (AT26) and an inline ordinal order control (AT28).
+  ord_levels <- function(col) { p <- prep(); if (!inherits(p, "prep_error") && !is.null(p$levels[[col]])) return(p$levels[[col]]); rv$levels[[col]] %||% default_levels(rv$raw[[col]]) }
   output$spec_table <- shiny::renderUI({
-    shiny::req(rv$spec)
-    sp <- rv$spec
+    shiny::req(rv$spec); rv$spec_rev
+    sp <- rv$spec; oo <- rv$order_open
     opt <- function(choices, sel) lapply(choices, function(ch) htmltools::tags$option(value = ch, selected = if (identical(ch, sel)) NA else NULL, ch))
     rows <- lapply(seq_len(nrow(sp)), function(i) {
-      isY <- sp$column[i] == input$y_var
-      htmltools::tags$tr(class = if (isY) "is-y" else NULL,
-        htmltools::tags$td(sp$column[i]), htmltools::tags$td(sp$detected[i]),
-        htmltools::tags$td(htmltools::tags$select(class = "form-select form-select-sm spec-sel gtip", `data-col` = sp$column[i], `data-field` = "type",
-          `data-gloss` = "modeling_type", `data-bs-title` = gloss("modeling_type"), `aria-label` = paste("Modeling type for", sp$column[i]),
-          opt(c(MODEL_TYPES, "Excluded"), sp$assigned[i]))),
-        htmltools::tags$td(if (isY) htmltools::tags$span(class = "role-y", "Y") else htmltools::tags$select(class = "form-select form-select-sm spec-sel gtip", `data-col` = sp$column[i], `data-field` = "role",
-          `data-gloss` = "role", `data-bs-title` = gloss("role"), `aria-label` = paste("Role for", sp$column[i]), opt(c("X", "Validation", "Ignore"), sp$role[i]))),
-        htmltools::tags$td(sp$distinct[i]), htmltools::tags$td(sp$pct_missing[i]),
+      isY <- sp$column[i] == input$y_var; col <- sp$column[i]; isOrd <- sp$assigned[i] == "Ordinal"
+      ord_ui <- if (isOrd) { lv <- ord_levels(col); pv <- if (length(lv) > 4) paste(c(utils::head(lv, 3), "\u2026", utils::tail(lv, 1)), collapse = " < ") else paste(lv, collapse = " < ")
+        htmltools::tags$div(class = "ord-inline",
+          htmltools::tags$button(type = "button", class = paste("btn btn-sm ord-open gtip", if (identical(oo, col)) "btn-primary" else "btn-outline-primary"), `data-col` = col,
+            `aria-expanded` = if (identical(oo, col)) "true" else "false", `aria-label` = paste("Set the order of", col), `data-gloss` = "set_order", `data-bs-title` = gloss("set_order"), "Set order"),
+          htmltools::tags$span(class = "ord-preview gtip", tabindex = "0", `data-gloss` = "level_order", `data-bs-title` = gloss("level_order"), title = paste(lv, collapse = " < "), `data-order` = paste(lv, collapse = " < "), pv)) }
+      tr <- htmltools::tags$tr(class = paste(c(if (isY) "is-y", "spec-row"), collapse = " "), `data-col` = col,
+        htmltools::tags$td(class = "sel-cell", htmltools::tags$input(type = "checkbox", class = "form-check-input row-check gtip", `data-col` = col, `aria-label` = paste("Select", col),
+          `data-gloss` = "bulk_select", `data-bs-title` = gloss("bulk_select"))),
+        htmltools::tags$td(class = "col-name", col), htmltools::tags$td(class = "col-detected", sp$detected[i]),
+        htmltools::tags$td(class = "type-cell", htmltools::tags$select(class = "form-select form-select-sm spec-sel gtip", `data-col` = col, `data-field` = "type",
+          `data-gloss` = "modeling_type", `data-bs-title` = gloss("modeling_type"), `aria-label` = paste("Modeling type for", col),
+          opt(c(MODEL_TYPES, "Excluded"), sp$assigned[i])), ord_ui),
+        htmltools::tags$td(if (isY) htmltools::tags$span(class = "role-y", "Y") else htmltools::tags$select(class = "form-select form-select-sm spec-sel gtip", `data-col` = col, `data-field` = "role",
+          `data-gloss` = "role", `data-bs-title` = gloss("role"), `aria-label` = paste("Role for", col), opt(c("X", "Validation", "Ignore"), sp$role[i]))),
+        htmltools::tags$td(class = "num", sp$distinct[i]), htmltools::tags$td(class = "num", sp$pct_missing[i]),
         htmltools::tags$td(if (nzchar(sp$flags[i])) htmltools::tags$span(class = "flag", sp$flags[i])))
+      if (!(isOrd && identical(oo, col))) return(tr)
+      lv <- ord_levels(col)
+      ed <- htmltools::tags$tr(class = "order-row", htmltools::tags$td(colspan = 8,
+        htmltools::tags$div(class = "order-editor", id = "order-editor", `data-col` = col, role = "group", `aria-label` = paste("Order of", col),
+          htmltools::tags$div(class = "order-head", htmltools::tags$b(paste("Order of", col)), htmltools::tags$span(class = "note", " lowest first; drag a level or use the arrows")),
+          htmltools::tags$ol(class = "order-list", lapply(seq_along(lv), function(k) htmltools::tags$li(class = "ord-item", `data-level` = lv[k],
+            htmltools::tags$span(class = "ord-grip gtip", `data-gloss` = "drag_level", `data-bs-title` = gloss("drag_level"), `aria-hidden` = "true", "\u2630"),
+            htmltools::tags$span(class = "ord-rank", k), htmltools::tags$span(class = "ord-label", lv[k]),
+            htmltools::tags$button(type = "button", class = "btn btn-sm btn-outline-primary lvl-move gtip", `data-col` = col, `data-idx` = k, `data-dir` = "up", disabled = if (k == 1) "disabled",
+              `data-gloss` = "level_order", `data-bs-title` = gloss("level_order"), `aria-label` = paste("Move", lv[k], "up"), "\u25b2"),
+            htmltools::tags$button(type = "button", class = "btn btn-sm btn-outline-primary lvl-move gtip", `data-col` = col, `data-idx` = k, `data-dir` = "down", disabled = if (k == length(lv)) "disabled",
+              `data-gloss` = "level_order", `data-bs-title` = gloss("level_order"), `aria-label` = paste("Move", lv[k], "down"), "\u25bc")))),
+          htmltools::tags$div(class = "order-foot",
+            htmltools::tags$button(type = "button", class = "btn btn-sm btn-outline-primary lvl-reset gtip", `data-col` = col, `data-gloss` = "order_reset", `data-bs-title` = gloss("order_reset"), "Reset to natural order"),
+            htmltools::tags$button(type = "button", class = "btn btn-sm btn-primary ord-open gtip", `data-col` = col, `data-gloss` = "set_order", `data-bs-title` = gloss("set_order"), "Done")))))
+      htmltools::tagList(tr, ed)
     })
-    hdr <- function(txt, key) htmltools::tags$th(class = "gtip", `data-gloss` = key, `data-bs-title` = gloss(key), txt)
-    htmltools::tags$div(class = "spec-wrap", htmltools::tags$table(class = "table table-sm spec-table",
-      htmltools::tags$thead(htmltools::tags$tr(hdr("Column", "data_column"), hdr("Detected", "modeling_type"), hdr("Assigned type", "modeling_type"),
-        hdr("Role", "role"), hdr("Distinct", "distinct"), hdr("% missing", "pct_missing"), hdr("Flags", "flags"))),
+    hdr <- function(txt, key, cls = NULL) htmltools::tags$th(class = paste(c("gtip", cls), collapse = " "), `data-gloss` = key, `data-bs-title` = gloss(key), txt)
+    htmltools::tags$div(class = "spec-wrap", htmltools::tags$table(class = "table table-sm spec-table", id = "spec-table",
+      htmltools::tags$thead(htmltools::tags$tr(
+        htmltools::tags$th(class = "sel-cell gtip", `data-gloss` = "bulk_select_all", `data-bs-title` = gloss("bulk_select_all"),
+          htmltools::tags$input(type = "checkbox", id = "spec_check_all", class = "form-check-input gtip", `aria-label` = "Select all rows", `data-gloss` = "bulk_select_all", `data-bs-title` = gloss("bulk_select_all"))),
+        hdr("Column", "data_column"), hdr("Detected", "modeling_type", "col-detected"), hdr("Assigned type", "modeling_type"),
+        hdr("Role", "role"), hdr("Distinct", "distinct", "num"), hdr("% missing", "pct_missing", "num"), hdr("Flags", "flags"))),
       htmltools::tags$tbody(rows)))
+  })
+  shiny::observeEvent(input$order_open, { c1 <- input$order_open$col; rv$order_open <- if (identical(rv$order_open, c1) || !nzchar(c1 %||% "")) NULL else c1 })
+  set_order <- function(col, lv, title) {
+    l <- rv$levels; l[[col]] <- lv; rv$levels <- l
+    dlog_add(title, sprintf("levels_map[[%s]] <- %s", rc_lit(col), rc_lit(lv)))
+  }
+  shiny::observeEvent(input$lvl_set, {
+    e <- input$lvl_set; col <- e$col; new <- as.character(unlist(e$order)); cur <- ord_levels(col)
+    if (!setequal(new, cur) || length(new) != length(cur) || identical(new, cur)) return()
+    set_order(col, new, sprintf("Order of %s (drag and drop): %s", col, paste(new, collapse = " < ")))
+  })
+  shiny::observeEvent(input$lvl_reset, {
+    col <- input$lvl_reset$col; pre <- rv$src$levels[[col]]   # a sample's preset order is its natural order; otherwise sorted
+    if (identical(rv$levels[[col]], pre)) return()
+    l <- rv$levels; l[col] <- list(pre); if (is.null(pre)) l[[col]] <- NULL; rv$levels <- l
+    dlog_add(sprintf("Order of %s reset to the natural order", col), sprintf("levels_map[[%s]] <- %s", rc_lit(col), if (is.null(pre)) "NULL" else rc_lit(pre)))
   })
 
   output$preview <- DT::renderDT({ shiny::req(rv$raw); dt_opts(utils::head(rv$raw, 100), 8, data_cols = names(rv$raw)) })
@@ -155,26 +229,15 @@ app_server <- function(input, output, session) {
       lv <- p$levels[[p$y]]; ev <- shiny::isolate(input$event_level)
       shiny::updateSelectInput(session, "event_level", choices = lv, selected = if (!is.null(ev) && ev %in% lv) ev else default_event(p$data[[p$y]]))
     } else shiny::updateSelectInput(session, "event_level", choices = character(0))
-    ords <- names(p$types)[p$types == "Ordinal"]
-    shiny::updateSelectInput(session, "order_col", choices = ords, selected = if (isTRUE(shiny::isolate(input$order_col) %in% ords)) shiny::isolate(input$order_col) else ords[1])
     crit <- if (p$tree_type == "regression") c("LogWorth" = "logworth", "SS" = "ss") else c("LogWorth" = "logworth", "G^2 (entropy)" = "entropy", "Gini" = "gini")
     shiny::updateSelectInput(session, "criterion", choices = crit, selected = if (isTRUE(shiny::isolate(input$criterion) %in% crit)) shiny::isolate(input$criterion) else "logworth")
   })
 
-  output$order_list <- shiny::renderUI({
-    p <- prep(); if (inherits(p, "prep_error")) return(NULL)
-    v <- input$order_col; shiny::req(v, v %in% names(p$levels))
-    lv <- p$levels[[v]]
-    htmltools::tags$ol(class = "order-list", lapply(seq_along(lv), function(i) htmltools::tags$li(htmltools::tags$span(lv[i]),
-      htmltools::tags$button(type = "button", class = "btn btn-sm btn-outline-primary lvl-move gtip", `data-col` = v, `data-idx` = i, `data-dir` = "up", `data-gloss` = "level_order", `data-bs-title` = gloss("level_order"), `aria-label` = paste("Move", lv[i], "up"), "\u25b2"),
-      htmltools::tags$button(type = "button", class = "btn btn-sm btn-outline-primary lvl-move gtip", `data-col` = v, `data-idx` = i, `data-dir` = "down", `data-gloss` = "level_order", `data-bs-title` = gloss("level_order"), `aria-label` = paste("Move", lv[i], "down"), "\u25bc"))))
-  })
   shiny::observeEvent(input$lvl_move, {
-    e <- input$lvl_move; p <- prep(); if (inherits(p, "prep_error")) return()
-    lv <- p$levels[[e$col]]; i <- as.integer(e$idx); j <- if (e$dir == "up") i - 1 else i + 1
-    if (j < 1 || j > length(lv)) return()
+    e <- input$lvl_move; lv <- ord_levels(e$col); i <- as.integer(e$idx); j <- if (e$dir == "up") i - 1 else i + 1
+    if (is.na(i) || j < 1 || j > length(lv)) return()
     lv[c(i, j)] <- lv[c(j, i)]
-    l <- rv$levels; l[[e$col]] <- lv; rv$levels <- l
+    set_order(e$col, lv, sprintf("Order of %s (arrow): %s", e$col, paste(lv, collapse = " < ")))
   })
 
   # ---------- partition ----------
@@ -276,20 +339,32 @@ app_server <- function(input, output, session) {
     s <- sets(); p <- prep_ok()
     shiny::isolate({
       rv$tree <- new_tree(make_ctx(p), s$Training); rv$undo <- list(); rv$redo <- list(); rv$sel <- "1"; rv$go <- NULL; rv$tv <- NULL; rv$scen <- NULL; rv$score <- NULL
+      rv$tlog <- list(); rv$score_meta <- NULL; rv$tv_vars <- NULL
     })
   })
 
-  set_tree <- function(t, keep_go = FALSE) {
-    rv$undo <- c(utils::tail(rv$undo, 29), list(list(tree = rv$tree, go = rv$go))); rv$redo <- list()
+  # Every tree change records its step for the R Code tab (AT27); Undo/Redo restore the steps with the tree.
+  cur_settings <- function() list(criterion = input$criterion %||% "logworth", min_size = max(1, round(input$min_size %||% 5)),
+                                  max_depth = max(1, round(input$max_depth %||% 6)), min_logworth = input$min_logworth %||% 2)
+  tstep <- function(title, code) list(title = title, code = code, settings = cur_settings())
+  set_tree <- function(t, keep_go = FALSE, step = NULL) {
+    rv$undo <- c(utils::tail(rv$undo, 29), list(list(tree = rv$tree, go = rv$go, tlog = rv$tlog))); rv$redo <- list()
     rv$tree <- t; if (!keep_go) rv$go <- NULL
+    if (!is.null(step)) rv$tlog <- c(rv$tlog, list(step))
     if (!(rv$sel %in% names(t$nodes))) rv$sel <- "1"
   }
+  split_made_at <- function(t) { o <- vapply(t$nodes, function(nd) if (is.null(nd$split)) NA_real_ else as.numeric(nd$split$order), numeric(1)); names(t$nodes)[which.max(o)] }
+  rule_comment <- function(t, id) { sp <- t$nodes[[id]]$split; sprintf("dtp_expect_split(tree, %s, %s, %s)   # %s", rc_lit(id), rc_lit(sp$var), rc_rule_args(sp), rc_rule_words(sp)) }
+  split_code <- function(id, sp, how) sprintf("tree <- dtp_split(tree, ctx, node = %s, var = %s, %s, how = %s)   # %s", rc_lit(id), rc_lit(sp$var), rc_rule_args(sp), rc_lit(how), rc_rule_words(sp))
+  all_split_comments <- function(t) { ids <- names(t$nodes)[vapply(t$nodes, function(nd) !is.null(nd$split), logical(1))]; ids <- ids[order(as.numeric(ids))]
+    c(sprintf("stopifnot(n_splits(tree) == %dL)", length(ids)), vapply(ids, function(i) rule_comment(t, i), "")) }
   act <- function(expr) tryCatch(expr, error = notify_err)
 
   shiny::observeEvent(input$btn_split, act({
     t2 <- split_best_leaf(rv$tree, ctx())
     if (!isTRUE(attr(t2, "split_made"))) shiny::showNotification("No leaf has a split that meets the stopping rules (minimum size, depth, LogWorth).", type = "warning")
-    else { attr(t2, "split_made") <- NULL; set_tree(t2) }
+    else { attr(t2, "split_made") <- NULL; id <- split_made_at(t2)
+      set_tree(t2, step = tstep(sprintf("Split: the best leaf split (node %s on %s)", id, t2$nodes[[id]]$split$var), c("tree <- split_best_leaf(tree, ctx)", rule_comment(t2, id)))) }
   }))
   shiny::observeEvent(input$btn_prune, act({ if (n_splits(rv$tree) == 0) shiny::showNotification("The tree has no splits to prune.", type = "warning") else prune_or_confirm(prune_last_target(rv$tree), "last") }))
   shiny::observeEvent(input$btn_go, act({
@@ -298,11 +373,12 @@ app_server <- function(input, output, session) {
     shiny::withProgress(message = "Go: growing and choosing the size", value = 0.3, {
       g <- tree_go(ctx(), s$Training, s$Validation, current = rv$tree, k = rv$part$k, seed = rv$part$seed)
     })
-    set_tree(g$tree, keep_go = TRUE); rv$go <- g
+    set_tree(g$tree, keep_go = TRUE, step = tstep(sprintf("Go: grow on Training, choose the size by %s (%d split%s)", g$method, n_splits(g$tree), if (n_splits(g$tree) == 1) "" else "s"),
+      c(sprintf("go <- tree_go(ctx, sets$Training, sets$Validation, current = tree, k = %s, seed = %s)", rc_lit(rv$part$k), rc_lit(rv$part$seed)), "tree <- go$tree", all_split_comments(g$tree)))); rv$go <- g
   }))
-  shiny::observeEvent(input$btn_undo, { if (length(rv$undo)) { last <- rv$undo[[length(rv$undo)]]; rv$redo <- c(rv$redo, list(list(tree = rv$tree, go = rv$go))); rv$undo <- rv$undo[-length(rv$undo)]; rv$tree <- last$tree; rv$go <- last$go; if (!(rv$sel %in% names(rv$tree$nodes))) rv$sel <- "1" } })
-  shiny::observeEvent(input$btn_redo, { if (length(rv$redo)) { nx <- rv$redo[[length(rv$redo)]]; rv$undo <- c(rv$undo, list(list(tree = rv$tree, go = rv$go))); rv$redo <- rv$redo[-length(rv$redo)]; rv$tree <- nx$tree; rv$go <- nx$go } })
-  shiny::observeEvent(input$btn_reset, { set_tree(new_tree(ctx(), sets()$Training)); rv$sel <- "1" })
+  shiny::observeEvent(input$btn_undo, { if (length(rv$undo)) { last <- rv$undo[[length(rv$undo)]]; rv$redo <- c(rv$redo, list(list(tree = rv$tree, go = rv$go, tlog = rv$tlog))); rv$undo <- rv$undo[-length(rv$undo)]; rv$tree <- last$tree; rv$go <- last$go; rv$tlog <- last$tlog; if (!(rv$sel %in% names(rv$tree$nodes))) rv$sel <- "1" } })
+  shiny::observeEvent(input$btn_redo, { if (length(rv$redo)) { nx <- rv$redo[[length(rv$redo)]]; rv$undo <- c(rv$undo, list(list(tree = rv$tree, go = rv$go, tlog = rv$tlog))); rv$redo <- rv$redo[-length(rv$redo)]; rv$tree <- nx$tree; rv$go <- nx$go; rv$tlog <- nx$tlog } })
+  shiny::observeEvent(input$btn_reset, { set_tree(new_tree(ctx(), sets()$Training), step = tstep("Reset the tree to one node", "tree <- new_tree(ctx, sets$Training)")); rv$sel <- "1" })
   shiny::observeEvent(input$sel_node, { if (input$sel_node %in% names(rv$tree$nodes)) rv$sel <- input$sel_node })
 
   shiny::observeEvent(input$btn_split_here, act({
@@ -312,12 +388,12 @@ app_server <- function(input, output, session) {
     if (!length(sps)) { shiny::showNotification("No eligible split at this node (check the minimum size split).", type = "warning"); return() }
     sp <- sps[[which.max(vapply(sps, function(s) split_rank_key(ctx(), s), numeric(1)))]]
     sp$user <- TRUE   # a split the user asked for at this node: Go keeps it
-    set_tree(apply_split(rv$tree, ctx(), rv$sel, sp))
+    set_tree(apply_split(rv$tree, ctx(), rv$sel, sp), step = tstep(sprintf("Split Best at node %s (manual)", rv$sel), split_code(rv$sel, sp, "best")))
   }))
   # Pruning that would remove or unsplit a locked node asks first (Undo also restores it).
   prune_or_confirm <- function(id, how = c("below", "last")) {
     how <- match.arg(how); lk <- locks_affected(rv$tree, id)
-    if (!length(lk)) { set_tree(prune_below(rv$tree, id)); return(invisible(TRUE)) }
+    if (!length(lk)) { set_tree(prune_below(rv$tree, id), step = prune_step(id)); return(invisible(TRUE)) }
     rv$prune_pending <- id
     shiny::showModal(shiny::modalDialog(title = "Prune a locked part of the tree?", easyClose = TRUE,
       htmltools::tags$p(id = "prune_confirm_msg", sprintf("This prune removes the split%s of locked node%s %s. Lock keeps a node safe from Go, Split and auto-split, not from a prune you confirm. Undo restores it.",
@@ -325,9 +401,11 @@ app_server <- function(input, output, session) {
       footer = htmltools::tagList(tip(shiny::modalButton("Keep it"), "cancel"), tip(shiny::actionButton("prune_confirm", "Prune anyway", class = "btn-primary"), "prune_below"))))
     invisible(FALSE)
   }
-  shiny::observeEvent(input$prune_confirm, act({ id <- rv$prune_pending; rv$prune_pending <- NULL; shiny::removeModal(); if (!is.null(id) && id %in% names(rv$tree$nodes)) set_tree(prune_below(rv$tree, id)) }))
+  prune_step <- function(id) tstep(sprintf("Prune below node %s", id), sprintf("tree <- prune_below(tree, %s)", rc_lit(id)))
+  shiny::observeEvent(input$prune_confirm, act({ id <- rv$prune_pending; rv$prune_pending <- NULL; shiny::removeModal(); if (!is.null(id) && id %in% names(rv$tree$nodes)) set_tree(prune_below(rv$tree, id), step = prune_step(id)) }))
+  lock_step <- function(id, v) tstep(sprintf("%s node %s", if (v) "Lock" else "Unlock", id), sprintf("tree <- dtp_lock(tree, %s, %s)", rc_lit(id), rc_lit(v)))
   shiny::observeEvent(input$btn_prune_below, act({ if (is.null(rv$tree$nodes[[rv$sel]]$split)) shiny::showNotification("The selected node has no split below it.", type = "warning") else prune_or_confirm(rv$sel) }))
-  shiny::observeEvent(input$btn_lock, { t <- rv$tree; t$nodes[[rv$sel]]$locked <- !isTRUE(t$nodes[[rv$sel]]$locked); set_tree(t, keep_go = TRUE) })
+  shiny::observeEvent(input$btn_lock, { t <- rv$tree; v <- !isTRUE(t$nodes[[rv$sel]]$locked); t$nodes[[rv$sel]]$locked <- v; set_tree(t, keep_go = TRUE, step = lock_step(rv$sel, v)) })
 
   # ---------- node menu (right-click / long-press) and custom split ----------
   close_menu <- function() session$sendCustomMessage("dtp_menu", list(open = FALSE))
@@ -367,12 +445,12 @@ app_server <- function(input, output, session) {
     sp <- best_split_var(ctx(), rv$tree$nodes[[id]]$rows, v)
     if (is.null(sp)) { shiny::showNotification("That variable has no eligible split here.", type = "warning"); return() }
     sp$user <- TRUE   # chosen in the menu: Go keeps it fixed and grows below it
-    close_menu(); rv$sel <- id; set_tree(apply_split(rv$tree, ctx(), id, sp))
+    close_menu(); rv$sel <- id; set_tree(apply_split(rv$tree, ctx(), id, sp), step = tstep(sprintf("Node menu: split node %s on %s (manual)", id, v), split_code(id, sp, "best")))
   }))
   shiny::observeEvent(input$menu_action, act({
     id <- as.character(input$menu_action$node); a <- input$menu_action$act; shiny::req(id %in% names(rv$tree$nodes)); rv$sel <- id
     if (a == "prune_below") { if (is.null(rv$tree$nodes[[id]]$split)) shiny::showNotification("This node has no split below it.", type = "warning") else { close_menu(); prune_or_confirm(id) } }
-    else if (a == "lock") { t <- rv$tree; t$nodes[[id]]$locked <- !isTRUE(t$nodes[[id]]$locked); close_menu(); set_tree(t, keep_go = TRUE) }
+    else if (a == "lock") { t <- rv$tree; v <- !isTRUE(t$nodes[[id]]$locked); t$nodes[[id]]$locked <- v; close_menu(); set_tree(t, keep_go = TRUE, step = lock_step(id, v)) }
     else if (a == "details") { close_menu(); session$sendCustomMessage("dtp_drawer", list(open = TRUE)) }
   }))
   shiny::observeEvent(input$menu_custom, { id <- as.character(input$menu_custom$node); shiny::req(id %in% names(rv$tree$nodes)); rv$sel <- id; close_menu(); open_custom(input$menu_custom$var) })
@@ -460,7 +538,7 @@ app_server <- function(input, output, session) {
     sp <- ss_split(); if (inherits(sp, "ss_err")) { shiny::showNotification(sp$msg, type = "error"); return() }
     if (node_frozen(rv$tree, rv$sel)) { locked_msg(); return() }
     mi <- min_size_issue(ctx(), sp); if (!is.null(mi)) { shiny::showNotification(paste(mi, "Lower Minimum size split in Tree settings to allow it."), type = "warning"); return() }
-    shiny::removeModal(); set_tree(apply_split(rv$tree, ctx(), rv$sel, sp))
+    shiny::removeModal(); set_tree(apply_split(rv$tree, ctx(), rv$sel, sp), step = tstep(sprintf("Custom split at node %s on %s (manual)", rv$sel, sp$var), split_code(rv$sel, sp, "custom")))
   }))
 
   # Node membership counts for other sets
@@ -584,13 +662,14 @@ app_server <- function(input, output, session) {
                         pattern = list(shape = ifelse(d$small, "/", ""), fgcolor = AMBER, size = 6)),
           hovertext = paste0(tip_base, sprintf("<br>%s: %.1f%%", k, 100 * y)), hoverinfo = "text", textposition = "none") }
       # Legend swatches must not come from the first bar: that leaf may be hatched (n<30), which would
-      # make every class look the same in the key. Unhatched, legend-only traces hold the colours
-      # and are added after the data traces so clicks and width checks still see a real column first.
+      # make every class look the same in the key. Unhatched, visible, empty traces (off the axis)
+      # hold the colours at full opacity. They are added after the data traces so clicks and width
+      # checks still see a real column first. Legend clicks are disabled so the key cannot toggle traces.
       for (j in seq_along(lv_order)) { k <- lv_order[j]; leg <- if (j == 1) NAVY else greys[(j - 2) %% length(greys) + 1]
-        p <- plotly::add_bars(p, x = 0, y = 0, width = 0, name = k, legendgroup = k, visible = "legendonly",
+        p <- plotly::add_bars(p, x = -1, y = 0, width = 0.01, name = k, legendgroup = k, visible = TRUE,
           marker = list(color = leg, pattern = list(shape = "")), hoverinfo = "skip", showlegend = TRUE) }
       p <- sl_layout(p, barmode = "stack", bargap = 0, xaxis = xa, yaxis = axis_sl("Share of rows", tickformat = ".0%", range = c(0, 1), fixedrange = TRUE),
-                     legend = list(orientation = "h", x = 0, xanchor = "left", y = 1.02, yanchor = "bottom"), hovermode = "closest")
+                     legend = list(orientation = "h", x = 0, xanchor = "left", y = 1.02, yanchor = "bottom", itemclick = FALSE, itemdoubleclick = FALSE), hovermode = "closest")
     } else {
       tr <- sets()$Training; pr <- predict_tree(t, c0, tr); y <- c0$y[tr]
       xx <- with_local_seed(1, { xx <- numeric(length(y))
@@ -741,39 +820,10 @@ app_server <- function(input, output, session) {
       lapply(seq_along(miss), function(i) tinput(shiny::selectInput(paste0("map_", i), miss[i], c("(none: treat as missing)" = "", names(df))), "column_map")))
   })
   shiny::observeEvent(input$btn_score, act({
-    df <- score_raw(); shiny::req(df); c0 <- ctx(); p <- prep_ok(); v <- req_vars(); miss <- setdiff(v, names(df))
-    src <- df
-    for (i in seq_along(miss)) { m <- input[[paste0("map_", i)]]; src[[miss[i]]] <- if (!is.null(m) && nzchar(m)) df[[m]] else NA }
-    Xnew <- list(); unseen_ord <- rep(FALSE, nrow(src))
-    for (x in c0$x_vars) {
-      col <- if (x %in% names(src)) src[[x]] else rep(NA, nrow(src))
-      t <- c0$xtypes[[x]]
-      if (t == "Continuous") Xnew[[x]] <- suppressWarnings(as.numeric(col))
-      else if (t == "Ordinal") { ch <- ifelse(is.na(col), NA, as.character(col)); code <- match(ch, c0$levels[[x]]); if (x %in% v) unseen_ord <- unseen_ord | (!is.na(ch) & is.na(code)); Xnew[[x]] <- code }
-      else Xnew[[x]] <- ifelse(is.na(col), NA, as.character(col))
-    }
-    pr <- predict_tree(rv$tree, c0, Xnew = Xnew)
-    out <- df
-    out$Leaf_ID <- pr$leaf
-    out$Leaf_rule <- vapply(pr$leaf, function(i) node_path(rv$tree, i), "")
-    if (c0$tree_type == "regression") {
-      out$Predicted <- pr$pred
-      out$Leaf_n <- vapply(pr$leaf, function(i) rv$tree$nodes[[i]]$summary$n, numeric(1))
-      out$Leaf_SD <- vapply(pr$leaf, function(i) rv$tree$nodes[[i]]$summary$sd, numeric(1))
-    } else {
-      out$Predicted <- c0$ylev[predict_class(pr$probs, c0, event_idx(), input$threshold %||% 0.5)]
-      if (isTRUE(input$include_probs)) for (k in seq_len(c0$K)) out[[paste0("Prob[", c0$ylev[k], "]")]] <- pr$probs[, k]
-    }
-    out$Unseen_level <- pr$unseen | unseen_ord
-    out$Missing_X <- pr$missing
-    met <- NULL
-    if (c0$y_name %in% names(df)) {
-      yv <- df[[c0$y_name]]; ok <- !is.na(yv)
-      c2 <- c0; c2$X <- lapply(Xnew, function(x) x[ok])
-      if (c0$tree_type == "regression") c2$y <- suppressWarnings(as.numeric(yv[ok])) else c2$y <- match(as.character(yv[ok]), c0$ylev)
-      if (!anyNA(c2$y) && sum(ok) > 0) met <- set_metrics(rv$tree, c2, seq_len(sum(ok)), event_idx(), input$threshold %||% 0.5)
-    }
-    rv$score <- list(out = out, met = met)
+    df <- score_raw(); shiny::req(df); c0 <- ctx(); v <- req_vars(); miss <- setdiff(v, names(df))
+    map <- list(); for (i in seq_along(miss)) { m <- input[[paste0("map_", i)]]; map[[miss[i]]] <- if (!is.null(m) && nzchar(m)) m else "" }
+    rv$score <- score_rows(rv$tree, c0, df, map, event_idx(), input$threshold %||% 0.5, isTRUE(input$include_probs))
+    rv$score_meta <- list(file = input$score_file$name, map = map, include_probs = isTRUE(input$include_probs))
   }))
   output$score_table <- DT::renderDT({ s <- rv$score; shiny::req(s); dt_opts(s$out, 10, data_cols = intersect(names(s$out), names(tryCatch(score_raw(), error = function(e) NULL)))) })
   output$score_summary <- shiny::renderUI({
@@ -800,7 +850,7 @@ app_server <- function(input, output, session) {
       prog <- function(f) shiny::setProgress(value = 0.05 + 0.9 * f, detail = sprintf("subset model %s of %s", format(round(f * nsub), big.mark = ","), format(nsub, big.mark = ",")))
       tv <- tryCatch(fit_tree_vars_model(p, s$Training, vars, event = input$event_level, other_sets = s[c("Validation", "Test")], contrib_order = cc, progress = prog), error = function(e) structure(list(msg = friendly_msg(e)), class = "tv_err"))
     })
-    rv$tv <- tv
+    rv$tv <- tv; rv$tv_vars <- if (inherits(tv, "tv_err")) NULL else vars
     if (!inherits(tv, "tv_err")) { rv$prof <- profiler_defaults(tv); shiny::updateCheckboxGroupInput(session, "prof_lock", choices = tv$vars, selected = character(0)) }
   }
   shiny::observeEvent(input$btn_refit, fit_tv(input$tv_vars %||% character(0)))
@@ -904,6 +954,65 @@ app_server <- function(input, output, session) {
     shiny::updateTextInput(session, "scen_name", value = paste("Scenario", nrow(rv$scen) + 1)) })
   output$scen_table <- DT::renderDT({ shiny::req(rv$scen); dt_opts(rv$scen, 8, data_cols = names(rv$scen)[!names(rv$scen) %in% names(COLUMN_KEYS) & !startsWith(names(rv$scen), "Prob[")]) })
   output$dl_scen <- shiny::downloadHandler("scenarios.csv", function(file) utils::write.csv(rv$scen %||% data.frame(), file, row.names = FALSE))
+
+  # ---------- v1.3 R Code tab (AT27) ----------
+  rcode_state <- shiny::reactive({
+    shiny::req(rv$spec, rv$src, rv$tree)
+    p <- prep_ok(); sp <- rv$spec; hv <- hx$hv
+    eda <- if (isTRUE(rv$visited[["eda"]]) && !is.null(input$eda_vars)) { fv <- input$eda_filter_var %||% ""
+      list(vars = input$eda_vars, filter_var = fv, range = if (nzchar(fv) && is.numeric(p$data[[fv]])) input$eda_filter_range else NULL,
+           levels = if (nzchar(fv) && !is.numeric(p$data[[fv]])) (input$eda_filter_levels %||% character(0)) else NULL,
+           cor_method = input$eda_cor_method %||% "pearson", cor_order = input$eda_cor_order %||% "sorted", dist_var = input$eda_dist_var %||% p$y,
+           dist_type = input$eda_dist_type %||% "hist", pair_x = input$eda_pair_x %||% p$y, pair_y = input$eda_pair_y %||% p$y) }
+    list(src = rv$src, dlog = rv$dlog, final = list(assigned = stats::setNames(sp$assigned, sp$column), role = stats::setNames(sp$role, sp$column)),
+         y_var = input$y_var, event_level = if (p$tree_type == "classification") input$event_level else NULL, lump = isTRUE(input$lump),
+         part = rv$part, settings0 = if (length(rv$tlog)) rv$tlog[[1]]$settings else cur_settings(), settings = cur_settings(), tlog = rv$tlog,
+         threshold = input$threshold %||% 0.5, tv_vars = if (!is.null(rv$tv) && !inherits(rv$tv, "tv_err")) rv$tv_vars else NULL,
+         score = if (!is.null(rv$score)) rv$score_meta else NULL,
+         hier_blocks = if (!is.null(hv$res) && !inherits(hv$res, "hier_err")) hv$fit_blocks else NULL, eda = eda)
+  })
+  rcode_lines <- shiny::reactive(rcode_build(rcode_state()))
+  output$rcode_view <- shiny::renderUI({
+    L <- rcode_lines(); eng <- grep("^# Engine: ", L); hdr <- grep("^# Step [0-9]+\\. ", L)
+    esc <- function(x) htmltools::htmlEscape(x)
+    hl <- function(lines) htmltools::HTML(paste(vapply(lines, function(l) {
+      if (grepl("^# Step [0-9]+\\. ", l)) sprintf('<span class="rc-h" id="rc-step-%s">%s</span>', sub("^# Step ([0-9]+)\\..*", "\\1", l), esc(l))
+      else if (grepl("^\\s*#", l)) sprintf('<span class="rc-c">%s</span>', esc(l))
+      else { m <- regexpr("\\s+#\\s[^\"']*$", l); if (m > 0) paste0(esc(substr(l, 1, m - 1)), '<span class="rc-c">', esc(substring(l, m)), "</span>") else esc(l) }
+    }, ""), collapse = "\n"))
+    e1 <- eng[1] - 1L; e2 <- hdr[1] - 2L
+    head_l <- L[seq_len(e1 - 1L)]; eng_l <- L[e1:e2]; steps_l <- L[(e2 + 1L):length(L)]
+    titles <- sub("^# Step [0-9]+\\. ", "", L[hdr])
+    pre <- function(lines) htmltools::HTML(paste0('<pre class="rc-pre"><code>', hl(lines), "\n</code></pre>"))   # raw HTML: no indentation inside <pre>
+    htmltools::tagList(
+      htmltools::tags$nav(class = "rc-outline", `aria-label` = "Script steps", lapply(seq_along(titles), function(k)
+        htmltools::tags$a(href = paste0("#rc-step-", k), class = "rc-step-link gtip", `data-gloss` = "rcode_step", `data-bs-title` = gloss("rcode_step"), htmltools::tags$span(class = "rc-num", k), titles[k]))),
+      htmltools::tags$div(class = "rc-code", id = "rcode_box", `data-lines` = length(L),
+        pre(head_l),
+        htmltools::tags$details(class = "rc-engine", htmltools::tags$summary(class = "gtip", `data-gloss` = "rcode_engine", `data-bs-title` = gloss("rcode_engine"),
+          `data-label` = sprintf("Engine: %d app functions (%s lines), copied verbatim so the numbers match. Included in Copy and Download.", rcode_engine()$n, fmt_n(length(eng_l)))),
+          pre(eng_l)),
+        pre(steps_l)))
+  })
+  output$rcode_summary <- shiny::renderUI({
+    st <- rcode_state(); n_t <- length(st$tlog); n_d <- length(st$dlog)
+    htmltools::tags$p(class = "rc-sum", htmltools::tags$span(class = "rc-chip", sprintf("%d data step%s", n_d, if (n_d == 1) "" else "s")),
+      htmltools::tags$span(class = "rc-chip", sprintf("%d tree step%s", n_t, if (n_t == 1) "" else "s")),
+      htmltools::tags$span(class = "rc-chip", sprintf("%d split%s", n_splits(rv$tree), if (n_splits(rv$tree) == 1) "" else "s")),
+      if (!is.null(st$tv_vars)) htmltools::tags$span(class = "rc-chip", "model"), if (!is.null(st$score)) htmltools::tags$span(class = "rc-chip", "scoring"),
+      if (!is.null(st$hier_blocks)) htmltools::tags$span(class = "rc-chip", "hierarchical"), if (!is.null(st$eda)) htmltools::tags$span(class = "rc-chip", "EDA"))
+  })
+  output$dl_session_r <- shiny::downloadHandler("decision_tree_pro_session.R", function(file) writeLines(rcode_lines(), file, useBytes = TRUE))
+  output$dl_session_rmd <- shiny::downloadHandler("decision_tree_pro_session.Rmd", function(file) writeLines(rcode_rmd(rcode_lines()), file, useBytes = TRUE))
+
+  # ---------- v1.3 step navigation progress (AT29) ----------
+  shiny::observeEvent(input$tabs, { v <- rv$visited %||% list(); v[[input$tabs]] <- TRUE; rv$visited <- v })
+  shiny::observe({
+    done <- c(data = !is.null(rv$raw), partition = !is.null(rv$raw) && !inherits(prep(), "prep_error"), tree = !is.null(rv$tree) && n_splits(rv$tree) > 0,
+              report = !is.null(rv$tree) && n_splits(rv$tree) > 0, score = !is.null(rv$score), model = !is.null(rv$tv) && !inherits(rv$tv, "tv_err"),
+              hier = !is.null(hx$hv$res) && !inherits(hx$hv$res, "hier_err"), eda = isTRUE(rv$visited[["eda"]]), rcode = isTRUE(rv$visited[["rcode"]]))
+    session$sendCustomMessage("dtp_progress", list(done = as.list(done)))
+  })
 
   # test hook
   shiny::exportTestValues(n_splits = n_splits(rv$tree), tree_type = ctx()$tree_type, sel = rv$sel,

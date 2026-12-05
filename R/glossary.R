@@ -205,6 +205,24 @@ menu|Menu|General|Open the list of tabs (on a small screen).
 cancel|Cancel|General|Close this window without making any change.
 chart_tools|Chart tools|General|Zoom, pan, reset the view or save the chart as a PNG image.
 page_nav|Page through rows|General|Move between pages of a long table.
+bulk_select|Select a row|Data|Tick this box to include the column in a bulk edit. Hold Shift and tick another box to select every row in between.
+bulk_select_all|Select all|Data|Tick to select every column in the table at once; untick to clear the selection.
+bulk_select_none|Select none|Data|Clear the selection so no column is ticked.
+bulk_count|Selected columns|Data|How many columns are ticked. A bulk edit changes all of them at once.
+bulk_role|Bulk role|Data|Give every selected column the same role: X (used by the tree), Validation (the column that holds set labels) or Ignore (left out). Y keeps its role and type; change Y on its own row.
+bulk_type|Bulk modeling type|Data|Give every selected column the same modeling type, such as Nominal or Ordinal. Columns that cannot take it (Y, which you change on its own row, and a constant column, which stays excluded) are skipped and named.
+bulk_apply|Apply to selected|Data|Apply the chosen role or modeling type to every selected column now.
+bulk_undo|Undo bulk edit|Data|Put the columns changed by the last bulk edit back to their earlier type and role.
+set_order|Set order|Data|Open or close the editor for this ordinal column, where you put its categories in order from lowest to highest.
+drag_level|Drag to reorder|Data|Drag this handle up or down to move the category. On a phone, press and drag. The arrows do the same one step at a time.
+order_reset|Reset order|Data|Go back to the natural order: numbers from small to large, other text alphabetically (for a built-in sample, the order it comes with, such as Fair < Good < Very Good for diamond cut).
+rcode_tab|R Code|R Code|A live R script of everything you did in the app, in order. Run it in R on the same file to get the same tree, node counts and statistics.
+rcode_step|Script step|R Code|Jump to this step of the script.
+rcode_engine|Engine block|R Code|The app own functions, copied word for word into the script so that every number matches the app. Open it to read them.
+rcode_copy|Copy script|R Code|Copy the whole script, including the engine block, to the clipboard.
+rcode_download|Download .R|R Code|Save the whole script as an .R file you can run with Rscript or open in RStudio.
+rcode_rmd|Download .Rmd|R Code|Save the same script as an R Markdown document, one section per step, ready to knit into a report.
+step_nav|Steps|Navigation|The steps of an analysis, from loading data to the R script. A tick means the step has been done in this session.
 ')
 
 stopifnot(!anyDuplicated(GLOSSARY$key))

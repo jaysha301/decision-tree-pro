@@ -20,7 +20,7 @@
     var els = (root || document).querySelectorAll(".gtip[data-bs-title]");
     Array.prototype.forEach.call(els, function (el) {
       if (el._dtpTip) return;
-      var isCtl = el.matches("button, .btn, .form-group, .shiny-input-container, select, a");
+      var isCtl = el.matches("button, .btn, .form-group, .shiny-input-container, select, a, input, .ord-grip");   // touch: long-press shows the tip, a tap just acts
       var trig = coarse() ? (isCtl ? "manual" : "click") : "hover focus";
       try { el._dtpTip = new bootstrap.Tooltip(el, { trigger: trig, container: "body", placement: el.getAttribute("data-bs-placement") || "auto", html: false }); } catch (e) {}
       if (coarse() && isCtl) {
@@ -38,6 +38,11 @@
     if (coarse() && !(e.target.closest && e.target.closest(".gtip"))) {
       Array.prototype.forEach.call(document.querySelectorAll(".gtip"), function (el) { if (el._dtpTip) el._dtpTip.hide(); });
     }
+  });
+  // touch: one tooltip at a time
+  document.addEventListener("show.bs.tooltip", function (e) {
+    if (!coarse()) return;
+    Array.prototype.forEach.call(document.querySelectorAll(".gtip"), function (el) { if (el !== e.target && el._dtpTip) el._dtpTip.hide(); });
   });
   document.addEventListener("keydown", function (e) {
     if (e.key !== "Enter" && e.key !== " ") return;
@@ -355,4 +360,104 @@
   var pending = false;
   var mo = new MutationObserver(function () { if (pending) return; pending = true; setTimeout(function () { pending = false; initTips(document); }, 150); });
   document.addEventListener("DOMContentLoaded", function () { initTips(document); mo.observe(document.body, { childList: true, subtree: true }); });
+
+  // ---- v1.3 (AT26) bulk edits in the Column roles table: row checks, select all / none, shift-click ranges ----
+  var bulkSel = [], lastCheck = null, specScroll = 0;
+  function specChecks() { return Array.prototype.slice.call(document.querySelectorAll("#spec-table tbody .row-check")); }
+  function bulkSync() {
+    var cbs = specChecks(), cols = cbs.map(function (c) { return c.getAttribute("data-col"); });
+    bulkSel = bulkSel.filter(function (c) { return cols.indexOf(c) >= 0; });
+    cbs.forEach(function (c) { var on = bulkSel.indexOf(c.getAttribute("data-col")) >= 0; c.checked = on; var tr = c.closest("tr"); if (tr) tr.classList.toggle("is-selected", on); });
+    var all = document.getElementById("spec_check_all");
+    if (all) { all.checked = cbs.length > 0 && bulkSel.length === cbs.length; all.indeterminate = bulkSel.length > 0 && bulkSel.length < cbs.length; }
+    var cnt = document.getElementById("bulk-count"); if (cnt) { cnt.querySelector("b").textContent = bulkSel.length; cnt.classList.toggle("has-sel", bulkSel.length > 0); }
+    var bar = document.getElementById("bulk-bar"); if (bar) bar.classList.toggle("active", bulkSel.length > 0);
+    Array.prototype.forEach.call(document.querySelectorAll(".bulk-go"), function (b) { b.disabled = bulkSel.length === 0; });
+    if (window.Shiny && Shiny.setInputValue) Shiny.setInputValue("spec_sel", bulkSel.slice());
+  }
+  function bulkSet(col, on) { var i = bulkSel.indexOf(col); if (on && i < 0) bulkSel.push(col); if (!on && i >= 0) bulkSel.splice(i, 1); }
+  document.addEventListener("click", function (e) {
+    var t = e.target; if (!t.closest) return;
+    var cb = t.closest(".row-check");
+    if (!cb) { var td = t.closest("#spec-table td.sel-cell"); if (td) { cb = td.querySelector(".row-check"); if (cb) { cb.checked = !cb.checked; } } }
+    if (cb) {
+      var cbs = specChecks(), idx = cbs.indexOf(cb), on = cb.checked;
+      if (e.shiftKey && lastCheck !== null && lastCheck < cbs.length) { var a = Math.min(lastCheck, idx), b = Math.max(lastCheck, idx); for (var k = a; k <= b; k++) bulkSet(cbs[k].getAttribute("data-col"), on); }
+      else bulkSet(cb.getAttribute("data-col"), on);
+      lastCheck = idx; bulkSync(); return;
+    }
+    if (t.closest("#spec_check_all")) { var on2 = t.closest("#spec_check_all").checked; bulkSel = on2 ? specChecks().map(function (c) { return c.getAttribute("data-col"); }) : []; lastCheck = null; bulkSync(); return; }
+    if (t.closest("#bulk_all")) { bulkSel = specChecks().map(function (c) { return c.getAttribute("data-col"); }); bulkSync(); return; }
+    if (t.closest("#bulk_none")) { bulkSel = []; lastCheck = null; bulkSync(); return; }
+    var go = t.closest("#bulk_role_btn, #bulk_type_btn");
+    if (go) { var field = go.id === "bulk_type_btn" ? "type" : "role"; var sel = document.querySelector(field === "type" ? ".bulk-type" : ".bulk-role");
+      send("bulk_apply", { field: field, value: sel ? sel.value : "", cols: bulkSel.slice(), nonce: Math.random() }); return; }
+    // ---- AT28 inline ordinal order ----
+    var oo = t.closest(".ord-open"); if (oo) { send("order_open", { col: oo.getAttribute("data-col"), nonce: Math.random() }); return; }
+    var rs = t.closest(".lvl-reset"); if (rs) { send("lvl_reset", { col: rs.getAttribute("data-col"), nonce: Math.random() }); return; }
+  });
+  document.addEventListener("shiny:value", function (e) {
+    if (e.name !== "spec_table") return;
+    var w = document.querySelector("#spec_table .spec-wrap"); specScroll = w ? w.scrollTop : 0;
+    setTimeout(function () { var w2 = document.querySelector("#spec_table .spec-wrap"); if (w2) w2.scrollTop = specScroll; bulkSync();
+      var ed = document.getElementById("order-editor"); if (ed && w2) { var r = ed.getBoundingClientRect(), b = w2.getBoundingClientRect(); if (r.bottom > b.bottom || r.top < b.top) w2.scrollTop += (r.top - b.top) - 60; } }, 30);
+  });
+  // Drag-and-drop reordering of ordinal levels (pointer events: mouse, pen and touch).
+  var odrag = null;
+  document.addEventListener("pointerdown", function (e) {
+    var it = e.target.closest && e.target.closest(".order-editor .ord-item"); if (!it || e.target.closest("button")) return;
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    var list = it.parentElement; e.preventDefault();
+    odrag = { it: it, list: list, y0: e.clientY, id: e.pointerId, moved: false };
+    try { it.setPointerCapture(e.pointerId); } catch (x) {}
+    it.classList.add("dragging"); list.classList.add("sorting");
+  });
+  document.addEventListener("pointermove", function (e) {
+    if (!odrag || e.pointerId !== odrag.id) return;
+    var it = odrag.it, list = odrag.list, dy = e.clientY - odrag.y0; if (Math.abs(dy) > 3) odrag.moved = true;
+    it.style.transform = "translateY(" + dy + "px)";
+    var sibs = Array.prototype.slice.call(list.children).filter(function (x) { return x !== it; });
+    var before = null;
+    for (var i = 0; i < sibs.length; i++) { var r = sibs[i].getBoundingClientRect(); if (e.clientY < r.top + r.height / 2) { before = sibs[i]; break; } }
+    var rect0 = it.getBoundingClientRect();
+    if (before !== it.nextElementSibling || (before === null && it !== list.lastElementChild)) {
+      list.insertBefore(it, before);
+      var rect1 = it.getBoundingClientRect(); odrag.y0 += (rect1.top - rect0.top); it.style.transform = "translateY(" + (e.clientY - odrag.y0) + "px)";
+      Array.prototype.forEach.call(list.children, function (x, k) { var rk = x.querySelector(".ord-rank"); if (rk) rk.textContent = k + 1; });
+    }
+  });
+  function endOrderDrag(e) {
+    if (!odrag || (e && e.pointerId !== odrag.id)) return;
+    var d = odrag; odrag = null; d.it.style.transform = ""; d.it.classList.remove("dragging"); d.list.classList.remove("sorting");
+    var ed = d.list.closest(".order-editor"); var order = Array.prototype.map.call(d.list.children, function (x) { return x.getAttribute("data-level"); });
+    if (d.moved && ed) send("lvl_set", { col: ed.getAttribute("data-col"), order: order, nonce: Math.random() });
+  }
+  document.addEventListener("pointerup", endOrderDrag); document.addEventListener("pointercancel", endOrderDrag);
+  window.DTP_ORDER = { send: function (col, order) { send("lvl_set", { col: col, order: order, nonce: Math.random() }); } };
+
+  // ---- v1.3 (AT27) R Code tab: copy the whole script (the engine block included) ----
+  function rcodeText() { return Array.prototype.map.call(document.querySelectorAll("#rcode_box code"), function (c) { return c.textContent; }).join(""); }
+  window.DTP_RCODE = { text: rcodeText };
+  document.addEventListener("click", function (e) {
+    if (!(e.target.closest && e.target.closest("#rc_copy"))) return;
+    var txt = rcodeText(), st = document.getElementById("rc_copied"), n = txt ? txt.split("\n").length - 1 : 0;
+    function done(ok) { window.DTP_LAST_COPY = { ok: ok, chars: txt.length, lines: n }; if (st) { st.textContent = ok ? ("Copied " + n.toLocaleString() + " lines") : "Copy failed: use Download .R"; st.classList.add("show"); setTimeout(function () { st.classList.remove("show"); }, 2600); } }
+    function fallback() { var ta = document.createElement("textarea"); ta.value = txt; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.opacity = "0"; document.body.appendChild(ta); ta.select(); var ok = false; try { ok = document.execCommand("copy"); } catch (x) {} document.body.removeChild(ta); done(ok); }
+    if (!txt) { done(false); return; }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(function () { done(true); }, fallback); else fallback();
+  });
+
+  // ---- v1.3 (AT29) step navigation progress: a tick on each finished step and a progress bar ----
+  var STEPS = ["data", "partition", "tree", "report", "score", "model", "hier", "eda", "rcode"];
+  function setProgress(done) {
+    var k = 0;
+    STEPS.forEach(function (s) { var a = document.querySelector('.navbar a[data-value="' + s + '"]'); var on = !!(done && done[s]); if (on) k++; if (a) { a.classList.toggle("step-done", on); a.setAttribute("data-done", on ? "true" : "false"); } });
+    var p = document.getElementById("step-progress"); if (!p) return;
+    p.querySelector(".sp-text").textContent = k + " of " + STEPS.length + " steps done"; p.querySelector(".sp-fill").style.width = Math.round(100 * k / STEPS.length) + "%"; p.setAttribute("data-done", k);
+  }
+  document.addEventListener("DOMContentLoaded", function () {
+    if (window.Shiny && Shiny.addCustomMessageHandler) Shiny.addCustomMessageHandler("dtp_progress", function (msg) { setProgress(msg.done); });
+  });
+  // keep the active step in view in the horizontally scrolling step bar (phones, narrow laptops)
+  document.addEventListener("shown.bs.tab", function (e) { var a = e.target; if (a && a.closest && a.closest(".navbar")) { try { a.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" }); } catch (x) {} window.scrollTo({ top: 0 }); } });
 })();
