@@ -209,37 +209,101 @@
     svg.innerHTML = out.join("");
   }
   // Fit tree: scale the picture to the box width. Auto: on when a shrink to 60% or more is enough; the button toggles it.
+  // On a phone, default Fit keeps every node number and label at least 11 px and lets you pan the rest.
+  // On a desktop, Fit always shows the whole tree (the readability floor does not apply).
   var fitScale = 1, fitMode = "auto";
+  function smallestNodeFont(root) {
+    var min = Infinity, els = root.querySelectorAll(".nlab, .nbox, .ntab, .ntab td, .nother, .nstat, .nedge, .badge-small, .nbox td, .nbox th, .nbox span, .nbox div");
+    for (var i = 0; i < els.length; i++) {
+      var t = (els[i].textContent || "").trim();
+      if (!t) continue;
+      var fs = parseFloat(window.getComputedStyle(els[i]).fontSize);
+      if (fs > 0 && fs < min) min = fs;
+    }
+    return isFinite(min) ? min : 12;
+  }
+  function contentSize(box) {
+    var cs = window.getComputedStyle(box);
+    var padX = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
+    var padY = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
+    return { w: Math.max(1, box.clientWidth - padX), h: Math.max(1, box.clientHeight - padY) };
+  }
+  function treeNaturalSize(root, box) {
+    var prevMin = root.style.minWidth;
+    root.style.transform = "none";
+    root.classList.remove("fit");
+    root.style.marginRight = "0px";
+    root.style.marginBottom = "0px";
+    root.style.minWidth = "0px";
+    box.style.height = "";
+    void root.offsetWidth;
+    var need = root.scrollWidth, needH = root.scrollHeight;
+    var origin = root.getBoundingClientRect(), nodes = root.querySelectorAll(".nbox[data-node]");
+    var i, r, maxR = 0, maxB = 0;
+    for (i = 0; i < nodes.length; i++) {
+      r = nodes[i].getBoundingClientRect();
+      maxR = Math.max(maxR, r.right - origin.left);
+      maxB = Math.max(maxB, r.bottom - origin.top);
+    }
+    root.style.minWidth = prevMin;
+    void root.offsetWidth;
+    return { w: Math.max(need, Math.ceil(maxR + 0.5)), h: Math.max(needH, Math.ceil(maxB + 0.5)) };
+  }
   function applyFit() {
     var root = document.querySelector(".tree-root"), box = document.querySelector(".tree-scroll"); if (!root || !box) return;
-    root.style.transform = ""; root.classList.remove("fit"); root.style.marginRight = ""; root.style.marginBottom = ""; box.style.height = ""; fitScale = 1;
-    var need = root.scrollWidth, needH = root.scrollHeight, have = box.clientWidth; if (!have || !need) return;
+    var nat = treeNaturalSize(root, box);
+    var haveBox = contentSize(box);
+    var need = nat.w, needH = nat.h, have = haveBox.w;
+    fitScale = 1;
+    if (!have || !need) { updatePanHint(); return; }
     var k = Math.min(1, have / need);
+    if (k < 1 && need * k > have) k = have / need;
     var mode = (fitMode === "auto" && phoneView()) ? "on" : fitMode;
     var on = mode === "on" || (mode === "auto" && k >= 0.6);
-    // Readable floor: never go below 0.6, and never below an 11 px effective node font.
-    var sample = root.querySelector(".nlab") || root.querySelector(".nbox");
-    var fs = sample ? parseFloat(window.getComputedStyle(sample).fontSize) : 12;
-    var minK = Math.max(0.6, 11 / (fs || 12));
+    var minK = 0;
+    if (phoneView()) minK = Math.max(0.6, 11 / (smallestNodeFont(root) || 12));
     if (on && k < 1) {
-      fitScale = Math.max(k, minK);
+      var use = phoneView() ? Math.max(k, minK) : k;
+      // Floor to 4 decimal places without overshooting the box (sub-pixel cuts).
+      if (need * use > have && !phoneView()) use = Math.floor((have / need) * 10000) / 10000;
+      fitScale = use;
       root.classList.add("fit");
-      root.style.transform = "scale(" + fitScale.toFixed(4) + ")";
-      // Negative margin shrinks the layout box to the visual (scaled) size so the box can pan the remainder.
+      root.style.transform = "scale(" + Number(fitScale).toFixed(4) + ")";
       root.style.marginRight = Math.min(0, need * fitScale - need) + "px";
       root.style.marginBottom = Math.min(0, needH * fitScale - needH) + "px";
-      box.style.height = Math.ceil(needH * fitScale + 10) + "px";
+      box.style.height = Math.ceil(needH * fitScale + 16) + "px";
     }
-    var visualW = need * fitScale, fullyIn = visualW <= have + 1;
-    // Only lock overflow when the scaled tree actually fits the box; otherwise keep sideways scroll / pan.
+    var visualW = need * fitScale, fullyIn = visualW <= have + 0.5;
     box.classList.toggle("fitted", fitScale < 1 && fullyIn);
     if (fullyIn) box.scrollLeft = 0;
-    // A tree wider than its box (full size, or scaled but still wider) starts centred on the root node.
     if (!fullyIn && box.scrollLeft === 0) {
       var n1 = document.getElementById("node-1");
       if (n1) { var br = box.getBoundingClientRect(), nr = n1.getBoundingClientRect(); box.scrollLeft = Math.max(0, nr.left + nr.width / 2 - br.left - have / 2); }
     }
     var bt = document.getElementById("btn_fit_tree"); if (bt) { bt.setAttribute("aria-pressed", fitScale < 1 ? "true" : "false"); bt.classList.toggle("active", fitScale < 1); }
+    updatePanHint();
+  }
+
+  function updatePanHint() {
+    var box = document.querySelector(".tree-scroll"); if (!box) return;
+    var hint = document.getElementById("tree-pan-hint");
+    if (!hint) {
+      hint = document.createElement("div");
+      hint.id = "tree-pan-hint";
+      hint.className = "tree-pan-hint";
+      hint.setAttribute("role", "note");
+      hint.textContent = "Swipe sideways to see more";
+      var tools = document.querySelector(".tree-tools");
+      if (tools && tools.parentNode) tools.parentNode.insertBefore(hint, box);
+      else if (box.parentNode) box.parentNode.insertBefore(hint, box);
+    }
+    var root = document.querySelector(".tree-root");
+    var visualW = root ? root.getBoundingClientRect().width : 0;
+    var cs = window.getComputedStyle(box);
+    var contentW = box.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
+    var show = phoneView() && visualW > contentW + 2;
+    if (show) hint.removeAttribute("hidden"); else hint.setAttribute("hidden", "");
+    hint.classList.toggle("show", show);
   }
   // On a phone, a drag must not pull the grabbed node further off the visible tree area.
   // Only that node is constrained: shifting a whole subtree to fit every descendant would yank it off-screen.
@@ -360,7 +424,11 @@
   document.addEventListener("contextmenu", function (e) { if (suppressClick && e.target.closest && e.target.closest(".nbox")) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
   document.addEventListener("click", function (e) { if (e.target.closest && e.target.closest("#btn_reset_layout")) { offsets = {}; relayout(); } });
   document.addEventListener("shiny:value", function (e) { if (e.name === "tree_html") setTimeout(relayout, 40); });
-  window.addEventListener("resize", function () { setTimeout(relayout, 60); });
+  var fitResizeTimer = null;
+  window.addEventListener("resize", function () {
+    clearTimeout(fitResizeTimer);
+    fitResizeTimer = setTimeout(relayout, 120);
+  });
   document.addEventListener("shown.bs.tab", function () { setTimeout(relayout, 80); hideTips(); });
   // A tooltip left open on a control of the previous tab would otherwise stay stuck on screen.
   function hideTips() {
@@ -523,12 +591,48 @@
     hint("left"); hint("right");
     initTips(nav);
   }
+  function stepHostPad(host, moreL, moreR) {
+    if (!host) return;
+    if (!host.hasAttribute("data-dtp-pad")) {
+      var cs = window.getComputedStyle(host);
+      host.setAttribute("data-dtp-pad", parseFloat(cs.paddingLeft) + "," + parseFloat(cs.paddingRight));
+    }
+    var base = host.getAttribute("data-dtp-pad").split(",");
+    if (!phoneView() || (!moreL && !moreR)) {
+      host.style.paddingLeft = "";
+      host.style.paddingRight = "";
+      return;
+    }
+    host.style.paddingLeft = ((moreL ? 48 : 0) + parseFloat(base[0])) + "px";
+    host.style.paddingRight = ((moreR ? 48 : 0) + parseFloat(base[1])) + "px";
+  }
   function markStepOverflow() {
     var ul = document.querySelector(".navbar .navbar-nav"); if (!ul) return;
+    var host = ul.parentNode;
+    if (!phoneView()) {
+      ul.classList.remove("step-more-left", "step-more-right");
+      stepHostPad(host, false, false);
+      ul.style.paddingLeft = "";
+      ul.style.paddingRight = "";
+      var hl = document.getElementById("step-more-left"), hr = document.getElementById("step-more-right");
+      if (hl) hl.setAttribute("hidden", "");
+      if (hr) hr.setAttribute("hidden", "");
+      return;
+    }
     ensureStepHints();
+    // Measure overflow on the full-width row, then reserve a 48 px gutter so the chevrons do not sit on labels.
+    stepHostPad(host, false, false);
     var moreL = ul.scrollLeft > 2, moreR = ul.scrollLeft + ul.clientWidth < ul.scrollWidth - 2;
     ul.classList.toggle("step-more-left", moreL);
     ul.classList.toggle("step-more-right", moreR);
+    var atEnd = ul.scrollLeft + ul.clientWidth >= ul.scrollWidth - 4;
+    var atStart = ul.scrollLeft <= 2;
+    // CSS already reserves the 44 px chevron gutters; do not add a second 48 px inset on the row.
+    stepHostPad(host, false, false);
+    ul.style.paddingRight = "";
+    ul.style.paddingLeft = "";
+    if (atEnd) ul.scrollLeft = ul.scrollWidth;
+    else if (atStart) ul.scrollLeft = 0;
     var l = document.getElementById("step-more-left"), r = document.getElementById("step-more-right");
     if (l) { if (moreL) l.removeAttribute("hidden"); else l.setAttribute("hidden", ""); }
     if (r) { if (moreR) r.removeAttribute("hidden"); else r.setAttribute("hidden", ""); }
@@ -543,74 +647,73 @@
   });
   window.addEventListener("resize", function () { markStepOverflow(); });
 
-  // Park success toasts in a free corner so they do not cover the bulk bar, table rows, or the Preview.
+  // Dock success toasts in a reserved status strip under the sticky top bar. Released as soon as the toast is gone.
   var placingToasts = false;
+  function ensureTopWrap() {
+    var nav = document.querySelector(".navbar"); if (!nav) return null;
+    var wrap = document.getElementById("dtp-top");
+    if (!wrap) {
+      wrap = document.createElement("div");
+      wrap.id = "dtp-top";
+      nav.parentNode.insertBefore(wrap, nav);
+      wrap.appendChild(nav);
+      var slot = document.createElement("div");
+      slot.id = "dtp-toast-slot";
+      slot.setAttribute("aria-hidden", "true");
+      wrap.appendChild(slot);
+    }
+    return wrap;
+  }
+  function releaseToasts() {
+    var p = document.getElementById("shiny-notification-panel");
+    if (p) {
+      p.classList.remove("dtp-in-slot");
+      if (p.parentNode && p.parentNode.id === "dtp-toast-slot") document.body.appendChild(p);
+    }
+    var slot = document.getElementById("dtp-toast-slot");
+    if (slot) { slot.classList.remove("dtp-open"); slot.style.height = "0px"; }
+    document.body.classList.remove("dtp-toast-open");
+    document.body.style.paddingBottom = "";
+  }
   function placeToasts() {
     if (placingToasts) return;
-    var p = document.getElementById("shiny-notification-panel"); if (!p) return;
-    if (!p.children || !p.children.length) return;
-    if (window.getComputedStyle(p).display === "none" || window.getComputedStyle(p).visibility === "hidden") return;
+    var p = document.getElementById("shiny-notification-panel");
+    if (!p || !p.children || !p.children.length || window.getComputedStyle(p).display === "none") {
+      releaseToasts();
+      return;
+    }
     placingToasts = true;
     try {
-      function setBox(left, top) {
-        if (left === "0" || left === 0) {
-          p.style.setProperty("left", "0px", "important");
-          p.style.setProperty("top", "0px", "important");
-        } else {
-          p.style.setProperty("left", Math.round(left) + "px", "important");
-          p.style.setProperty("top", Math.round(top) + "px", "important");
-        }
-        p.style.setProperty("right", "auto", "important");
-        p.style.setProperty("bottom", "auto", "important");
-      }
-      setBox(0, 0);
-      var w = p.offsetWidth, h = p.offsetHeight, vw = window.innerWidth, vh = window.innerHeight;
-      if (!w || !h) return;
-      function hits(left, top) {
-        var r = { left: left, top: top, right: left + w, bottom: top + h };
-        if (r.left < 4 || r.top < 4 || r.right > vw - 4 || r.bottom > vh - 4) return true;
-        var els = document.querySelectorAll("#bulk-bar, #preview, .spec-table tbody, .tree-scroll, .tree-tools"), i, b, pane;
-        for (i = 0; i < els.length; i++) {
-          pane = els[i].closest(".tab-pane");
-          if (pane && !pane.classList.contains("active")) continue;
-          b = els[i].getBoundingClientRect();
-          if (b.width < 2 || b.height < 2) continue;
-          if (!(r.right < b.left + 1 || r.left > b.right - 1 || r.bottom < b.top + 1 || r.top > b.bottom - 1)) return true;
-        }
-        return false;
-      }
-      var cands = [], bar = document.getElementById("bulk-bar"), nav = document.querySelector(".navbar");
-      if (bar && bar.offsetWidth > 2) {
-        var br = bar.getBoundingClientRect();
-        if (br.width > 2 && br.height > 2) cands.push({ left: Math.max(8, br.right - w), top: br.top - h - 8 });
-      }
-      var navB = 0;
-      if (nav) { var nr = nav.getBoundingClientRect(); if (nr.bottom > 0 && nr.top < 160) navB = nr.bottom; }
-      cands.push({ left: vw - w - 16, top: 12 });
-      if (navB) cands.push({ left: vw - w - 16, top: navB + 8 });
-      cands.push({ left: 16, top: navB ? navB + 8 : 12 });
-      cands.push({ left: 16, top: vh - h - 16 });
-      cands.push({ left: vw - w - 16, top: vh - h - 16 });
-      var pick = null, i;
-      for (i = 0; i < cands.length; i++) { if (!hits(cands[i].left, cands[i].top)) { pick = cands[i]; break; } }
-      if (!pick) pick = { left: 16, top: 12 };
-      setBox(pick.left, pick.top);
+      ensureTopWrap();
+      var slot = document.getElementById("dtp-toast-slot");
+      if (!slot) return;
+      if (p.parentNode !== slot) slot.appendChild(p);
+      p.classList.add("dtp-in-slot");
+      slot.classList.add("dtp-open");
+      slot.style.height = "auto";
+      p.style.setProperty("min-width", "280px", "important");
+      p.style.setProperty("max-width", "min(360px, calc(100vw - 24px))", "important");
+      p.style.removeProperty("width");
+      p.style.removeProperty("visibility");
+      window.scrollTo(0, 0);
     } finally {
       placingToasts = false;
     }
   }
   function watchToasts() {
     var p = document.getElementById("shiny-notification-panel");
-    if (!p || p.getAttribute("data-dtp-toast")) return !!p;
+    if (!p) return false;
+    if (p.getAttribute("data-dtp-toast")) return true;
     p.setAttribute("data-dtp-toast", "1");
-    function placeToastsSoon() { placeToasts(); if (window.requestAnimationFrame) requestAnimationFrame(placeToasts); setTimeout(placeToasts, 60); }
+    function placeToastsSoon() { placeToasts(); if (window.requestAnimationFrame) requestAnimationFrame(placeToasts); setTimeout(placeToasts, 60); setTimeout(placeToasts, 200); setTimeout(placeToasts, 500); }
     if (window.MutationObserver) new MutationObserver(function () { placeToastsSoon(); }).observe(p, { childList: true, subtree: true });
     window.addEventListener("resize", placeToasts);
-    window.addEventListener("scroll", placeToasts, true);
     placeToastsSoon();
     return true;
   }
   function armToastWatch() {
+    ensureTopWrap();
+    window.DTP_placeToasts = placeToasts;
     if (watchToasts()) return;
     if (window.MutationObserver) {
       var mo = new MutationObserver(function () { if (watchToasts()) mo.disconnect(); });
@@ -619,6 +722,6 @@
     document.addEventListener("shiny:sessioninitialized", watchToasts);
     [200, 800, 2000].forEach(function (ms) { setTimeout(watchToasts, ms); });
   }
-  document.addEventListener("DOMContentLoaded", armToastWatch);
-  if (document.readyState !== "loading") armToastWatch();
+  document.addEventListener("DOMContentLoaded", function () { ensureTopWrap(); armToastWatch(); });
+  if (document.readyState !== "loading") { ensureTopWrap(); armToastWatch(); }
 })();

@@ -12,7 +12,7 @@ for (i in 1:60) { ok <- tryCatch({ suppressWarnings(readLines(url, n = 1)); TRUE
 stop_server <- function(...) system(sprintf("pkill -f 'port=%d,'", port)); srv_guard <- new.env(); reg.finalizer(srv_guard, stop_server, onexit = TRUE)
 SHOT_DIR <- Sys.getenv("DTP_SHOT_DIR", "test_output/screenshots"); dir.create(SHOT_DIR, showWarnings = FALSE, recursive = TRUE)
 jsj <- function(b, code) jsonlite::fromJSON(js(b, code))
-vshot <- function(b, name) { img <- b$Page$captureScreenshot(format = "png"); writeBin(jsonlite::base64_dec(img$data), file.path(SHOT_DIR, paste0(name, ".png"))) }
+vshot <- function(b, name) { img <- b$Page$captureScreenshot(format = "png"); write_shot_png(file.path(SHOT_DIR, paste0(name, ".png")), jsonlite::base64_dec(img$data)) }
 set_vp <- function(b, w, h, mobile = FALSE) { b$Emulation$setDeviceMetricsOverride(width = w, height = h, deviceScaleFactor = 1, mobile = mobile); if (mobile) b$Emulation$setTouchEmulationEnabled(enabled = TRUE, maxTouchPoints = 5); Sys.sleep(0.4) }
 # centre of the first visible element matching a selector, scrolled into view
 pt <- function(b, sel) jsj(b, sprintf("(function(){ var el = Array.from(document.querySelectorAll(%s)).find(function(e){ return e.offsetParent !== null; }); if (!el) return 'null';
@@ -47,6 +47,7 @@ DARK_JS <- paste0("(function(){ ", lum_js, " var dark = []; document.querySelect
 b <- ui_open(url, 1366, 768)
 b$Browser$grantPermissions(permissions = list("clipboardReadWrite", "clipboardSanitizedWrite"), origin = url)
 load_sample(b, "ibm"); ui_wait_idle(b, 1.5)
+chk("AT29", "UI: the top bar is sticky from page load", isTRUE(js(b, "!!document.getElementById('dtp-top') && getComputedStyle(document.getElementById('dtp-top')).position === 'sticky'")))
 # ---- AT29 light theme, step navigation, progress ----
 d <- jsj(b, DARK_JS)
 chk("AT29", "UI desktop: light theme only (light page, white navbar, dark text; no large dark panels)", d$body > 0.85 && d$nav > 0.9 && d$text < 0.1 && d$n == 0, sprintf("bg %.2f, nav %.2f, text %.3f; dark: %s", d$body, d$nav, d$text, paste(d$dark, collapse = "; ")))
@@ -87,7 +88,8 @@ chk("AT26", "UI: Select all in the bulk bar selects every row", n_all == length(
 tgt <- c("Education", "JobLevel", "StockOptionLevel"); before <- vapply(tgt, function(c) type_of(b, c), "")
 for (c1 in tgt) mclick(b, sprintf(".row-check[data-col='%s']", c1))
 vshot(b, "v13_desktop_bulk_selected")
-invisible(js(b, "var s = document.querySelector('.bulk-type'); s.value = 'Nominal'; s.dispatchEvent(new Event('change', {bubbles: true})); 1")); mclick(b, "#bulk_type_btn"); ui_wait_idle(b, 1.5)
+js(b, "Shiny.setInputValue('dtp_hold_toasts', true); window.DTP_HOLD_TOASTS = true; 1")
+invisible(js(b, "var s = document.querySelector('.bulk-type'); s.value = 'Nominal'; s.dispatchEvent(new Event('change', {bubbles: true})); 1")); mclick(b, "#bulk_type_btn"); ui_wait_idle(b, 0.5); Sys.sleep(0.2)
 after <- vapply(tgt, function(c) type_of(b, c), "")
 chk("AT26", "UI: the bulk bar sets the Assigned type of every selected row at once (3 rows -> Nominal), and the selection survives the table refresh", all(after == "Nominal") && sel_count(b) == 3 && identical(checked(b), paste(tgt, collapse = ",")), paste(paste(before, collapse = ","), "->", paste(after, collapse = ","), "; checked:", checked(b), "; count", sel_count(b)))
 chk("AT26", "UI: after the bulk Set type, each of the three selected checkboxes is still checked()", {
@@ -95,7 +97,49 @@ chk("AT26", "UI: after the bulk Set type, each of the three selected checkboxes 
   identical(sort(unlist(boxes)), sort(tgt)) && sel_count(b) == 3
 }, checked(b))
 chk("AT26", "UI: an Undo last bulk change button appears", isTRUE(js(b, "!!document.getElementById('bulk_undo_btn') && document.getElementById('bulk_undo_btn').offsetParent !== null")))
-# tooltips below the bulk bar, toast in the top-right corner
+# tooltips below the bulk bar; toasts are held so placement is measured before the 3 s dismiss
+TOAST_JS <- "JSON.stringify((function(){ var p = document.getElementById('shiny-notification-panel'); if (!p || !p.children || !p.children.length) return {present: false, ok: false, overlapPx2: 0, hits: []};
+  var r = p.getBoundingClientRect();
+  function areaOverlap(a, b){ var w = Math.min(a.right, b.right) - Math.max(a.left, b.left); var h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top); return (w > 0 && h > 0) ? w * h : 0; }
+  var sels = 'label, input, select, textarea, button, [role=button], header, h1, h2, h3, h4, h5, .navbar, .navbar-header, .navbar-nav, .navbar-brand, #dtp-top, table, thead, th, #bulk-bar, #preview, .preview-wrap, #spec-table, .spec-table, .spec-wrap, .tree-scroll, .card-header';
+  var hits = [], area = 0, els = document.querySelectorAll(sels), i, el, b, pane, a, cs;
+  for (i = 0; i < els.length; i++) {
+    el = els[i];
+    if (p.contains(el) || el.contains(p) || el.closest('#shiny-notification-panel') || el.id === 'dtp-toast-slot' || el.id === 'dtp-toast-rail') continue;
+    pane = el.closest('.tab-pane');
+    if (pane && getComputedStyle(pane).display === 'none') continue;
+    cs = getComputedStyle(el);
+    if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+    b = el.getBoundingClientRect();
+    if (b.width < 2 || b.height < 2) continue;
+    a = areaOverlap(r, b);
+    if (a > 0) { area += a; hits.push((el.id || (el.tagName + '.' + String(el.className || '').slice(0, 24))) + ':' + Math.round(a)); }
+  }
+  return {present: true, ok: area <= 0, overlapPx2: area, hits: hits.slice(0, 8), top: r.top, left: r.left, bottom: window.innerHeight - r.bottom, w: r.width, h: r.height}; })())"
+measure_toast <- function(sess, w, h, name) {
+  set_vp(sess, w, h, mobile = w <= 400); Sys.sleep(0.2)
+  js(sess, "window.scrollTo(0, 0); if (typeof window.DTP_placeToasts === 'function') window.DTP_placeToasts(); 1"); Sys.sleep(0.15)
+  present <- js(sess, "!!(document.getElementById('shiny-notification-panel') && document.getElementById('shiny-notification-panel').children.length)")
+  if (!isTRUE(present) && !identical(present, TRUE) && !identical(as.character(present), "true")) {
+    btn <- if (w <= 400) "#bulk_role_btn" else "#bulk_type_btn"
+    if (w <= 400) tap(sess, btn, wait = 0.45) else mclick(sess, btn, wait = 0.45)
+    js(sess, "if (typeof window.DTP_placeToasts === 'function') window.DTP_placeToasts(); 1"); Sys.sleep(0.15)
+  }
+  rec <- jsj(sess, TOAST_JS)
+  vshot(sess, name)
+  rec
+}
+toast_detail <- function(rec) if (isTRUE(rec$present)) sprintf("overlap %.0f px2; hits %s; top %.0f left %.0f", rec$overlapPx2, paste(rec$hits, collapse = ","), rec$top, rec$left) else "no toast still on screen"
+js(b, "if (typeof window.DTP_placeToasts === 'function') window.DTP_placeToasts(); 1"); Sys.sleep(0.15)
+toast <- jsj(b, TOAST_JS)
+chk("AT26", "UI 1366: the success toast is present and does not overlap any form control, label, header, navbar, table or the Preview (0 px2)", isTRUE(toast$present) && isTRUE(toast$ok), toast_detail(toast))
+vshot(b, "v132_toast_1366")
+for (sz in list(list(1024, 768, "v132_toast_1024"), list(1100, 768, "v132_toast_1100"), list(1920, 1080, "v132_toast_1920"))) {
+  rec <- measure_toast(b, sz[[1]], sz[[2]], sz[[3]])
+  chk("AT26", sprintf("UI %d: the success toast is present and does not overlap any form control, label, header, navbar, table or the Preview (0 px2)", sz[[1]]), isTRUE(rec$present) && isTRUE(rec$ok), toast_detail(rec))
+}
+# tooltips below the bulk bar
+set_vp(b, 1366, 768); Sys.sleep(0.2)
 p_tip <- pt(b, "#bulk_type_btn")
 b$Input$dispatchMouseEvent(type = "mouseMoved", x = p_tip$x, y = p_tip$y)
 Sys.sleep(0.7)
@@ -104,17 +148,8 @@ tip <- jsj(b, "JSON.stringify((function(){ var btn = document.getElementById('bu
   var a = btn.getBoundingClientRect(), t = tip.getBoundingClientRect();
   var overlap = !(t.right <= a.left + 1 || t.left >= a.right - 1 || t.bottom <= a.top + 1 || t.top >= a.bottom - 1);
   return {shown: true, overlap: overlap, tipTop: t.top, btnTop: a.top, place: tip.getAttribute('data-popper-placement') || ''}; })())")
-toast <- jsj(b, "JSON.stringify((function(){ var p = document.getElementById('shiny-notification-panel'); if (!p) return {present: false, ok: true};
-  var r = p.getBoundingClientRect(), vh = window.innerHeight, vw = window.innerWidth;
-  function covers(sel){ var el = document.querySelector(sel); if (!el) return false; var b = el.getBoundingClientRect();
-    if (b.width < 2 || b.height < 2) return false;
-    return !(r.right < b.left + 1 || r.left > b.right - 1 || r.bottom < b.top + 1 || r.top > b.bottom - 1); }
-  var coversBar = covers('#bulk-bar'), coversPreview = covers('#preview') || covers('.preview-wrap'), coversTable = covers('.spec-table tbody');
-  var nearEdge = r.top <= 16 || (vh - r.bottom) <= 16 || r.left <= 16 || (vw - r.right) <= 16;
-  var compact = r.width <= 400 && r.height <= 220;
-  return {present: true, ok: compact && !coversBar && !coversPreview && !coversTable, nearEdge: nearEdge, coversBar: coversBar, coversPreview: coversPreview, coversTable: coversTable, top: r.top, left: r.left, right: vw - r.right, w: r.width, h: r.height}; })())")
 chk("AT26", "UI: a bulk-bar tooltip sits off the Set type button (no overlap)", isTRUE(tip$shown) && !isTRUE(tip$overlap), sprintf("shown %s overlap %s place %s", tip$shown, tip$overlap, tip$place))
-chk("AT26", "UI: the success toast is parked off the bulk bar, the Column roles table and the Preview", isTRUE(toast$ok), if (isTRUE(toast$present)) sprintf("coversBar %s coversPreview %s coversTable %s top %.0f left %.0f w %.0f h %.0f", toast$coversBar, toast$coversPreview, toast$coversTable, toast$top, toast$left, toast$w, toast$h) else "no toast still on screen")
+js(b, "Shiny.setInputValue('dtp_hold_toasts', false); window.DTP_HOLD_TOASTS = false; var p=document.getElementById('shiny-notification-panel'); if (p) p.innerHTML=''; if (typeof window.DTP_placeToasts === 'function') window.DTP_placeToasts(); 1"); Sys.sleep(0.2)
 b$Input$dispatchMouseEvent(type = "mouseMoved", x = 2, y = 2); Sys.sleep(0.2)
 js(b, "document.querySelectorAll('.tooltip').forEach(function(t){ t.remove(); }); 1")
 vshot(b, "v13_desktop_bulk_applied")
@@ -194,6 +229,114 @@ for (sz in list(c(1280, 720), c(1366, 768), c(1440, 900), c(1920, 1080))) { set_
   chk("AT34", sprintf("UI %dx%d: step tabs are large (label at least 16 px, tap target at least 64 px), each with an inline icon and a tooltip", sz[1], sz[2]),
       isTRUE(nv$n == 10) && isTRUE(nv$minFs >= 15.5) && isTRUE(nv$minH >= 64) && isTRUE(nv$nicon == 10) && isTRUE(nv$ngloss == 10),
       sprintf("font %.1f px; height %.0f; icons %s; gloss %s; %s", nv$minFs, nv$minH, nv$nicon, nv$ngloss, nv$icons)) }
+# A later Go on the R Code path rebuilds the default tree; grow it again so Fit can be checked on a wide tree.
+grow_tree <- function(sess, min_nodes = 13L) {
+  n <- as.integer(js(sess, "document.querySelectorAll('.tree-root .nbox[data-node]').length"))
+  tries <- 0L
+  while (isTRUE(n < min_nodes) && tries < 24L) {
+    click(sess, "btn_split"); ui_wait_idle(sess, 0.7)
+    n2 <- as.integer(js(sess, "document.querySelectorAll('.tree-root .nbox[data-node]').length"))
+    if (!isTRUE(n2 > n)) break
+    n <- n2; tries <- tries + 1L
+  }
+  n
+}
+tab(b, "tree"); ui_wait_idle(b, 0.8)
+invisible(grow_tree(b, 13L))
+# ---- desktop Fit: the whole tree must be in the box (readability floor is phone-only) ----
+FIT_DESK_JS <- "JSON.stringify((function(){ var box = document.querySelector('.tree-scroll'), root = document.querySelector('.tree-root'), br = box.getBoundingClientRect();
+  var nodes = Array.from(document.querySelectorAll('.tree-root .nbox[data-node]'));
+  var cut = nodes.map(function(el){ var r = el.getBoundingClientRect();
+    return r.left < br.left-1 || r.right > br.right+1 || r.top < br.top-1 || r.bottom > br.bottom+1; });
+  var maxRight = 0, maxBottom = 0; nodes.forEach(function(el){ var r = el.getBoundingClientRect(); if (r.right > maxRight) maxRight = r.right; if (r.bottom > maxBottom) maxBottom = r.bottom; });
+  var cs = getComputedStyle(box), padX = (parseFloat(cs.paddingLeft)||0) + (parseFloat(cs.paddingRight)||0), padY = (parseFloat(cs.paddingTop)||0) + (parseFloat(cs.paddingBottom)||0);
+  var haveW = Math.max(1, box.clientWidth - padX), haveH = Math.max(1, box.clientHeight - padY);
+  var visualW = root.getBoundingClientRect().width, visualH = root.getBoundingClientRect().height;
+  var fillW = visualW / haveW, fillH = visualH / haveH;
+  var limiting = (visualW / haveW >= visualH / haveH) ? fillW : fillH;
+  return {k: window.DTP_LAYOUT.scale(), w: visualW, h: visualH, box: box.clientWidth, haveW: haveW, haveH: haveH, n: nodes.length, nout: cut.filter(Boolean).length,
+    rightGap: br.right - maxRight, fill: limiting, fillW: fillW, fillH: fillH,
+    pressed: (document.getElementById('btn_fit_tree')||{}).getAttribute('aria-pressed')}; })())"
+tab(b, "tree"); ui_wait_idle(b, 1)
+for (sz in list(c(1024, 768), c(1366, 768))) {
+  set_vp(b, sz[1], sz[2]); Sys.sleep(0.4)
+  if (!identical(js(b, "(document.getElementById('btn_fit_tree')||{}).getAttribute('aria-pressed')"), "true")) {
+    js(b, "document.getElementById('btn_fit_tree').click(); 1"); Sys.sleep(0.5)
+  }
+  js(b, "document.querySelector('.tree-scroll').scrollIntoView({block: 'center', behavior: 'instant'}); 1")
+  wait_tree_painted(b)
+  fd <- jsj(b, FIT_DESK_JS)
+  vshot(b, sprintf("v132_fit_%d", sz[1]))
+  chk("AT29", sprintf("UI %dx%d: Fit shows the whole tree (no nodes cut off)", sz[1], sz[2]),
+      isTRUE(fd$n >= 3) && isTRUE(fd$nout == 0) && isTRUE(fd$w <= fd$haveW + 2) && (identical(fd$pressed, "true") || isTRUE(abs(fd$k - 1) < 1e-6)),
+      sprintf("scale %.3f; %s px in %s px box; %s of %s nodes outside; right gap %.1f", fd$k, fd$w, fd$haveW, fd$nout, fd$n, fd$rightGap))
+  if (identical(as.integer(sz[1]), 1024L) || identical(sz[1], 1024)) {
+    chk("AT29", "UI 1024: Fit keeps an 8 px right margin and a 13-node (or larger) tree is not cut off",
+        isTRUE(fd$n >= 13) && isTRUE(fd$nout == 0) && isTRUE(fd$rightGap >= 7),
+        sprintf("%d nodes; %d outside; right gap %.1f px", fd$n, fd$nout, fd$rightGap))
+  }
+}
+ensure_fit_on <- function(sess) {
+  if (!identical(js(sess, "(document.getElementById('btn_fit_tree')||{}).getAttribute('aria-pressed')"), "true")) {
+    js(sess, "document.getElementById('btn_fit_tree').click(); 1"); Sys.sleep(0.4)
+  }
+}
+# 1920 -> 1024 and 1920 -> 1366: Fit recomputes from the current box on resize and on Fit click
+set_vp(b, 1920, 1080); Sys.sleep(0.35); ensure_fit_on(b)
+js(b, "document.querySelector('.tree-scroll').scrollIntoView({block: 'center', behavior: 'instant'}); 1")
+set_vp(b, 1024, 768); Sys.sleep(0.35)
+js(b, "document.querySelector('.tree-scroll').scrollIntoView({block: 'center', behavior: 'instant'}); 1")
+wait_tree_painted(b)
+fr <- jsj(b, FIT_DESK_JS)
+vshot(b, "v132_fit_1920to1024")
+chk("AT29", "UI: after a 1920 to 1024 resize the whole tree still fits (no nodes cut off)",
+    isTRUE(fr$n >= 3) && isTRUE(fr$nout == 0), sprintf("after resize: scale %.3f; %s of %s outside; %s in %s", fr$k, fr$nout, fr$n, fr$w, fr$haveW))
+ensure_fit_on(b); Sys.sleep(0.3)
+ff <- jsj(b, FIT_DESK_JS)
+chk("AT29", "UI: after a 1920 to 1024 resize, pressing Fit also shows the whole tree",
+    isTRUE(ff$n >= 3) && isTRUE(ff$nout == 0), sprintf("after Fit: scale %.3f; %s of %s outside", ff$k, ff$nout, ff$n))
+set_vp(b, 1920, 1080); Sys.sleep(0.35); ensure_fit_on(b)
+set_vp(b, 1366, 768); Sys.sleep(0.35)
+js(b, "document.querySelector('.tree-scroll').scrollIntoView({block: 'center', behavior: 'instant'}); 1")
+wait_tree_painted(b)
+f6 <- jsj(b, FIT_DESK_JS)
+vshot(b, "v132_fit_1920to1366")
+chk("AT29", "UI: after a 1920 to 1366 resize the tree fills the box sensibly (at least 90 percent of the limiting dimension) with no nodes cut off",
+    isTRUE(f6$nout == 0) && isTRUE(f6$fill >= 0.90), sprintf("fill %.3f (W %.3f H %.3f); scale %.3f; %s of %s outside", f6$fill, f6$fillW, f6$fillH, f6$k, f6$nout, f6$n))
+
+# Custom-split modal must sit above the open node drawer; Apply split is a real click
+set_vp(b, 1366, 768); Sys.sleep(0.25)
+js(b, "window.scrollTo(0, 0); 1")
+n_before <- as.integer(js(b, "Number((document.querySelector('.tree-root')||{}).dataset.splits||0)"))
+# Select a node, open the drawer with the toolbar button, then open Custom split without closing it.
+js(b, "(function(){ var boxes = Array.from(document.querySelectorAll('.tree-root .nbox[data-node]')); var leaf = null;
+  for (var i = boxes.length - 1; i >= 0; i--) { var t = boxes[i].closest('.tnode'); if (t && !t.querySelector(':scope > .tkids, :scope > .tchildren')) { leaf = boxes[i]; break; } }
+  (leaf || boxes[boxes.length-1] || document.getElementById('node-2')).click(); })(); 1"); ui_wait_idle(b, 0.5)
+js(b, "var d=document.getElementById('btn_drawer'); if (d) d.click(); 1"); ui_wait_idle(b, 0.8)
+drawer_open <- isTRUE(js(b, "!!(document.getElementById('node-drawer') && document.getElementById('node-drawer').classList.contains('open'))"))
+if (!isTRUE(drawer_open)) {
+  js(b, "var d=document.getElementById('btn_drawer'); if (d) d.click(); 1"); ui_wait_idle(b, 0.8)
+  drawer_open <- isTRUE(js(b, "!!(document.getElementById('node-drawer') && document.getElementById('node-drawer').classList.contains('open'))"))
+}
+js(b, "var b2=document.getElementById('btn_split_specific'); if (b2) b2.click(); 1"); ui_wait_idle(b, 1.8)
+if (!isTRUE(js(b, "!!document.getElementById('ss_apply')"))) {
+  js(b, "var a=document.querySelector('.menu-custom'); if (a) a.click(); 1"); ui_wait_idle(b, 1.5)
+}
+zmod <- jsj(b, "JSON.stringify((function(){ var m=document.querySelector('.modal.show, .modal.in, .modal'), bd=document.querySelector('.modal-backdrop'), d=document.getElementById('node-drawer'), btn=document.getElementById('ss_apply');
+  function z(el){ return el ? parseInt(getComputedStyle(el).zIndex, 10) || 0 : 0; }
+  var hit = null; if (btn) { var r=btn.getBoundingClientRect(); var el=document.elementFromPoint(r.left+r.width/2, r.top+r.height/2); hit = el ? (el.id || el.className || el.tagName) : null; }
+  return {modal: !!m, drawer: !!(d && d.classList.contains('open')), mz: z(m), bz: z(bd), dz: z(d), hit: hit, apply: !!btn}; })())")
+vshot(b, "v132_modal_drawer_1366")
+chk("V12", "UI 1366: the Custom-split modal and backdrop sit above the open node drawer",
+    isTRUE(zmod$modal) && isTRUE(zmod$drawer) && isTRUE(zmod$mz >= 2200) && isTRUE(zmod$bz >= 2190) && isTRUE(zmod$mz > zmod$dz) && isTRUE(zmod$bz > zmod$dz),
+    sprintf("modal z %s backdrop z %s drawer z %s; drawer open %s", zmod$mz, zmod$bz, zmod$dz, zmod$drawer))
+# Real pointer click, so a drawer sitting on top of Apply would fail
+mclick(b, "#ss_apply", wait = 0.2); ui_wait_idle(b, 1.8)
+n_after <- as.integer(js(b, "Number((document.querySelector('.tree-root')||{}).dataset.splits||0)"))
+chk("V12", "UI 1366: Apply split works with the node drawer open (the split is applied)",
+    isTRUE(zmod$apply) && !is.na(n_after) && n_after > n_before,
+    sprintf("splits %s -> %s; hit before click %s; drawer was %s", n_before, n_after, zmod$hit, drawer_open))
+js(b, "var c=document.querySelector('.drawer-close'); if (c) c.click(); 1"); Sys.sleep(0.3)
 set_vp(b, 1366, 768)
 chk("AT17", "no browser console errors (v1.3 desktop)", length(attr(b, "errs")$list) == 0, paste(attr(b, "errs")$list, collapse = " | "))
 b$close()
@@ -201,6 +344,21 @@ b$close()
 # ===================== phone 390x844 =====================
 m <- ui_open(url, 390, 844, mobile = TRUE); set_vp(m, 390, 844, mobile = TRUE)
 load_sample(m, "ibm"); ui_wait_idle(m, 1.5)
+phone_bar_h0 <- as.numeric(js(m, "(document.getElementById('dtp-top')||document.querySelector('.navbar')).getBoundingClientRect().height"))
+HINT_PHONE_JS <- "JSON.stringify((function(){ var h = document.getElementById('tree-pan-hint'), box = document.querySelector('.tree-scroll'), root = document.querySelector('.tree-root');
+  var on = !!(h && !h.hasAttribute('hidden') && /swipe sideways/i.test(h.textContent || ''));
+  var cs = box ? getComputedStyle(box) : null;
+  var contentW = box ? box.clientWidth - (parseFloat(cs.paddingLeft)||0) - (parseFloat(cs.paddingRight)||0) : 0;
+  return {hint: on, hidden: h ? h.hasAttribute('hidden') : true, w: root ? root.getBoundingClientRect().width : 0, box: contentW}; })())"
+tab(m, "tree"); ui_wait_idle(m, 0.6)
+for (w in c(390, 360)) {
+  set_vp(m, w, 844, mobile = TRUE); Sys.sleep(0.3)
+  hp <- jsj(m, HINT_PHONE_JS)
+  vshot(m, sprintf("v132_swipe_%d_pre", w))
+  chk("AT29", sprintf("UI phone %d: before Go the swipe hint is hidden because the tree does not overflow sideways", w),
+      isTRUE(!isTRUE(hp$hint)), sprintf("hint %s; tree %.0f in %.0f", hp$hint, hp$w, hp$box))
+}
+set_vp(m, 390, 844, mobile = TRUE); tab(m, "data"); ui_wait_idle(m, 0.6)
 STEP_PHONE_JS <- "JSON.stringify((function(){ var ul = document.querySelector('.navbar .navbar-nav'), r = ul.getBoundingClientRect(), links = Array.from(ul.querySelectorAll('a.nav-link'));
   var gaps = []; for (var i = 1; i < links.length; i++) { var a = links[i-1].getBoundingClientRect(), b = links[i].getBoundingClientRect(); gaps.push(b.left - a.right); }
   var overlap = gaps.some(function(g){ return g < -0.5; });
@@ -210,10 +368,25 @@ STEP_PHONE_JS <- "JSON.stringify((function(){ var ul = document.querySelector('.
   var hintOn = !!(hint && !hint.hasAttribute('hidden') && hint.getBoundingClientRect().width >= 20);
   var fade = ul.classList.contains('step-more-right') || ul.classList.contains('step-more-left');
   var sb = getComputedStyle(ul); var scrollVis = sb.scrollbarWidth !== 'none' || (function(){ var cs = getComputedStyle(ul, '::-webkit-scrollbar'); return true; })();
-  return {n: links.length, icons: icons, barW: r.width, scrollW: ul.scrollWidth, clientW: ul.clientWidth, sw: document.documentElement.scrollWidth, vw: document.documentElement.clientWidth,
+  var navEl = document.querySelector('.navbar') || ul.parentNode;
+  var navR = navEl.getBoundingClientRect();
+  var chevs = Array.from(document.querySelectorAll('.step-more-hint')).filter(function(el){ return !el.hasAttribute('hidden'); });
+  var minChev = chevs.length ? Math.min.apply(null, chevs.map(function(el){ var q = el.getBoundingClientRect(); return Math.min(q.width, q.height); })) : 0;
+  var clip = ul.getBoundingClientRect();
+  var coversLab = chevs.some(function(ch){ var c = ch.getBoundingClientRect();
+    return Array.from(document.querySelectorAll('.navbar .step .lbl-short, .navbar .step .lbl-full')).some(function(lab){
+      if (!lab.offsetParent || getComputedStyle(lab).display === 'none') return false;
+      var lr = lab.getBoundingClientRect();
+      var left = Math.max(lr.left, clip.left), right = Math.min(lr.right, clip.right);
+      var top = Math.max(lr.top, clip.top), bottom = Math.min(lr.bottom, clip.bottom);
+      if (right - left < 2 || bottom - top < 2) return false;
+      return !(c.right < left + 1 || c.left > right - 1 || c.bottom < top + 1 || c.top > bottom - 1);
+    }); });
+  return {n: links.length, icons: icons, barW: navR.width, ulW: r.width, scrollW: ul.scrollWidth, clientW: ul.clientWidth, sw: document.documentElement.scrollWidth, vw: document.documentElement.clientWidth,
     minH: Math.min.apply(null, links.map(function(a){ return a.getBoundingClientRect().height; })), minGap: gaps.length ? Math.min.apply(null, gaps) : 0, overlap: overlap,
-    helpIn: hr.left >= r.left - 1 && hr.right <= r.right + 1, helpRight: hr.right, barRight: r.right, scrollLeft: ul.scrollLeft,
+    helpIn: hr.left >= r.left - 1 && hr.right <= r.right + 1 && hr.right <= document.documentElement.clientWidth + 1, helpRight: hr.right, barRight: r.right, scrollLeft: ul.scrollLeft,
     hintOn: hintOn, fade: fade, afford: hintOn || fade || sb.scrollbarWidth === 'thin', h: r.height,
+    minChev: minChev, nchevs: chevs.length, coversLab: coversLab,
     act: (function(){ var a = document.querySelector('.navbar a.nav-link.active').getBoundingClientRect(); return a.left >= r.left - 1 && a.right <= r.right + 1; })()}; })())"
 js(m, "document.querySelector('.navbar .navbar-nav').scrollLeft = 0; 1"); Sys.sleep(0.3)
 # hints are created on DOMContentLoaded; if the session started before our listener, create them now
@@ -230,6 +403,7 @@ chk("AT34", "UI phone: the step bar keeps all 10 icons, stays inside the page (n
     sprintf("%d icons; bar scroll %s / %s; page %s/%s; h %.0f", pn$icons, pn$scrollW, pn$clientW, pn$sw, pn$vw, pn$minH))
 chk("AT34", "UI phone: step tabs do not overlap and have a real gap between neighbours", isTRUE(!isTRUE(pn$overlap)) && isTRUE(pn$minGap >= 4), sprintf("min gap %.1f px; overlap %s", pn$minGap, pn$overlap))
 chk("AT34", "UI phone: a visible scroll affordance (chevron, edge fade or a thin scrollbar) shows that there are more steps", isTRUE(pn$afford), sprintf("hint %s fade %s", pn$hintOn, pn$fade))
+chk("AT34", "UI phone: step-bar chevrons are at least 44 px and do not cover tab labels", isTRUE(pn$nchevs >= 1) && isTRUE(pn$minChev >= 44) && isTRUE(!isTRUE(pn$coversLab)), sprintf("n %s min %.0f px; covers label %s", pn$nchevs, pn$minChev, pn$coversLab))
 # scroll to the end so Help is fully in view, then back is not required
 js(m, "(function(){ var ul = document.querySelector('.navbar .navbar-nav'); ul.scrollLeft = ul.scrollWidth; }()); 1"); Sys.sleep(0.4)
 js(m, "window.dispatchEvent(new Event('resize')); 1"); Sys.sleep(0.2)
@@ -238,6 +412,7 @@ vshot(m, "v131_steps_phone390_end")
 chk("AT34", "UI phone: scrolling the step bar brings Help fully into view, with no overlap and no page sideways scroll",
     isTRUE(pe$helpIn) && isTRUE(!isTRUE(pe$overlap)) && isTRUE(pe$sw <= pe$vw + 1),
     sprintf("helpIn %s helpRight %.1f barRight %.1f; min gap %.1f; page %s/%s", pe$helpIn, pe$helpRight, pe$barRight, pe$minGap, pe$sw, pe$vw))
+chk("AT34", "UI phone: at the end of the step bar the chevrons stay at least 44 px and do not cover tab labels", isTRUE(pe$nchevs >= 1) && isTRUE(pe$minChev >= 44) && isTRUE(!isTRUE(pe$coversLab)), sprintf("n %s min %.0f px; covers label %s", pe$nchevs, pe$minChev, pe$coversLab))
 js(m, "(function(){ var ul = document.querySelector('.navbar .navbar-nav'); ul.scrollLeft = 0; }()); 1"); Sys.sleep(0.2)
 js(m, "document.querySelector('.spec-wrap').scrollIntoView({block: 'start', behavior: 'instant'}); 1"); Sys.sleep(0.4)
 vshot(m, "v131_phone_roles")
@@ -261,7 +436,22 @@ chk("AT26", "UI phone: tapping checkboxes (or their cell) selects rows; count sh
 bb <- jsj(m, "JSON.stringify((function(){ var bar = document.getElementById('bulk-bar'), r = bar.getBoundingClientRect(), ctl = Array.from(bar.querySelectorAll('button, select')).filter(function(e){ return e.offsetParent !== null; });
   return {right: r.right, inside: ctl.every(function(e){ var q = e.getBoundingClientRect(); return q.left >= 0 && q.right <= innerWidth + 1; }), minh: Math.min.apply(null, ctl.map(function(e){ return e.getBoundingClientRect().height; })), sw: document.documentElement.scrollWidth, vw: document.documentElement.clientWidth}; })())")
 chk("AT26", "UI phone: the bulk bar fits the screen with touch-sized controls (>= 36 px), no sideways page scroll", bb$inside && bb$minh >= 36 && bb$sw <= bb$vw + 1, sprintf("min height %.0f; page %d/%d", bb$minh, bb$sw, bb$vw))
-js(m, "var s = document.querySelector('.bulk-role'); s.value = 'Ignore'; s.dispatchEvent(new Event('change', {bubbles: true})); 1"); tap(m, "#bulk_role_btn"); ui_wait_idle(m, 1.5)
+js(m, "Shiny.setInputValue('dtp_hold_toasts', true); window.DTP_HOLD_TOASTS = true; 1")
+js(m, "var s = document.querySelector('.bulk-role'); s.value = 'Ignore'; s.dispatchEvent(new Event('change', {bubbles: true})); 1"); tap(m, "#bulk_role_btn")
+Sys.sleep(0.4)
+js(m, "window.scrollTo(0, 0); if (typeof window.DTP_placeToasts === 'function') window.DTP_placeToasts(); 1"); Sys.sleep(0.2)
+toast390 <- jsj(m, TOAST_JS)
+vshot(m, "v132_toast_phone390")
+chk("AT26", "UI 390: the success toast is present and does not overlap any form control, label, header, navbar, table or the Preview (0 px2)", isTRUE(toast390$present) && isTRUE(toast390$ok), toast_detail(toast390))
+# Release the toast and confirm the sticky bar returns to its normal height
+js(m, "Shiny.setInputValue('dtp_hold_toasts', false); window.DTP_HOLD_TOASTS = false; var p=document.getElementById('shiny-notification-panel'); if (p) p.innerHTML=''; if (typeof window.DTP_placeToasts === 'function') window.DTP_placeToasts(); 1")
+Sys.sleep(0.35)
+bar_after <- jsj(m, "JSON.stringify((function(){ var top=document.getElementById('dtp-top'), nav=document.querySelector('.navbar'), rail=document.getElementById('dtp-toast-rail');
+  return {top: top ? top.getBoundingClientRect().height : 0, nav: nav ? nav.getBoundingClientRect().height : 0, rail: rail ? rail.getBoundingClientRect().height : 0, pad: parseFloat(getComputedStyle(document.body).paddingBottom)||0}; })())")
+chk("AT26", "UI phone: the sticky top bar returns to its normal height after the toast is gone",
+    isTRUE(abs(bar_after$top - phone_bar_h0) <= 2) && isTRUE(bar_after$rail <= 1) && isTRUE(bar_after$pad <= 1),
+    sprintf("bar before %.1f after %.1f; rail %.1f; body pad %.1f", phone_bar_h0, bar_after$top, bar_after$rail, bar_after$pad))
+ui_wait_idle(m, 1.2)
 ok_role <- all(vapply(pc[c(4, 5, 7)], function(c) identical(role_of(m, c), "Ignore"), logical(1)))
 ok_kept <- identical(checked(m), paste(pc[c(4, 5, 7)], collapse = ",")) && sel_count(m) == 3
 vshot(m, "v13_phone_bulk")
@@ -278,16 +468,34 @@ vshot(m, "v13_phone_order_editor")
 tap(m, "#order-editor .lvl-reset"); ui_wait_idle(m, 1.2)
 chk("AT28", "UI phone: Reset by touch returns to the natural order", identical(ord_now(m), "1,2,3,4,5"))
 tab(m, "tree"); click(m, "btn_go"); ui_wait_idle(m, 3)
-fit0 <- jsj(m, "JSON.stringify((function(){ var box = document.querySelector('.tree-scroll'), root = document.querySelector('.tree-root'), lab = root.querySelector('.nlab') || root.querySelector('.nbox');
-  var fs = lab ? parseFloat(getComputedStyle(lab).fontSize) : 0, k = window.DTP_LAYOUT.scale(), ox = getComputedStyle(box).overflowX;
+js(m, "document.querySelector('.tree-scroll').scrollIntoView({block: 'center', behavior: 'instant'}); 1")
+wait_tree_painted(m)
+for (pair in list(c(390, 360), c(360, 390))) {
+  set_vp(m, pair[1], 844, mobile = TRUE); Sys.sleep(0.3)
+  h1 <- jsj(m, HINT_PHONE_JS)
+  vshot(m, sprintf("v132_swipe_%d_post", pair[1]))
+  chk("AT29", sprintf("UI phone %d: after Go with a wide tree the swipe hint shows when the tree overflows sideways", pair[1]),
+      isTRUE(h1$w <= h1$box + 2) || isTRUE(h1$hint), sprintf("hint %s; tree %.0f in %.0f", h1$hint, h1$w, h1$box))
+}
+set_vp(m, 390, 844, mobile = TRUE); Sys.sleep(0.25)
+fit0 <- jsj(m, "JSON.stringify((function(){ var box = document.querySelector('.tree-scroll'), root = document.querySelector('.tree-root'), k = window.DTP_LAYOUT.scale(), ox = getComputedStyle(box).overflowX;
+  var minFs = Infinity; root.querySelectorAll('.nlab, .nbox, .ntab, .ntab td, .nother, .nstat, .nedge, .badge-small, .nbox td, .nbox span, .nbox div').forEach(function(el){
+    if (!(el.textContent || '').trim()) return; var fs = parseFloat(getComputedStyle(el).fontSize); if (fs > 0 && fs < minFs) minFs = fs; });
+  if (!isFinite(minFs)) minFs = 0;
   var sl0 = box.scrollLeft; box.scrollLeft = sl0 + 40; var moved = box.scrollLeft !== sl0; box.scrollLeft = sl0;
-  return {k: k, w: root.getBoundingClientRect().width, box: box.clientWidth, pressed: (document.getElementById('btn_fit_tree')||{}).getAttribute('aria-pressed'),
-    fs: fs, effective: fs * k, overflowX: ox, canPan: moved || (root.getBoundingClientRect().width > box.clientWidth + 1 && ox !== 'hidden' && ox !== 'clip')}; })())")
-js(m, "document.querySelector('.tree-scroll').scrollIntoView({block: 'center', behavior: 'instant'}); 1"); Sys.sleep(0.5)
+  var hint = document.getElementById('tree-pan-hint');
+  var hintOn = !!(hint && !hint.hasAttribute('hidden') && /swipe sideways/i.test(hint.textContent || ''));
+  return {k: k, w: root.getBoundingClientRect().width, box: box.clientWidth, boxH: box.clientHeight, scrollH: box.scrollHeight, pressed: (document.getElementById('btn_fit_tree')||{}).getAttribute('aria-pressed'),
+    fs: minFs, effective: minFs * k, overflowX: ox, canPan: moved || (root.getBoundingClientRect().width > box.clientWidth + 1 && ox !== 'hidden' && ox !== 'clip'), hintOn: hintOn}; })())")
 vshot(m, "v131_phone_tree_go")
-chk("AT29", "UI phone: Fit is on by default after Go, at a readable scale (at least 0.6, at least 11 px type), with sideways pan if the tree is still wider than the box",
+vshot(m, "v132_swipe_phone390")
+chk("AT29", "UI phone: Fit is on by default after Go, at a readable scale (at least 0.6, smallest node text at least 11 px), with sideways pan if the tree is still wider than the box",
     isTRUE(fit0$k < 1) && isTRUE(fit0$k >= 0.6 - 1e-6) && isTRUE(fit0$effective >= 10.5) && identical(fit0$pressed, "true") && (isTRUE(fit0$w <= fit0$box + 1) || (isTRUE(fit0$canPan) && !identical(fit0$overflowX, "hidden"))),
-    sprintf("scale %.3f; effective %.1f px; %s px in %s px box; overflow %s canPan %s", fit0$k, fit0$effective, fit0$w, fit0$box, fit0$overflowX, fit0$canPan))
+    sprintf("scale %.3f; smallest text %.1f px; %s px in %s px box; overflow %s canPan %s", fit0$k, fit0$effective, fit0$w, fit0$box, fit0$overflowX, fit0$canPan))
+chk("AT29", "UI phone: the fitted tree box is tall enough for its padding (no leftover vertical scrollbar)",
+    isTRUE(fit0$scrollH <= fit0$boxH + 1), sprintf("scrollH %s / clientH %s", fit0$scrollH, fit0$boxH))
+chk("AT29", "UI phone: a short 'swipe sideways to see more' hint shows when the fitted tree is still wider than its box",
+    isTRUE(fit0$w <= fit0$box + 1) || isTRUE(fit0$hintOn), sprintf("hint %s; %s px in %s px box", fit0$hintOn, fit0$w, fit0$box))
 tab(m, "rcode"); ui_wait_idle(m, 2)
 rp <- jsj(m, "JSON.stringify({sw: document.documentElement.scrollWidth, vw: document.documentElement.clientWidth, box: document.getElementById('rcode_box').getBoundingClientRect().right, copy: document.getElementById('rc_copy').getBoundingClientRect().height})")
 chk("AT27", "UI phone: the R Code tab fits the phone (code scrolls inside its box, no page sideways scroll) and Copy is touch-sized", rp$sw <= rp$vw + 1 && rp$box <= rp$vw + 1 && rp$copy >= 36, sprintf("page %d/%d; copy %.0f px", rp$sw, rp$vw, rp$copy))

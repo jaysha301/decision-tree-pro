@@ -26,3 +26,25 @@ click <- function(b, id) { js(b, sprintf("document.getElementById('%s').click()"
 tab <- function(b, value) { js(b, sprintf("document.querySelector('a[data-value=\"%s\"]').click()", value)); ui_wait_idle(b, 1.5) }
 shot <- function(b, file) invisible(capture.output(b$screenshot(file, selector = "html", cliprect = NULL, show = FALSE)))
 load_sample <- function(b, key) { js(b, sprintf("var s=$('#sample')[0].selectize; s.setValue('%s');", key)); ui_wait_idle(b); click(b, "load_sample"); ui_wait_idle(b, 2) }
+
+# Write a PNG, but never replace a good committed frame with a nearly empty capture
+# (the phone Fit shot was a 3,390-byte blank card when taken too early).
+write_shot_png <- function(path, raw) {
+  if (file.exists(path) && length(raw) < 8000 && isTRUE(file.size(path) >= 8000)) {
+    message("keeping existing screenshot ", basename(path), " (new capture ", length(raw), " bytes looks empty)")
+    return(invisible(FALSE))
+  }
+  writeBin(raw, path)
+  invisible(TRUE)
+}
+
+# Wait until a tree node has been painted with a real size.
+wait_tree_painted <- function(b, tries = 25, pause = 0.2) {
+  for (i in seq_len(tries)) {
+    ok <- tryCatch(isTRUE(js(b, "(function(){ var n = document.querySelector('.tree-root .nbox[data-node]'); if (!n) return false; var r = n.getBoundingClientRect(); return r.width > 40 && r.height > 20; })()")), error = function(e) FALSE)
+    if (isTRUE(ok)) { Sys.sleep(0.25); return(TRUE) }
+    Sys.sleep(pause)
+  }
+  FALSE
+}
+

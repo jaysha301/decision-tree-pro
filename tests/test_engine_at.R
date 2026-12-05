@@ -700,7 +700,7 @@ try_chk("V122", "S6 small-set labels and m25 harness", {
   chk("V122", "S6: a leaf with Training n>=30 and Test n>=30 stays unflagged; Training n<30 stays flagged when no other sets are given",
       !isTRUE(d1$small[d1$leaf == keep]) && identical(d0$small, d0$n < 30) && all(d0$small_note[d0$small] == paste0("Training n<30 (", format(d0$n[d0$small], big.mark = ",", trim = TRUE), ")")))
   src <- paste(readLines("tests/run_all.R"), collapse = "\n")
-  chk("V122", "m25: run_all.R exits with status 1 if any check fails", grepl("quit\\(status\\s*=\\s*1\\)", src) && grepl("nfail > 0L || !isTRUE\\(lk_pass\\)", src))
+  chk("V122", "m25: run_all.R exits with status 1 if any check fails", grepl("nfail > 0L || !isTRUE\\(lk_pass\\)", src) && (grepl("quit\\(status\\s*=\\s*1\\)", src) || grepl("quit\\(status\\s*=\\s*exit\\)", src)))
 })
 
 # ---- AT22 static glossary checks ----

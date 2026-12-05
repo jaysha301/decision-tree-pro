@@ -44,7 +44,7 @@ tooltip_audit_js <- sprintf("(function(){ var keys = new Set(%s); var bad = []; 
   });
   return JSON.stringify({n: n, bad: bad.slice(0, 15), nbad: bad.length}); })()", gl_keys)
 audit <- function(b, where) {
-  a <- jsonlite::fromJSON(js(b, tooltip_audit_js))
+  a <- json_val(b, tooltip_audit_js)
   chk("AT22", paste("every control/metric/chart/header has a glossary tooltip -", where), a$nbad == 0 && a$n > 0, sprintf("%d elements checked; %d missing %s", a$n, a$nbad, paste(a$bad, collapse = "; ")))
 }
 
@@ -58,9 +58,9 @@ leaf_px_js <- "(function(x, f){ var el = document.getElementById('leaf_plot'), f
   return JSON.stringify({x: r.left + fl.xaxis._offset + fl.xaxis.l2p(x), y: r.top + fl.yaxis._offset + f * fl.yaxis._length}); })(%f, %f)"
 real_leaf_clicks <- function(b, label) {
   js(b, "document.getElementById('leaf_plot').scrollIntoView({block: 'center'}); 1"); Sys.sleep(0.4)   # the whole chart on screen, clear of the fixed navbar
-  cols <- jsonlite::fromJSON(js(b, leaf_cols_js)); res <- character(0); ok <- 0; tot <- 0
+  cols <- json_val(b, leaf_cols_js); res <- character(0); ok <- 0; tot <- 0
   for (k in seq_len(nrow(cols))) for (f in c(0.03, 0.5, 0.97)) for (xo in c(0.5, 0.15)) {
-    pt <- jsonlite::fromJSON(js(b, sprintf(leaf_px_js, cols$x0[k] + xo * cols$w[k], f)))
+    pt <- json_val(b, sprintf(leaf_px_js, cols$x0[k] + xo * cols$w[k], f))
     b$Input$dispatchMouseEvent(type = "mouseMoved", x = pt$x, y = pt$y); Sys.sleep(0.1)   # a real pointer arrives before it clicks
     for (ty in c("mousePressed", "mouseReleased")) b$Input$dispatchMouseEvent(type = ty, x = pt$x, y = pt$y, button = "left", clickCount = 1)
     ui_wait_idle(b, 0.6)
@@ -72,7 +72,7 @@ real_leaf_clicks <- function(b, label) {
   b$Input$dispatchMouseEvent(type = "mouseMoved", x = 2, y = 2); js(b, "document.querySelectorAll('.tooltip').forEach(function(t){ t.remove(); }); 1")
 }
 shot_graph <- function(b, name) {   # the leaf graph card only, in page coordinates
-  r <- jsonlite::fromJSON(js(b, "(function(){ var e = document.querySelector(\".gcard[data-gloss='leaf_graph']\"), r = e.getBoundingClientRect(); return JSON.stringify({x: r.left + window.scrollX, y: r.top + window.scrollY, w: r.width, h: r.height}); })()"))
+  r <- json_val(b, "(function(){ var e = document.querySelector(\".gcard[data-gloss='leaf_graph']\"), r = e.getBoundingClientRect(); return JSON.stringify({x: r.left + window.scrollX, y: r.top + window.scrollY, w: r.width, h: r.height}); })()")
   img <- b$Page$captureScreenshot(format = "png", clip = list(x = r$x, y = r$y, width = r$w, height = r$h, scale = 1), captureBeyondViewport = TRUE)
   writeBin(jsonlite::base64_dec(img$data), file.path(SHOT_DIR, paste0(tag, name, ".png"))) }
 
@@ -85,7 +85,15 @@ hier_demo <- function(b, blocks) {
 }
 
 # ---- v1.2 node menu helpers: real right-click (CDP mouse) and long-press (CDP touch) on a node ----
-node_rect <- function(b, id) jsonlite::fromJSON(js(b, sprintf("(function(){ var e = document.getElementById('node-%s'); e.scrollIntoView({block: 'center', inline: 'center'}); var r = e.getBoundingClientRect(); return JSON.stringify({x: r.left + r.width / 2, y: r.top + Math.min(r.height / 2, 24), left: r.left, top: r.top, bottom: r.bottom, right: r.right}); })()", id)))
+json_val <- function(b, code, fallback = list(ok = FALSE)) {
+  val <- tryCatch(js(b, code), error = function(e) NULL)
+  if (is.null(val) || (length(val) == 1 && is.na(val)) || (is.character(val) && !nzchar(val))) {
+    fallback$err <- "empty eval"
+    return(fallback)
+  }
+  tryCatch(jsonlite::fromJSON(val), error = function(e) { fallback$err <- conditionMessage(e); fallback })
+}
+node_rect <- function(b, id) json_val(b, sprintf("(function(){ var e = document.getElementById('node-%s'); if (!e) return JSON.stringify({x: 0, y: 0, left: 0, top: 0, bottom: 0, right: 0, missing: true}); e.scrollIntoView({block: 'center', inline: 'center'}); var r = e.getBoundingClientRect(); return JSON.stringify({x: r.left + r.width / 2, y: r.top + Math.min(r.height / 2, 24), left: r.left, top: r.top, bottom: r.bottom, right: r.right}); })()", id), fallback = list(x = 0, y = 0, left = 0, top = 0, bottom = 0, right = 0, missing = TRUE))
 right_click <- function(b, id) { node_rect(b, id); Sys.sleep(0.4); r <- node_rect(b, id)
   b$Input$dispatchMouseEvent(type = "mouseMoved", x = r$x, y = r$y)
   b$Input$dispatchMouseEvent(type = "mousePressed", x = r$x, y = r$y, button = "right", buttons = 2, clickCount = 1)
@@ -93,15 +101,20 @@ right_click <- function(b, id) { node_rect(b, id); Sys.sleep(0.4); r <- node_rec
 long_press <- function(m, id) { node_rect(m, id); Sys.sleep(0.4); r <- node_rect(m, id)
   m$Input$dispatchTouchEvent(type = "touchStart", touchPoints = list(list(x = r$x, y = r$y))); Sys.sleep(0.9)
   m$Input$dispatchTouchEvent(type = "touchEnd", touchPoints = list()); ui_wait_idle(m, 1.5); r }
-MENU_JS <- "(function(){ var m = document.getElementById('node-menu'), r = m.getBoundingClientRect(), inner = m.querySelector('.menu-inner');
+MENU_JS <- "(function(){ var m = document.getElementById('node-menu'); if (!m) return JSON.stringify({open: false, node: '', content_node: '', left: 0, top: 0, bottom: 0, width: 0, rows: 0, vars: [], lws: [], vw: window.innerWidth});
+  var r = m.getBoundingClientRect(), inner = m.querySelector('.menu-inner');
   var rows = Array.from(m.querySelectorAll('table.menu-cands tbody tr')).filter(function(t){ return t.querySelector('.menu-split'); });
-  return JSON.stringify({open: m.classList.contains('open'), node: m.getAttribute('data-node'), content_node: inner ? inner.getAttribute('data-node') : '', left: r.left, top: r.top, bottom: r.bottom, width: r.width,
+  return JSON.stringify({open: m.classList.contains('open'), node: m.getAttribute('data-node') || '', content_node: inner ? inner.getAttribute('data-node') : '', left: r.left, top: r.top, bottom: r.bottom, width: r.width,
     rows: rows.length, vars: rows.map(function(t){ return t.querySelector('.menu-split').getAttribute('data-var'); }), lws: rows.map(function(t){ return parseFloat(t.cells[3].innerText); }), vw: window.innerWidth}); })()"
-menu_state <- function(b) jsonlite::fromJSON(js(b, MENU_JS))
+menu_state <- function(b) {
+  ms <- json_val(b, MENU_JS, fallback = list(open = FALSE, node = "", content_node = "", left = 0, top = 0, bottom = 0, width = 0, rows = 0, vars = character(), lws = numeric(), vw = 0))
+  if (is.null(ms$open)) ms$open <- FALSE
+  ms
+}
 anchored <- function(ms, r) isTRUE(ms$open) && ((ms$top >= r$bottom - 1 && ms$top <= r$bottom + 14) || (ms$bottom <= r$top + 1 && ms$bottom >= r$top - 14)) && ms$left <= r$right && ms$left + ms$width >= r$left && ms$left >= 0 && ms$left + ms$width <= ms$vw + 1
-vshot <- function(b, name) { js(b, "document.querySelectorAll('.tooltip').forEach(function(t){ t.remove(); }); 1"); img <- b$Page$captureScreenshot(format = "png"); writeBin(jsonlite::base64_dec(img$data), file.path(SHOT_DIR, paste0(tag, name, ".png"))) }
+vshot <- function(b, name) { js(b, "document.querySelectorAll('.tooltip').forEach(function(t){ t.remove(); }); 1"); img <- b$Page$captureScreenshot(format = "png"); write_shot_png(file.path(SHOT_DIR, paste0(tag, name, ".png")), jsonlite::base64_dec(img$data)) }
 wait_for <- function(b, cond, secs = 8) { t0 <- Sys.time(); while (!isTRUE(js(b, cond)) && as.numeric(Sys.time() - t0, units = "secs") < secs) Sys.sleep(0.25); isTRUE(js(b, cond)) }
-jsj <- function(b, code) tryCatch(jsonlite::fromJSON(js(b, code)), error = function(e) list(err = conditionMessage(e)))
+jsj <- function(b, code) json_val(b, code)
 set_vp <- function(b, w, h, mobile = FALSE) { b$Emulation$setDeviceMetricsOverride(width = w, height = h, deviceScaleFactor = 1, mobile = mobile); Sys.sleep(0.8); js(b, "window.dispatchEvent(new Event('resize')); 1"); ui_wait_idle(b, 1) }
 mouse_drag <- function(b, x, y, dx, dy, steps = 8) {
   b$Input$dispatchMouseEvent(type = "mouseMoved", x = x, y = y); b$Input$dispatchMouseEvent(type = "mousePressed", x = x, y = y, button = "left", buttons = 1, clickCount = 1)
@@ -132,7 +145,8 @@ MENU_FIT_JS <- "JSON.stringify((function(){ var m = document.getElementById('nod
   return {left: mr.left, right: mr.right, top: mr.top, bottom: mr.bottom, width: mr.width, height: mr.height, vw: vw, vh: vh, sheet: m.classList.contains('as-sheet'), resize: getComputedStyle(m).resize, moved: m.getAttribute('data-moved') || '',
     custom_in: cust.length > 0 && cust.every(function(c){ var r = c.getBoundingClientRect(); return r.left >= mr.left && r.right <= mr.right - 1 && r.right <= vw && r.width > 20; }),
     hscroll: t ? (t.getBoundingClientRect().width > m.clientWidth + 1) : true, broken: bad.slice(0, 5), nbroken: bad.length, acts_one_line: acts.length > 0 && Math.max.apply(null, acts) - Math.min.apply(null, acts) <= 1}; })())"
-cdp_click <- function(b, sel) { r <- jsonlite::fromJSON(js(b, sprintf("(function(){ var e = document.querySelector(%s); e.scrollIntoView({block: 'nearest'}); var r = e.getBoundingClientRect(); return JSON.stringify({x: r.left + r.width / 2, y: r.top + r.height / 2}); })()", jsonlite::toJSON(sel, auto_unbox = TRUE))))
+cdp_click <- function(b, sel) { r <- json_val(b, sprintf("(function(){ var e = document.querySelector(%s); if (!e) return JSON.stringify({x: 0, y: 0, missing: true}); e.scrollIntoView({block: 'nearest'}); var r = e.getBoundingClientRect(); return JSON.stringify({x: r.left + r.width / 2, y: r.top + r.height / 2}); })()", jsonlite::toJSON(sel, auto_unbox = TRUE)))
+  if (isTRUE(r$missing) || is.null(r$x)) return(invisible(r))
   b$Input$dispatchMouseEvent(type = "mouseMoved", x = r$x, y = r$y); b$Input$dispatchMouseEvent(type = "mousePressed", x = r$x, y = r$y, button = "left", buttons = 1, clickCount = 1)
   b$Input$dispatchMouseEvent(type = "mouseReleased", x = r$x, y = r$y, button = "left", buttons = 0, clickCount = 1); ui_wait_idle(b, 1.2) }
 
@@ -158,7 +172,7 @@ b$Emulation$setEmulatedMedia(features = list(list(name = "prefers-reduced-motion
 b$Emulation$setEmulatedMedia(media = "", features = list()); Sys.sleep(0.3)   # back to the browser default
 chk("V122", "UI: the hint does not animate when the user prefers reduced motion", identical(hr$anim, "none") && isTRUE(hr$pulse), hr$anim)
 js(b, "document.getElementById('node-hint').scrollIntoView({block: 'center'}); 1"); Sys.sleep(0.8)
-hh <- jsonlite::fromJSON(js(b, "(function(){ var r = document.getElementById('node-hint').getBoundingClientRect(); return JSON.stringify({x: r.left + r.width / 2, y: r.top + r.height / 2}); })()"))
+hh <- json_val(b, "(function(){ var r = document.getElementById('node-hint').getBoundingClientRect(); return JSON.stringify({x: r.left + r.width / 2, y: r.top + r.height / 2}); })()")
 Sys.sleep(0.3); b$Input$dispatchMouseEvent(type = "mouseMoved", x = hh$x, y = hh$y); Sys.sleep(0.4); hv <- jsj(b, HINT_JS); b$Input$dispatchMouseEvent(type = "mouseMoved", x = 2, y = 2); js(b, "window.scrollTo({top: 0, behavior: 'instant'}); 1"); Sys.sleep(0.5)
 chk("V122", "UI: hovering the hint stops the pulse", !isTRUE(hv$pulse))
 js(b, "document.getElementById('node-hint').classList.add('pulse'); document.querySelectorAll('.tooltip').forEach(function(t){ t.remove(); }); 1")   # re-armed to check that the first menu open stops it too
@@ -189,11 +203,11 @@ third <- ms$vars[3]; cdp_click(b, sprintf(".menu-split[data-var='%s']", third));
 chk("V12", "UI: clicking a non-top variable in the menu splits the root on it (menu closes)", splits(b) == 1L && !isTRUE(menu_state(b)$open) && grepl(third, js(b, "document.querySelector('#node-2 .nedge').innerText"), fixed = TRUE), third)
 r2 <- right_click(b, "2"); js(b, "document.querySelector(\".menu-custom[data-var='Age']\").click(); 1"); ui_wait_idle(b, 2); wait_for(b, "!!document.querySelector('#ss_controls .irs-handle')")
 pv0 <- js(b, "(document.querySelector('#ss_preview_box td.prev-n')||{}).innerText||''")
-hd <- jsonlite::fromJSON(js(b, "(function(){ var h = document.querySelector('#ss_controls .irs-handle'); h.scrollIntoView({block: 'center'}); var r = h.getBoundingClientRect(); return JSON.stringify({x: r.left + r.width / 2, y: r.top + r.height / 2}); })()"))
+hd <- json_val(b, "(function(){ var h = document.querySelector('#ss_controls .irs-handle'); h.scrollIntoView({block: 'center'}); var r = h.getBoundingClientRect(); return JSON.stringify({x: r.left + r.width / 2, y: r.top + r.height / 2}); })()")
 b$Input$dispatchMouseEvent(type = "mouseMoved", x = hd$x, y = hd$y); b$Input$dispatchMouseEvent(type = "mousePressed", x = hd$x, y = hd$y, button = "left", buttons = 1, clickCount = 1)
 for (dx in seq(10, 90, by = 10)) { b$Input$dispatchMouseEvent(type = "mouseMoved", x = hd$x + dx, y = hd$y, button = "left", buttons = 1); Sys.sleep(0.05) }
 b$Input$dispatchMouseEvent(type = "mouseReleased", x = hd$x + 90, y = hd$y, button = "left", buttons = 0, clickCount = 1); ui_wait_idle(b, 2)
-cs <- jsonlite::fromJSON(js(b, "JSON.stringify({num: parseFloat(document.getElementById('ss_cut').value), sl: parseFloat($('#ss_cut_slider').data('ionRangeSlider').result.from), n: (document.querySelector('#ss_preview_box td.prev-n')||{}).innerText||'', rule: (document.querySelector('#ss_preview_box td.rule-cell')||{}).innerText||''})"))
+cs <- json_val(b, "JSON.stringify({num: parseFloat(document.getElementById('ss_cut').value), sl: parseFloat($('#ss_cut_slider').data('ionRangeSlider').result.from), n: (document.querySelector('#ss_preview_box td.prev-n')||{}).innerText||'', rule: (document.querySelector('#ss_preview_box td.rule-cell')||{}).innerText||''})")
 chk("V12", "UI: custom continuous split: dragging the cut point updates the numeric box and the live child-n preview", abs(cs$num - cs$sl) < 1e-6 && !identical(cs$n, pv0) && grepl(paste("Age <", fmt_num(cs$num)), cs$rule, fixed = TRUE), sprintf("cut %.3f; left n %s -> %s", cs$num, pv0, cs$n))
 lwt <- js(b, "(document.getElementById('ss_lw')||{}).innerText||''")
 chk("V122", "UI m22: the custom split preview shows both LogWorths, each labelled", grepl("unadjusted (this exact split)", lwt, fixed = TRUE) && grepl("adjusted (as if found by searching", lwt, fixed = TRUE), lwt)
@@ -203,9 +217,9 @@ click(b, "ss_apply"); ui_wait_idle(b, 1.5)
 chk("V12", "UI: Apply makes the custom continuous split at that node", splits(b) == 2L && grepl(paste("Age <", fmt_num(cs$num)), js(b, "document.querySelector('#node-4 .nedge').innerText"), fixed = TRUE), js(b, "document.querySelector('#node-4 .nedge').innerText"))
 invisible(right_click(b, "3")); js(b, "document.querySelector(\".menu-custom[data-var='JobRole']\").click(); 1"); ui_wait_idle(b, 2)
 if (!wait_for(b, "!!document.querySelector('#ss_right_list .ss-lvl') && !!document.querySelector('#ss_left_list .ss-lvl')")) message("nominal dialog state: ", js(b, "(document.querySelector('.modal-body')||{}).innerText||'no modal'"))
-g0 <- jsonlite::fromJSON(js(b, "JSON.stringify({L: document.querySelectorAll('#ss_left_list .ss-lvl').length, R: document.querySelectorAll('#ss_right_list .ss-lvl').length})"))
+g0 <- json_val(b, "JSON.stringify({L: document.querySelectorAll('#ss_left_list .ss-lvl').length, R: document.querySelectorAll('#ss_right_list .ss-lvl').length})")
 cdp_click(b, "#ss_right_list .ss-lvl"); ui_wait_idle(b, 1.5)
-g1 <- jsonlite::fromJSON(js(b, "JSON.stringify({L: document.querySelectorAll('#ss_left_list .ss-lvl').length, R: document.querySelectorAll('#ss_right_list .ss-lvl').length, left: Array.from(document.querySelectorAll('#ss_left_list .ss-lvl')).map(function(e){ return e.getAttribute('data-level'); }), rule: (document.querySelector('#ss_preview_box td.rule-cell')||{}).innerText||''})"))
+g1 <- json_val(b, "JSON.stringify({L: document.querySelectorAll('#ss_left_list .ss-lvl').length, R: document.querySelectorAll('#ss_right_list .ss-lvl').length, left: Array.from(document.querySelectorAll('#ss_left_list .ss-lvl')).map(function(e){ return e.getAttribute('data-level'); }), rule: (document.querySelector('#ss_preview_box td.rule-cell')||{}).innerText||''})")
 chk("V12", "UI: custom nominal split: tapping a level moves it between the Left and Right groups (touch-size buttons) and the preview follows", g1$L == g0$L + 1 && g1$R == g0$R - 1 && all(vapply(g1$left, function(l) grepl(l, g1$rule, fixed = TRUE), logical(1))) &&
     isTRUE(js(b, "Array.from(document.querySelectorAll('.ss-lvl')).every(function(e){ return e.getBoundingClientRect().height >= 44; })")), paste(g1$left, collapse = ", "))
 audit(b, "custom split dialog (nominal)")
@@ -213,7 +227,7 @@ vshot(b, "v12_desktop_nominal_groups")
 click(b, "ss_apply"); ui_wait_idle(b, 1.5)
 chk("V12", "UI: Apply makes the custom nominal split at that node", splits(b) == 3L && grepl("JobRole in", js(b, "document.querySelector('#node-6 .nedge').innerText"), fixed = TRUE))
 invisible(right_click(b, "2")); cdp_click(b, ".menu-act[data-act='details']"); ui_wait_idle(b, 1.5)
-dr <- jsonlite::fromJSON(js(b, "(function(){ var d = document.getElementById('node-drawer'), r = d.getBoundingClientRect(); return JSON.stringify({open: d.classList.contains('open'), right: r.right, left: r.left, w: r.width, vw: window.innerWidth, cw: document.documentElement.clientWidth, sel: (document.querySelector('.sel-label')||{}).innerText||'', cand: document.querySelectorAll('#cand_table tbody tr').length}); })()"))
+dr <- json_val(b, "(function(){ var d = document.getElementById('node-drawer'); if (!d) return JSON.stringify({open: false, right: 0, left: 0, w: 0, vw: window.innerWidth, cw: document.documentElement.clientWidth, sel: '', cand: 0}); var r = d.getBoundingClientRect(); return JSON.stringify({open: d.classList.contains('open'), right: r.right, left: r.left, w: r.width, vw: window.innerWidth, cw: document.documentElement.clientWidth, sel: (document.querySelector('.sel-label')||{}).innerText||'', cand: document.querySelectorAll('#cand_table tbody tr').length}); })()")
 chk("V12", "UI: 'Show node details' opens the side drawer with the selected node and the candidate table (tree stays the main canvas)", isTRUE(dr$open) && abs(dr$right - dr$cw) < 2 && dr$w <= 420 && grepl("Node 2", dr$sel) && dr$cand > 0, sprintf("drawer %.0f-%.0f of %.0f; %s", dr$left, dr$right, dr$vw, dr$sel))
 chk("V12", "UI: the scattered Selected node / Candidates panels are gone from the main page (they live in the drawer)", isTRUE(js(b, "!!document.querySelector('#node-drawer #node_readout') && !!document.querySelector('#node-drawer #cand_table') && !document.querySelector('.bslib-sidebar-layout > .main > .bslib-grid #cand_table')")))
 audit(b, "node drawer (open)")
@@ -294,7 +308,7 @@ js(b, "(function(){ var b = Array.from(document.querySelectorAll('.nbox.small'))
 # m34: two distinct frames — the badge in tree context, then a close-up of a small node's focus row
 js(b, "(function(){ var b = Array.from(document.querySelectorAll('.nbox.small')).find(function(n){ var t = (n.querySelector('.badge-small')||{}).innerText||''; return /Test n<30/.test(t) && !/Training n<30/.test(t); }) || document.querySelector('.nbox.small'); if (b) b.scrollIntoView({block: 'center', inline: 'center'}); 1; })()"); Sys.sleep(0.4)
 vshot(b, "v121_small_badge")
-clip_n <- tryCatch(jsonlite::fromJSON(js(b, "(function(){ var n = Array.from(document.querySelectorAll('.nbox.small')).find(function(e){ return e.querySelector('tr.focus-row'); }) || document.querySelector('.nbox.small'); if (!n) return 'null'; n.scrollIntoView({block: 'center', inline: 'center'}); var r = n.getBoundingClientRect(); return JSON.stringify({x: Math.max(0, r.left + window.scrollX - 12), y: Math.max(0, r.top + window.scrollY - 12), w: r.width + 24, h: r.height + 24}); })()")), error = function(e) NULL)
+clip_n <- tryCatch(json_val(b, "(function(){ var n = Array.from(document.querySelectorAll('.nbox.small')).find(function(e){ return e.querySelector('tr.focus-row'); }) || document.querySelector('.nbox.small'); if (!n) return 'null'; n.scrollIntoView({block: 'center', inline: 'center'}); var r = n.getBoundingClientRect(); return JSON.stringify({x: Math.max(0, r.left + window.scrollX - 12), y: Math.max(0, r.top + window.scrollY - 12), w: r.width + 24, h: r.height + 24}); })()"), error = function(e) NULL)
 if (!is.null(clip_n) && is.numeric(clip_n$w) && clip_n$w > 20) {
   img <- b$Page$captureScreenshot(format = "png", clip = list(x = clip_n$x, y = clip_n$y, width = clip_n$w, height = clip_n$h, scale = 2), captureBeyondViewport = TRUE)
   writeBin(jsonlite::base64_dec(img$data), file.path(SHOT_DIR, "v121_small_focus.png"))
@@ -329,13 +343,13 @@ chk("V122", "UI m20 (1280 px): the larger menu shows the whole candidate table w
 chk("V122", "UI: the menu has a resize grip in its corner (with its glossary tooltip)", isTRUE(js(b, "!!document.querySelector('#node-menu .menu-resize[data-gloss=resize_menu]') && document.querySelector('#node-menu .menu-resize').getBoundingClientRect().width > 0")))
 audit(b, "node menu (v1.2.1)")
 vshot(b, "v121_d1280_menu")
-w0 <- mf$width; rg <- jsonlite::fromJSON(js(b, "(function(){ var r = document.querySelector('#node-menu .menu-resize').getBoundingClientRect(); return JSON.stringify({x: r.left + r.width / 2, y: r.top + r.height / 2}); })()"))
+w0 <- mf$width; rg <- json_val(b, "(function(){ var r = document.querySelector('#node-menu .menu-resize').getBoundingClientRect(); return JSON.stringify({x: r.left + r.width / 2, y: r.top + r.height / 2}); })()")
 mouse_drag(b, rg$x, rg$y, -160, -40); mr <- jsj(b, MENU_FIT_JS)
 chk("V122", "UI: dragging the menu corner resizes it", mr$width < w0 - 100, sprintf("%.0f -> %.0f px", w0, mr$width))
-hd <- jsonlite::fromJSON(js(b, "(function(){ var r = document.querySelector('#node-menu .menu-head b').getBoundingClientRect(); return JSON.stringify({x: r.left + 4, y: r.top + r.height / 2}); })()"))
+hd <- json_val(b, "(function(){ var r = document.querySelector('#node-menu .menu-head b').getBoundingClientRect(); return JSON.stringify({x: r.left + 4, y: r.top + r.height / 2}); })()")
 mouse_drag(b, hd$x, hd$y, 120, 50); mh <- jsj(b, MENU_FIT_JS); js(b, "window.scrollBy(0, 30); 1"); Sys.sleep(0.4); mh2 <- jsj(b, MENU_FIT_JS)
 chk("V122", "UI: the menu can be dragged by its header and stays where it was put", abs(mh$left - mr$left - 120) < 3 && abs(mh$top - mr$top - 50) < 3 && identical(mh$moved, "1") && abs(mh2$top - mh$top) < 2, sprintf("moved (%.0f, %.0f)", mh$left - mr$left, mh$top - mr$top))
-rg24 <- jsonlite::fromJSON(js(b, "(function(){ var r = document.querySelector('#node-menu .menu-resize').getBoundingClientRect(); return JSON.stringify({x: r.left + r.width / 2, y: r.top + r.height / 2}); })()"))
+rg24 <- json_val(b, "(function(){ var r = document.querySelector('#node-menu .menu-resize').getBoundingClientRect(); return JSON.stringify({x: r.left + r.width / 2, y: r.top + r.height / 2}); })()")
 # no ui_wait_idle here: the click must come within the suppress window after pointerup
 for (k in 0:8) { xx <- rg24$x - 700 * k / 8; yy <- rg24$y - 280 * k / 8
   if (k == 0) { b$Input$dispatchMouseEvent(type = "mouseMoved", x = rg24$x, y = rg24$y); b$Input$dispatchMouseEvent(type = "mousePressed", x = rg24$x, y = rg24$y, button = "left", buttons = 1, clickCount = 1) }
@@ -412,7 +426,7 @@ chk("AT25", "UI: EDA shows 'Full data, n = 1,470', a heatmap, a distribution, a 
 js(b, "Shiny.setInputValue('eda_cor_method', 'spearman'); Shiny.setInputValue('eda_cor_order', 'clustered'); 1"); ui_wait_idle(b, 2)
 chk("AT25", "UI: Spearman / clustered toggles redraw the heatmap", grepl("\\brho\\b", js(b, "Array.from(document.querySelectorAll('#eda_cor_plot text')).map(function(t){return t.textContent}).join(' ')")))
 HEAT_JS <- "(function(){ var el = document.getElementById('eda_cor_plot'); var gd = el.classList.contains('js-plotly-plot') ? el : el.querySelector('.js-plotly-plot'); var tr = gd.data[0]; var v = tr.x, n = v.length, z = tr.z; var an = gd.layout.annotations || []; var diagBlank = z.every(function(row, i){ return row[i] === null || row[i] === undefined || (typeof row[i] === 'number' && isNaN(row[i])); }); var noDiagLab = an.every(function(a){ return a.x !== a.y; }); var lum = function(r){ var e = r < 0 ? [122,128,136] : [31,58,95]; var t = Math.abs(r); var c = [0,1,2].map(function(k){ var x = (255 + (e[k]-255)*t)/255; return x <= 0.03928 ? x/12.92 : Math.pow((x+0.055)/1.055, 2.4); }); return 0.2126*c[0]+0.7152*c[1]+0.0722*c[2]; }; var dk = 0; var hv = tr.text; var hoverOk = v.every(function(a, i){ return v.every(function(b, j){ return i === j ? /same variable/.test(hv[i][j]) : /r = -?[0-9.]+ \\(n = /.test(hv[i][j]); }); }) && tr.hoverinfo === 'text'; var okCol = an.every(function(a){ var L = lum(parseFloat(a.text)); var w = 1.05/(L+0.05), d = (Math.max(L,dk)+0.05)/(Math.min(L,dk)+0.05); return ((a.font.color === '#FFFFFF') === (w >= d)) && Math.max(w, d) >= 4.5; }); var anyWhite = an.some(function(a){ return a.font.color === '#FFFFFF'; }) || !an.some(function(a){ return Math.abs(parseFloat(a.text)) >= 0.85; }); var whiteDark = an.every(function(a){ return Math.abs(parseFloat(a.text)) < 0.85 || parseFloat(a.text) < 0 || a.font.color === '#FFFFFF'; }); return JSON.stringify({n: n, labels: an.length, diagBlank: diagBlank, noDiagLab: noDiagLab, okCol: okCol, anyWhite: anyWhite, whiteDark: whiteDark, hoverOk: hoverOk}); })()"
-jsj <- function(b, code) tryCatch(jsonlite::fromJSON(js(b, code)), error = function(e) list(err = conditionMessage(e)))
+jsj <- function(b, code) json_val(b, code)
 hj <- jsj(b, HEAT_JS)
 chk("AT25", "UI: heatmap diagonal is blank (no value, no label) and labels cover only off-diagonal cells", isTRUE(hj$diagBlank) && isTRUE(hj$noDiagLab) && isTRUE(hj$labels == hj$n * (hj$n - 1)), js(b, HEAT_JS))
 chk("AT25", "UI: heatmap label colour chosen by luminance (white on dark cells, black on light cells, >= 4.5:1 WCAG AA)", isTRUE(hj$okCol) && isTRUE(hj$anyWhite) && isTRUE(hj$whiteDark), js(b, HEAT_JS))
@@ -477,27 +491,36 @@ ctr <- jsj(b, "JSON.stringify((function(){ var s = document.querySelector('.tree
 chk("V122", "UI phone: the tree toolbar items never overlap", isTRUE(js(b, TOOLS_JS)))
 chk("V122", "UI phone: a tree wider than the screen opens centred on the root node; the Focus class picker shows its value; the leaf graph legend does not overlap its axis title, which fits the chart", isTRUE(ctr$centred) && ctr$fw >= 100 && !isTRUE(ctr$overlap) && ctr$xtw <= ctr$plotw, sprintf("picker %.0f px; axis title %.0f of %.0f px", ctr$fw, ctr$xtw, ctr$plotw))
 # v1.3.1: Fit is on by default on a phone, so take the Fit screenshot first (a real frame of the fitted tree).
-FIT_JS <- "JSON.stringify((function(){ var box = document.querySelector('.tree-scroll'), root = document.querySelector('.tree-root'), lab = root.querySelector('.nlab') || root.querySelector('.nbox');
-  var fs = lab ? parseFloat(getComputedStyle(lab).fontSize) : 0, k = window.DTP_LAYOUT.scale(), ox = getComputedStyle(box).overflowX;
+FIT_JS <- "JSON.stringify((function(){ var box = document.querySelector('.tree-scroll'), root = document.querySelector('.tree-root'), k = window.DTP_LAYOUT.scale(), ox = getComputedStyle(box).overflowX;
+  var minFs = Infinity; root.querySelectorAll('.nlab, .nbox, .ntab, .ntab td, .nother, .nstat, .nedge, .badge-small, .nbox td, .nbox span, .nbox div').forEach(function(el){
+    if (!(el.textContent || '').trim()) return; var fs = parseFloat(getComputedStyle(el).fontSize); if (fs > 0 && fs < minFs) minFs = fs; });
+  if (!isFinite(minFs)) minFs = 0;
   var sl0 = box.scrollLeft; box.scrollLeft = sl0 + 40; var moved = box.scrollLeft !== sl0; box.scrollLeft = sl0;
-  return {k: k, w: root.getBoundingClientRect().width, box: box.clientWidth, pressed: (document.getElementById('btn_fit_tree')||{}).getAttribute('aria-pressed'),
-    fs: fs, effective: fs * k, overflowX: ox, canPan: moved || (root.getBoundingClientRect().width > box.clientWidth + 1 && ox !== 'hidden' && ox !== 'clip')}; })())"
+  var hint = document.getElementById('tree-pan-hint');
+  var hintOn = !!(hint && !hint.hasAttribute('hidden') && /swipe sideways/i.test(hint.textContent || ''));
+  return {k: k, w: root.getBoundingClientRect().width, box: box.clientWidth, boxH: box.clientHeight, scrollH: box.scrollHeight, pressed: (document.getElementById('btn_fit_tree')||{}).getAttribute('aria-pressed'),
+    fs: minFs, effective: minFs * k, overflowX: ox, overflowY: getComputedStyle(box).overflowY, canPan: moved || (root.getBoundingClientRect().width > box.clientWidth + 1 && ox !== 'hidden' && ox !== 'clip'), hintOn: hintOn}; })())"
 fz0 <- jsj(b, FIT_JS)
 br5 <- jsj(b, BR_JS)
 js(b, "document.querySelector('.tree-tools').scrollIntoView({block: 'start', behavior: 'instant'}); 1"); Sys.sleep(0.6)
 chk("V122", "UI: no tooltip is left stuck on screen after changing tabs", isTRUE(js(b, "document.querySelectorAll('.tooltip.show').length === 0")))
-js(b, "document.querySelector('.tree-scroll').scrollIntoView({block: 'center', behavior: 'instant'}); 1"); Sys.sleep(0.6)
+js(b, "document.querySelector('.tree-scroll').scrollIntoView({block: 'center', behavior: 'instant'}); 1")
+wait_tree_painted(b)
 vshot(b, "v121_resp_phone390_tree_fit")
-chk("V122", "UI phone: Fit is on by default after Go, at a readable scale (at least 0.6, at least 11 px type), with sideways pan if the tree is still wider than the box (branches still meet the nodes)",
+chk("V122", "UI phone: Fit is on by default after Go, at a readable scale (at least 0.6, smallest node text at least 11 px), with sideways pan if the tree is still wider than the box (branches still meet the nodes)",
     isTRUE(fz0$k < 1) && isTRUE(fz0$k >= 0.6 - 1e-6) && isTRUE(fz0$effective >= 10.5) && isTRUE(br5$ends) && identical(fz0$pressed, "true") && (isTRUE(fz0$w <= fz0$box + 1) || (isTRUE(fz0$canPan) && !identical(fz0$overflowX, "hidden"))),
-    sprintf("scale %.2f; effective %.1f px; %.0f px in a %s px box; overflow %s", fz0$k, fz0$effective, fz0$w, fz0$box, fz0$overflowX))
+    sprintf("scale %.2f; smallest text %.1f px; %.0f px in a %s px box; overflow %s", fz0$k, fz0$effective, fz0$w, fz0$box, fz0$overflowX))
+chk("V122", "UI phone: the fitted tree box is tall enough for its padding (no leftover vertical scrollbar)",
+    isTRUE(fz0$scrollH <= fz0$boxH + 1), sprintf("scrollH %s / clientH %s", fz0$scrollH, fz0$boxH))
+chk("V122", "UI phone: a short 'swipe sideways to see more' hint shows when the fitted tree is still wider than its box",
+    isTRUE(fz0$w <= fz0$box + 1) || isTRUE(fz0$hintOn), sprintf("hint %s; %s px in %s px box", fz0$hintOn, fz0$w, fz0$box))
 js(b, "document.getElementById('btn_fit_tree').click(); 1"); Sys.sleep(0.5)
 fz1 <- jsj(b, "JSON.stringify({k: window.DTP_LAYOUT.scale()})")
 js(b, "document.getElementById('btn_fit_tree').click(); 1"); Sys.sleep(0.5)
 fz2 <- jsj(b, FIT_JS)
-chk("V122", "UI: pressing Fit tree returns to full size; pressing again scales it down only as far as a readable size and keeps pan if it is still wider than the box",
+chk("V122", "UI: pressing Fit tree returns to full size; pressing again scales it down only as far as a readable size (smallest node text at least 11 px) and keeps pan if it is still wider than the box",
     isTRUE(fz1$k == 1) && isTRUE(fz2$k < 1) && isTRUE(fz2$k >= 0.6 - 1e-6) && isTRUE(fz2$effective >= 10.5) && isTRUE(fz2$canPan || fz2$w <= fz2$box + 1),
-    sprintf("off %.2f -> on %.2f (effective %.1f px)", fz1$k, fz2$k, fz2$effective))
+    sprintf("off %.2f -> on %.2f (smallest text %.1f px)", fz1$k, fz2$k, fz2$effective))
 set_vp(b, 1366, 768); js(b, "window.scrollTo({top: 0, behavior: 'instant'}); 1")
 chk("AT17", "no raw R error text on any visited tab (desktop)", !isTRUE(raw_err_text(b)) && !nzchar(visible_errors(b)), visible_errors(b))
 chk("AT17", "no browser console errors (desktop)", length(attr(b, "errs")$list) == 0, paste(attr(b, "errs")$list, collapse = " | "))
@@ -527,7 +550,7 @@ chk("V122", "phone m20: Split, Prune and Go are the same height (Prune label doe
 audit(m, "phone node menu (open)")
 vshot(m, "v12_phone_menu")
 cdp_click(m, ".menu-act[data-act='details']"); ui_wait_idle(m, 1.5)
-sh <- jsonlite::fromJSON(js(m, "(function(){ var d = document.getElementById('node-drawer'), r = d.getBoundingClientRect(); return JSON.stringify({open: d.classList.contains('open'), bottom: r.bottom, top: r.top, w: r.width, vw: window.innerWidth, vh: window.innerHeight}); })()"))
+sh <- json_val(m, "(function(){ var d = document.getElementById('node-drawer'); if (!d) return JSON.stringify({open: false, right: 0, left: 0, w: 0, vw: window.innerWidth, cw: document.documentElement.clientWidth, sel: '', cand: 0}); var r = d.getBoundingClientRect(); return JSON.stringify({open: d.classList.contains('open'), bottom: r.bottom, top: r.top, w: r.width, vw: window.innerWidth, vh: window.innerHeight}); })()")
 chk("V12", "phone: the node panel is a bottom sheet (full width, docked at the bottom, at most 70% of the screen)", isTRUE(sh$open) && abs(sh$bottom - sh$vh) < 2 && abs(sh$w - sh$vw) < 2 && sh$top >= 0.29 * sh$vh, sprintf("sheet %.0f-%.0f of %.0f", sh$top, sh$bottom, sh$vh))
 vshot(m, "v12_phone_sheet")
 js(m, "document.querySelector('.drawer-close').click(); 1"); Sys.sleep(0.5)
@@ -558,7 +581,7 @@ room2 <- jsj(m, "JSON.stringify((function(){ var box = document.querySelector('.
   return {ok: roomR >= 40 && roomB >= 60, roomR: roomR, roomB: roomB, boxW: x.b.width, boxH: x.b.height, nodeW: x.r.width, nodeH: x.r.height};
 })())")
 Sys.sleep(0.5)
-gr2 <- jsonlite::fromJSON(js(m, "(function(){ var r = document.querySelector('#node-2 .ndrag').getBoundingClientRect(); return JSON.stringify({x: r.left + r.width / 2, y: r.top + r.height / 2}); })()"))
+gr2 <- json_val(m, "(function(){ var r = document.querySelector('#node-2 .ndrag').getBoundingClientRect(); return JSON.stringify({x: r.left + r.width / 2, y: r.top + r.height / 2}); })()")
 q0 <- jsj(m, POS_JS); touch_drag(m, gr2$x, gr2$y, 40, 60); q1 <- jsj(m, POS_JS); brp <- jsj(m, BR_JS)
 chk("V122", "phone: dragging a node by its grip (touch) moves it; branches follow; no split, no menu", abs(q1$n2$x - q0$n2$x - 40) < 3 && abs(q1$n2$y - q0$n2$y - 60) < 3 && q1$splits == q0$splits && !isTRUE(q1$menu) && isTRUE(brp$ends),
     sprintf("moved (%.0f, %.0f); room (%.0f, %.0f) box %.0fx%.0f node %.0fx%.0f", q1$n2$x - q0$n2$x, q1$n2$y - q0$n2$y,
@@ -567,7 +590,7 @@ chk("V122", "phone: dragging a node by its grip (touch) moves it; branches follo
             if (is.null(room2$nodeW)) NA_real_ else room2$nodeW, if (is.null(room2$nodeH)) NA_real_ else room2$nodeH))
 js(m, "document.getElementById('btn_reset_layout').click(); 1"); Sys.sleep(0.5)
 js(m, "document.getElementById('node-1').scrollIntoView({block: 'center', inline: 'center'}); 1"); Sys.sleep(0.4)
-gr1 <- jsonlite::fromJSON(js(m, "(function(){ var r = document.querySelector('#node-1 .ndrag').getBoundingClientRect(); return JSON.stringify({x: r.left + r.width / 2, y: r.top + r.height / 2}); })()"))
+gr1 <- json_val(m, "(function(){ var r = document.querySelector('#node-1 .ndrag').getBoundingClientRect(); return JSON.stringify({x: r.left + r.width / 2, y: r.top + r.height / 2}); })()")
 touch_drag(m, gr1$x, gr1$y, 240, 30)
 CLAMP_JS <- "JSON.stringify((function(){ var box = document.querySelector('.tree-scroll').getBoundingClientRect(); var b = document.getElementById('node-1').getBoundingClientRect(); var pad = 5;
   var wide = b.width >= box.width - 2 * pad;

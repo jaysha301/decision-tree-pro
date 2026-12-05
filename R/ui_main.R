@@ -353,7 +353,7 @@ KNOWN_LIMITS <- c(
   "Bulk edits set Role to X, Validation or Ignore and any modeling type. Freq and Weight roles are not offered: the tree has no frequency or weight column yet. Y is changed on its own row, never in bulk; shift-click ranges need a keyboard (on a phone use Select all / Select none and taps).",
   "R Code: the script carries the app's own tree engine (about 100 functions) so it runs without the app and gives the same numbers; it is long by design (the engine block is folded on the page). For an uploaded file, set the file path at the top of the script; a built-in sample is downloaded from the public repository.",
   "Node menu: the custom cut point is dragged on a slider in the custom split dialog, not on the tree picture itself.",
-  "Small screens: very wide data tables (for example a 35-column preview) and large trees on a phone scroll inside their own box rather than the page; Fit tree shrinks a wide tree to the box width.",
+  "Small screens: very wide data tables (for example a 35-column preview) and large trees on a phone scroll inside their own box rather than the page; Fit tree shrinks a wide tree to the box width on a desktop, and on a phone only as far as a readable size (swipe sideways to see the rest).",
   "Accepted deviation: for a multi-class Y the profiler shows one row of cells per class.",
   "Many-level categories are tested cautiously: for a categorical predictor with many levels, LogWorth is strongly adjusted and can miss moderate real effects, so lump levels or use a custom split to test a grouping you expect.",
   "Hierarchical regression: main effects only (no interaction terms); an ordinal Y with 3+ classes uses multinomial steps (the order is not used); every step uses one common complete-case sample.",

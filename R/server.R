@@ -51,6 +51,10 @@ app_server <- function(input, output, session) {
                               src = NULL, dlog = list(), tlog = list(), bulk_undo = NULL, spec_rev = 0L, order_open = NULL, score_meta = NULL, tv_vars = NULL)
 
   notify_err <- function(e) shiny::showNotification(friendly_msg(e), type = "error", duration = 6)
+  toast_secs <- function(default) {
+    q <- tryCatch(shiny::parseQueryString(session$clientData$url_search %||% ""), error = function(e) list())
+    if (isTRUE(input$dtp_hold_toasts) || identical(q$holdToasts, "1")) NULL else default
+  }
 
   # ---------- data loading ----------
   load_df <- function(df, name, preset = NULL) {
@@ -122,7 +126,7 @@ app_server <- function(input, output, session) {
                sprintf("spec <- spec_bulk(spec, %s, %s, %s, y_var = %s)", rc_lit(cols), rc_lit(field), rc_lit(e$value), rc_lit(input$y_var)))
     } else rv$spec_rev <- rv$spec_rev + 1L
     shiny::showNotification(sprintf("%s set to %s for %d of %d selected column%s.%s", if (field == "type") "Assigned type" else "Role", e$value, length(ch), length(cols), if (length(cols) == 1) "" else "s",
-      if (length(sk)) sprintf(" Skipped %d (%s): %s.", length(sk), "Y or a constant column, or no modeling type", paste(utils::head(sk, 6), collapse = ", ")) else ""), type = if (length(sk)) "warning" else "message", id = "bulk_note", duration = 3)
+      if (length(sk)) sprintf(" Skipped %d (%s): %s.", length(sk), "Y or a constant column, or no modeling type", paste(utils::head(sk, 6), collapse = ", ")) else ""), type = if (length(sk)) "warning" else "message", id = "bulk_note", duration = toast_secs(3))
   })
   shiny::observeEvent(input$bulk_undo, {
     u <- rv$bulk_undo; if (is.null(u)) return()
@@ -131,7 +135,7 @@ app_server <- function(input, output, session) {
     rv$spec <- spec_restore(cur, as.list(a), as.list(r)); rv$bulk_undo <- NULL
     dlog_add(sprintf("Undo the last bulk edit (%d column%s back)", length(u$cols), if (length(u$cols) == 1) "" else "s"),
              sprintf("spec <- spec_restore(spec, assigned = %s, role = %s)", rc_lit(as.list(a)), rc_lit(as.list(r))))
-    shiny::showNotification(sprintf("Undone: %d column%s restored.", length(u$cols), if (length(u$cols) == 1) "" else "s"), type = "message", id = "bulk_note", duration = 3)
+    shiny::showNotification(sprintf("Undone: %d column%s restored.", length(u$cols), if (length(u$cols) == 1) "" else "s"), type = "message", id = "bulk_note", duration = toast_secs(3))
   })
   output$bulk_undo_ui <- shiny::renderUI({
     u <- rv$bulk_undo

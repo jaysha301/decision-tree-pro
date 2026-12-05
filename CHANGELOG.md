@@ -1,4 +1,16 @@
 # Changelog
+## 1.3.2 (2026-12-05)
+
+- On a desktop, Fit tree again shows the whole tree (the phone readability floor no longer applies at 1024 px and above). Fit recomputes from the current box on every click and on a debounced window resize, so shrinking the window (for example 1920 to 1024 or 1366) still fits the tree and fills the box. The box keeps its 8 px side padding, and a 13-node tree is not cut off.
+- On a phone, the readability floor uses the smallest node text (counts and rates as well as titles), so every number stays at least 11 px; you can still pan sideways.
+- Success toasts sit in a reserved status strip under the sticky top bar, released as soon as the toast is gone, so they never cover a form control, label, header, the navbar, a table or the Preview, at 1024, 1100, 1366, 1920 or 390 px. The phone top bar does not stay taller after the toast leaves.
+- The title and step bar is wrapped in a sticky top bar from page load (not only after the first toast).
+- Phone step-bar chevrons are at least 44 px and sit in a reserved gutter, so they no longer cover tab labels; the gutters are sized so more tabs stay in view.
+- The fitted tree box is tall enough for its padding, so a phone no longer gets a short vertical scrollbar.
+- When a phone tree is still wider than its box, a short hint reads "Swipe sideways to see more". The hint stays hidden when the tree already fits (including before Go).
+- The official phone Fit screenshot waits for a painted node, and a later empty capture will not replace a good frame.
+- The node menu and the details drawer sit above the top bar (they are no longer hidden behind it). The Custom-split modal and its backdrop sit above the drawer, so Apply split still works when the drawer is open.
+
 ## 1.3.1 (2026-12-04)
 - After a bulk Set type or Role, the selected checkboxes stay ticked and the count stays in step with them (the table redraw no longer leaves the boxes unchecked).
 - On a phone, Column roles names no longer break mid-word (break-word, with a wider Name column).

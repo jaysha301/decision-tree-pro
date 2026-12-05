@@ -2,6 +2,10 @@
 # By default all output goes to test_output/ (gitignored), so a run never dirties tracked files.
 # --update-docs writes docs/AT_RESULTS.md, docs/*.csv, docs/leak_check.log and screenshots/ for a release commit.
 upd <- "--update-docs" %in% commandArgs(TRUE)
+pt_now <- function() tryCatch(system("TZ=America/Los_Angeles date '+%Y-%m-%d %H:%M PT'", intern = TRUE)[1], error = function(e) format(Sys.time(), "%Y-%m-%d %H:%M"))
+head_sha <- tryCatch(system("git rev-parse HEAD", intern = TRUE, ignore.stderr = TRUE)[1], error = function(e) "unknown")
+load_avg <- tryCatch(system("cut -d' ' -f1-3 /proc/loadavg", intern = TRUE)[1], error = function(e) "")
+cat(sprintf("HEAD=%s\nSTART=%s\nLOAD=%s\n", head_sha, pt_now(), load_avg)); flush.console()
 OUT <- if (upd) "docs" else "test_output"; dir.create(OUT, showWarnings = FALSE)
 Sys.setenv(DTP_TEST_OUT = OUT, DTP_SHOT_DIR = if (upd) "screenshots" else "test_output/screenshots", LEAK_LOG = file.path(OUT, "leak_check.log"))
 # Remove old result files first, so a script that stops early can never be counted with stale results.
@@ -18,10 +22,10 @@ title <- c(AT0 = "Test scripts complete", AT1 = "Any-Y routing", AT2 = "Type ove
   AT26 = "Bulk variable edits (v1.3)", AT27 = "R Code tab and reproduction by Rscript (v1.3)", AT28 = "Ordinal order inside Column roles (v1.3)", AT29 = "Light visual redesign and step navigation (v1.3)", AT34 = "Larger step tabs with local icons (v1.3.1)")
 partial <- c(AT17 = "Lighthouse accessibility score not measured on the box.",
   AT18 = "Not run on a clean R 4.0.x install (box has R 4.5); syntax/package checks and tests 1/11/13 pass on the single file.",
-  AT19 = "Local leak check on the tree and history; v1.3 is not pushed (push waits for QA sign-off and the owner).")
+  AT19 = "Local leak check on the tree and history; v1.3.2 is not pushed (push waits for QA sign-off and the owner).")
 at_notes <- c(AT14 = "Server recompute is checked at 500 ms or less; browser round trip is checked at 1 s or less.")
-pending <- c(AT20 = "v1.3.0 signed off and published at 8ca8445; v1.3.1 waits for QA review.", AT21 = "v1.3.0 published; v1.3.1 push, tag and deploy wait for QA sign-off.")
-lines <- c("# Acceptance test results (Decision Tree Pro v1.3.1)", "", paste0("Generated ", format(Sys.time(), "%Y-%m-%d %H:%M %Z"), " by tests/run_all.R."), "",
+pending <- c(AT20 = "v1.3.1 signed off and published at 7bfc76a; v1.3.2 waits for QA review.", AT21 = "v1.3.1 published; v1.3.2 push, tag and deploy wait for QA sign-off.")
+lines <- c("# Acceptance test results (Decision Tree Pro v1.3.2)", "", paste0("Generated ", format(Sys.time(), "%Y-%m-%d %H:%M %Z"), " by tests/run_all.R."), "",
   "| AT | Test | Status | Checks passed | Notes |", "|---|---|---|---|---|")
 for (a in names(title)) {
   r <- res[res$at == a, ]
@@ -34,4 +38,6 @@ lines <- c(lines, "", "## All checks", "", "| AT | Check | Result | Detail |", "
 writeLines(lines, file.path(OUT, "AT_RESULTS.md"))
 nfail <- sum(!res$pass)
 cat(sprintf("\nTOTAL: %d checks, %d pass, %d fail. Leak check: %s\n", nrow(res), sum(res$pass), nfail, if (lk_pass) "PASS" else "FAIL"))
-if (nfail > 0L || !isTRUE(lk_pass)) quit(status = 1)
+exit <- if (nfail > 0L || !isTRUE(lk_pass)) 1L else 0L
+cat(sprintf("EXIT:%s\nEND=%s\n", exit, pt_now())); flush.console()
+if (exit) quit(status = exit)

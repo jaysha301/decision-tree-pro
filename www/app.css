@@ -109,7 +109,7 @@ table.dataTable thead th { color: var(--ink); }
 /* v1.2 node menu, drawer / bottom sheet, custom split */
 .menu-hint { color: #5F6368; font-size: .85rem; margin: 4px 0 8px; }
 .nbox { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
-.node-menu { display: none; position: fixed; z-index: 1060; background: #FFFFFF; border: 1px solid #C9CED6; border-top: 3px solid #1F3A5F; border-radius: 8px;
+.node-menu { display: none; position: fixed; z-index: 2100; background: #FFFFFF; border: 1px solid #C9CED6; border-top: 3px solid #1F3A5F; border-radius: 8px;
   box-shadow: 0 8px 24px rgba(0,0,0,.18); padding: 10px 12px; overflow: auto; max-width: calc(100vw - 16px); }
 .node-menu.open { display: block; }
 .menu-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
@@ -134,7 +134,7 @@ table.menu-cands { width: 100%; border-collapse: collapse; font-size: .82rem; }
 .svg-ico { vertical-align: -2px; }
 .manual-tag { font-size: .7rem; color: #1F3A5F; border: 1px solid #1F3A5F; border-radius: 3px; padding: 0 3px; margin-left: 4px; }
 .lockico { color: #1F3A5F; }
-.node-drawer { position: fixed; z-index: 1040; right: 0; top: 56px; bottom: 0; width: 400px; max-width: 100vw; background: #F5F6F8; border-left: 1px solid #C9CED6;
+.node-drawer { position: fixed; z-index: 2050; right: 0; top: 56px; bottom: 0; width: 400px; max-width: 100vw; background: #F5F6F8; border-left: 1px solid #C9CED6;
   box-shadow: -4px 0 16px rgba(0,0,0,.08); transform: translateX(105%); transition: transform .2s ease; overflow-y: auto; }
 .node-drawer.open { transform: none; }
 .drawer-head { position: sticky; top: 0; background: #FFFFFF; border-bottom: 1px solid #C9CED6; display: flex; align-items: center; gap: 8px; padding: 8px 12px; z-index: 2; }
@@ -211,6 +211,9 @@ body.node-dragging, body.node-dragging .nbox { cursor: grabbing; }
 .modal-dialog { max-width: min(900px, calc(100vw - 16px)); }
 .modal-content { max-height: calc(100vh - 2rem); }
 .modal-body { overflow-y: auto; min-height: 0; }
+/* Sit above the node drawer (2050) so Apply split stays clickable when the drawer is open. */
+.modal { z-index: 2200 !important; }
+.modal-backdrop { z-index: 2190 !important; }
 .node-drawer #cand_table td { white-space: normal; overflow-wrap: break-word; }
 .tree-scroll { max-width: 100%; }
 .tree-root.fit { transform-origin: 0 0; }
@@ -424,17 +427,21 @@ table.dataTable.display tbody tr.odd > .sorting_1, table.dataTable tbody tr > td
   .step-num { display: none; }
   .step .lbl-full { display: none; } .step .lbl-short { display: inline; }
   .navbar .navbar-brand { padding: 8px 0 2px; }
-  /* Stronger edge fade + tappable chevrons so it is clear there are more steps. */
-  .navbar .navbar-nav.step-more-right { -webkit-mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 36px), transparent 100%); mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 36px), transparent 100%); }
-  .navbar .navbar-nav.step-more-left { -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 36px, #000 100%); mask-image: linear-gradient(90deg, transparent 0, #000 36px, #000 100%); }
-  .navbar .navbar-nav.step-more-left.step-more-right { -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 28px, #000 calc(100% - 36px), transparent 100%); mask-image: linear-gradient(90deg, transparent 0, #000 28px, #000 calc(100% - 36px), transparent 100%); }
-  .step-more-hint { display: flex; position: absolute; z-index: 4; top: auto; bottom: 14px; width: 28px; height: 28px; padding: 0;
+  /* Shrink the tab row so a 44 px gutter stays free for the chevrons (ul padding would only appear at the ends of the scroll). */
+  .navbar .navbar-nav.step-more-right { flex: 0 0 calc(100% - 48px) !important; width: calc(100% - 48px) !important; max-width: calc(100% - 48px) !important; margin-right: 48px; padding-right: 0;
+    -webkit-mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 16px), transparent 100%); mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 16px), transparent 100%); }
+  .navbar .navbar-nav.step-more-left { flex: 0 0 calc(100% - 48px) !important; width: calc(100% - 48px) !important; max-width: calc(100% - 48px) !important; margin-left: 48px; padding-left: 0;
+    -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 16px, #000 100%); mask-image: linear-gradient(90deg, transparent 0, #000 16px, #000 100%); }
+  .navbar .navbar-nav.step-more-left.step-more-right { flex: 0 0 calc(100% - 96px) !important; width: calc(100% - 96px) !important; max-width: calc(100% - 96px) !important; margin-left: 48px; margin-right: 48px; padding-left: 0; padding-right: 0;
+    -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 16px, #000 calc(100% - 16px), transparent 100%); mask-image: linear-gradient(90deg, transparent 0, #000 16px, #000 calc(100% - 16px), transparent 100%); }
+  .step-more-hint { display: flex; position: absolute; z-index: 4; top: auto; bottom: 4px; width: 44px; height: 44px;
+    min-width: 44px; min-height: 44px; padding: 0;
     align-items: center; justify-content: center; border: 0; border-radius: 999px; background: #1F3A5F; color: #FFFFFF;
     box-shadow: 0 2px 8px rgba(16,24,40,.28); }
   .step-more-hint[hidden] { display: none !important; }
-  .step-more-hint.right { right: 6px; }
-  .step-more-hint.left { left: 6px; }
-  .step-more-hint svg { width: 14px; height: 14px; display: block; }
+  .step-more-hint.right { right: 2px; }
+  .step-more-hint.left { left: 2px; }
+  .step-more-hint svg { width: 16px; height: 16px; display: block; }
   .tab-content > .tab-pane { padding: 8px 8px 24px; }
   .badge-row { padding: 10px 8px 0; }
   .sp-track { width: 90px; }
@@ -454,18 +461,41 @@ table.dataTable.display tbody tr.odd > .sorting_1, table.dataTable tbody tr > td
   .spec-table .col-name { min-width: 16rem; max-width: none; overflow-wrap: break-word; word-break: normal; hyphens: manual; line-height: 1.25; }
   .spec-table td select.spec-sel[data-field="role"] { min-width: 84px; }
 }
-/* v1.3.1: park toasts in the top-right corner so they do not cover the Column roles table or the Preview. */
+/* Phone: a short hint when the fitted tree is still wider than its box. */
+.tree-pan-hint { display: none; margin: 0 0 8px; padding: 7px 12px; font-size: 13px; font-weight: 600; color: var(--navy);
+  background: #EEF2F7; border: 1px solid var(--line); border-radius: 8px; text-align: center; }
+.tree-pan-hint.show { display: block; }
+@media (min-width: 768px) { .tree-pan-hint { display: none !important; } }
+
+/* Sticky title + step tabs, with a reserved slot so toasts do not cover the page. */
+#dtp-top { position: sticky; top: 0; z-index: 1030; background: #FFFFFF; isolation: isolate; }
+#dtp-toast-slot { height: 0; overflow: hidden; background: #FFFFFF; }
+#dtp-toast-slot.dtp-open { height: auto; overflow: visible; padding: 8px 16px 10px; }
+#dtp-toast-rail { display: none; }
+.navbar { position: relative; z-index: auto; }
+
+/* v1.3.2: toasts sit in a reserved status strip under the sticky top bar, released when they go. */
 #shiny-notification-panel {
   position: fixed !important;
-  top: 12px !important;
-  right: 16px !important;
-  bottom: auto !important;
-  left: auto !important;
+  top: auto !important;
+  right: auto !important;
+  bottom: 12px !important;
+  left: 50% !important;
+  transform: translateX(-50%);
   width: auto !important;
   height: auto !important;
   max-width: min(360px, calc(100vw - 24px));
   max-height: 40vh;
-  z-index: 1080;
+  z-index: 4000 !important;
+}
+#shiny-notification-panel.dtp-in-slot {
+  position: relative !important;
+  left: auto !important;
+  right: auto !important;
+  top: auto !important;
+  bottom: auto !important;
+  transform: none !important;
+  margin: 0 auto;
 }
 #shiny-notification-panel .shiny-notification {
   margin: 0;

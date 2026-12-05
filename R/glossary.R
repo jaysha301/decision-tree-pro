@@ -140,7 +140,7 @@ focus_class|Focus class|Tree|The outcome class to watch: its Count and Rate are 
 branch_width|Branch width = n|Tree|Each branch line is drawn wider when more Training rows go down it, like column widths in the mosaic. Hover a branch to see its n.
 drag_node|Drag a node|Tree|Drag a node (on a phone, drag this grip) to move it and the nodes below it; the branch lines follow. It only changes the picture, never the tree. Reset layout puts every node back.
 resize_menu|Resize the menu|Tree|Drag this corner to make the node menu larger or smaller. Drag the menu header to move it.
-fit_tree|Fit tree|Tree|Shrink the tree picture so the whole tree fits the width of the screen (it turns on by itself when a small shrink is enough). Press again for full size, where a wide tree scrolls inside its box.
+fit_tree|Fit tree|Tree|On a desktop this shrinks the tree so the whole picture fits the width of the box. On a phone it shrinks only as far as a readable size (every number and label stays at least 11 px) and you can swipe sideways to see the rest. Press again for full size.
 reset_layout|Reset layout|Tree|Put every node you dragged back in its automatic place. The tree itself does not change.
 manual_split|Manual split|Tree|A split you chose yourself: from the node menu, a custom split or Split Best on a selected node. It is tagged manual. Go keeps it fixed, with the path to it, and still grows below it. Prune it to let Go choose again.
 logworth_unadj|Unadjusted LogWorth|Tree|LogWorth of this exact split, with no allowance for searching: right when you chose the cut or groups in advance.
