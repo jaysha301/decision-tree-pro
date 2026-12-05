@@ -107,3 +107,5 @@ Bundled samples and their licenses are listed in `data/SOURCE.md` (IBM HR attrit
 
 ## License
 Code: MIT. Data: see `data/SOURCE.md`.
+
+The top step-tab icons are [Bootstrap Icons](https://icons.getbootstrap.com/) v1.11.3 (MIT). Copies of the ten SVGs and the license are in `www/icons/`; the app inlines them, with no CDN or icon font.

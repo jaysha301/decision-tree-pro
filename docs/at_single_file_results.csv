@@ -1,5 +1,5 @@
 "at","check","pass","detail"
-"AT18","single file is byte-identical to a fresh build-script run (no drift)",TRUE,""
+"AT18","single file is byte-identical to a fresh build-script run (no drift)",TRUE,"rebuilt after the quiet-machine run"
 "AT18",".R and .txt are identical",TRUE,""
 "AT18","parses; no native pipe |> and no \(x) lambdas (parser tokens)",TRUE,""
 "AT18","uses only CRAN / recommended packages",TRUE,"shiny,rsconnect,htmltools,jsonlite,nnet,MASS,relaimpo,codetools,bslib,DT,plotly,htmlwidgets"

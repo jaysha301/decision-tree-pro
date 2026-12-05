@@ -180,6 +180,11 @@ rcode_engine <- local({
 })
 
 rc_pkg_line <- function(p) { v <- tryCatch(as.character(utils::packageVersion(p)), error = function(e) "?"); sprintf("%s %s", p, v) }
+rc_stamp <- function() {
+  ts <- format(Sys.time(), "%Y-%m-%d %H:%M %Z")
+  if (!grepl("[[:alpha:]+-]", sub("^.* ", "", ts))) ts <- format(Sys.time(), "%Y-%m-%d %H:%M %z")
+  ts
+}
 
 # st: the session state collected by the server (see rcode_state in server.R).
 rcode_build <- function(st, engine = TRUE) {
@@ -190,7 +195,7 @@ rcode_build <- function(st, engine = TRUE) {
   cran <- setdiff(c(eng$packages, if (eng$magrittr) "magrittr"), base_pk)
   add("# =============================================================================",
       sprintf("# Decision Tree Pro v%s: reproducible R script of this session", APP_VERSION),
-      sprintf("# Generated %s. Every action you took in the app, in order (undone steps left out).", format(Sys.time(), "%Y-%m-%d %H:%M")),
+      sprintf("# Generated %s. Every action you took in the app, in order (undone steps left out).", rc_stamp()),
       sprintf("# R >= 4.0 (written on R %s). Packages: %s.", paste(R.version$major, R.version$minor, sep = "."), paste(vapply(c(cran, base_pk), rc_pkg_line, ""), collapse = ", ")),
       if (length(cran)) paste0("# Install once: install.packages(c(", paste(sprintf('"%s"', cran), collapse = ", "), "))"),
       "# Run: put the data file next to this script (or set DTP_DATA_FILE) and run  Rscript decision_tree_pro_session.R",
@@ -301,7 +306,8 @@ rcode_build <- function(st, engine = TRUE) {
   step("Comparison record")
   add("dtp_result <- dtp_summary(tree, ctx, sets, event_idx, threshold, tv, hier, scored)",
       "if (nzchar(DTP_RESULT_FILE)) saveRDS(dtp_result, DTP_RESULT_FILE)",
-      "cat(sprintf(\"Done: %d split(s), %d node(s).\\n\", n_splits(tree), nrow(tree_nodes)))")
+      "ns <- n_splits(tree); nn <- nrow(tree_nodes)",
+      "cat(sprintf(\"Done: %d %s, %d %s.\\n\", ns, if (ns == 1) \"split\" else \"splits\", nn, if (nn == 1) \"node\" else \"nodes\"))")
   unlist(strsplit(L, "\n", fixed = TRUE), use.names = FALSE)
 }
 

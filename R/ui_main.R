@@ -15,10 +15,34 @@ asset_tags <- function() {
   else htmltools::tagList(htmltools::tags$link(rel = "stylesheet", href = "app.css"), htmltools::tags$script(src = "app.js"))
 }
 
-# Step navigation title: a numbered circle, the label and a tick once the step is done (set by app.js).
-step_title <- function(n, label, short = label) htmltools::tags$span(class = "step", `data-step` = n,
-  htmltools::tags$span(class = "step-num", `aria-hidden` = "true", n), htmltools::tags$span(class = "step-label", htmltools::tags$span(class = "lbl-full", label), htmltools::tags$span(class = "lbl-short", short)),
-  htmltools::tags$span(class = "step-check", `aria-hidden` = "true", htmltools::HTML('<svg viewBox="0 0 12 12" width="10" height="10"><path d="M2.5 6.3l2.3 2.3 4.7-5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>')))
+# Step-bar icons are Bootstrap Icons v1.11.3 (MIT). Bundled source and the license are in www/icons/.
+# They are inlined here so the single-file build does not need that folder at run time.
+STEP_ICONS <- list(
+  "table" = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\" fill=\"currentColor\" class=\"step-icon-svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M0 2a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2zm15 2h-4v3h4zm0 4h-4v3h4zm0 4h-4v3h3a1 1 0 0 0 1-1zm-5 3v-3H6v3zm-5 0v-3H1v2a1 1 0 0 0 1 1zm-4-4h4V8H1zm0-4h4V4H1zm5-3v3h4V4zm4 4H6v3h4z\"/></svg>",
+  "layout-split" = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\" fill=\"currentColor\" class=\"step-icon-svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M0 3a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2zm8.5-1v12H14a1 1 0 0 0 1-1V3a1 1 0 0 0-1-1zm-1 0H2a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h5.5z\"/></svg>",
+  "diagram-3" = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\" fill=\"currentColor\" class=\"step-icon-svg\" aria-hidden=\"true\" focusable=\"false\"><path fill-rule=\"evenodd\" d=\"M6 3.5A1.5 1.5 0 0 1 7.5 2h1A1.5 1.5 0 0 1 10 3.5v1A1.5 1.5 0 0 1 8.5 6v1H14a.5.5 0 0 1 .5.5v1a.5.5 0 0 1-1 0V8h-5v.5a.5.5 0 0 1-1 0V8h-5v.5a.5.5 0 0 1-1 0v-1A.5.5 0 0 1 2 7h5.5V6A1.5 1.5 0 0 1 6 4.5zM8.5 5a.5.5 0 0 0 .5-.5v-1a.5.5 0 0 0-.5-.5h-1a.5.5 0 0 0-.5.5v1a.5.5 0 0 0 .5.5zM0 11.5A1.5 1.5 0 0 1 1.5 10h1A1.5 1.5 0 0 1 4 11.5v1A1.5 1.5 0 0 1 2.5 14h-1A1.5 1.5 0 0 1 0 12.5zm1.5-.5a.5.5 0 0 0-.5.5v1a.5.5 0 0 0 .5.5h1a.5.5 0 0 0 .5-.5v-1a.5.5 0 0 0-.5-.5zm4.5.5A1.5 1.5 0 0 1 7.5 10h1a1.5 1.5 0 0 1 1.5 1.5v1A1.5 1.5 0 0 1 8.5 14h-1A1.5 1.5 0 0 1 6 12.5zm1.5-.5a.5.5 0 0 0-.5.5v1a.5.5 0 0 0 .5.5h1a.5.5 0 0 0 .5-.5v-1a.5.5 0 0 0-.5-.5zm4.5.5a1.5 1.5 0 0 1 1.5-1.5h1a1.5 1.5 0 0 1 1.5 1.5v1a1.5 1.5 0 0 1-1.5 1.5h-1a1.5 1.5 0 0 1-1.5-1.5zm1.5-.5a.5.5 0 0 0-.5.5v1a.5.5 0 0 0 .5.5h1a.5.5 0 0 0 .5-.5v-1a.5.5 0 0 0-.5-.5z\"/></svg>",
+  "graph-up" = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\" fill=\"currentColor\" class=\"step-icon-svg\" aria-hidden=\"true\" focusable=\"false\"><path fill-rule=\"evenodd\" d=\"M0 0h1v15h15v1H0zm14.817 3.113a.5.5 0 0 1 .07.704l-4.5 5.5a.5.5 0 0 1-.74.037L7.06 6.767l-3.656 5.027a.5.5 0 0 1-.808-.588l4-5.5a.5.5 0 0 1 .758-.06l2.609 2.61 4.15-5.073a.5.5 0 0 1 .704-.07\"/></svg>",
+  "bullseye" = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\" fill=\"currentColor\" class=\"step-icon-svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14m0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16\"/><path d=\"M8 13A5 5 0 1 1 8 3a5 5 0 0 1 0 10m0 1A6 6 0 1 0 8 2a6 6 0 0 0 0 12\"/><path d=\"M8 11a3 3 0 1 1 0-6 3 3 0 0 1 0 6m0 1a4 4 0 1 0 0-8 4 4 0 0 0 0 8\"/><path d=\"M9.5 8a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0\"/></svg>",
+  "bar-chart" = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\" fill=\"currentColor\" class=\"step-icon-svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M4 11H2v3h2zm5-4H7v7h2zm5-5v12h-2V2zm-2-1a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h2a1 1 0 0 0 1-1V2a1 1 0 0 0-1-1zM6 7a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1zm-5 4a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1z\"/></svg>",
+  "layers" = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\" fill=\"currentColor\" class=\"step-icon-svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M8.235 1.559a.5.5 0 0 0-.47 0l-7.5 4a.5.5 0 0 0 0 .882L3.188 8 .264 9.559a.5.5 0 0 0 0 .882l7.5 4a.5.5 0 0 0 .47 0l7.5-4a.5.5 0 0 0 0-.882L12.813 8l2.922-1.559a.5.5 0 0 0 0-.882zm3.515 7.008L14.438 10 8 13.433 1.562 10 4.25 8.567l3.515 1.874a.5.5 0 0 0 .47 0zM8 9.433 1.562 6 8 2.567 14.438 6z\"/></svg>",
+  "search" = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\" fill=\"currentColor\" class=\"step-icon-svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M11.742 10.344a6.5 6.5 0 1 0-1.397 1.398h-.001q.044.06.098.115l3.85 3.85a1 1 0 0 0 1.415-1.414l-3.85-3.85a1 1 0 0 0-.115-.1zM12 6.5a5.5 5.5 0 1 1-11 0 5.5 5.5 0 0 1 11 0\"/></svg>",
+  "code-slash" = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\" fill=\"currentColor\" class=\"step-icon-svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M10.478 1.647a.5.5 0 1 0-.956-.294l-4 13a.5.5 0 0 0 .956.294zM4.854 4.146a.5.5 0 0 1 0 .708L1.707 8l3.147 3.146a.5.5 0 0 1-.708.708l-3.5-3.5a.5.5 0 0 1 0-.708l3.5-3.5a.5.5 0 0 1 .708 0m6.292 0a.5.5 0 0 0 0 .708L14.293 8l-3.147 3.146a.5.5 0 0 0 .708.708l3.5-3.5a.5.5 0 0 0 0-.708l-3.5-3.5a.5.5 0 0 0-.708 0\"/></svg>",
+  "question-circle" = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\" fill=\"currentColor\" class=\"step-icon-svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14m0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16\"/><path d=\"M5.255 5.786a.237.237 0 0 0 .241.247h.825c.138 0 .248-.113.266-.25.09-.656.54-1.134 1.342-1.134.686 0 1.314.343 1.314 1.168 0 .635-.374.927-.965 1.371-.673.489-1.206 1.06-1.168 1.987l.003.217a.25.25 0 0 0 .25.246h.811a.25.25 0 0 0 .25-.25v-.105c0-.718.273-.927 1.01-1.486.609-.463 1.244-.977 1.244-2.056 0-1.511-1.276-2.241-2.673-2.241-1.267 0-2.655.59-2.75 2.286m1.557 5.763c0 .533.425.927 1.01.927.609 0 1.028-.394 1.028-.927 0-.552-.42-.94-1.029-.94-.584 0-1.009.388-1.009.94\"/></svg>"
+)
+step_icon_html <- function(name) {
+  svg <- STEP_ICONS[[name]]
+  if (is.null(svg)) stop("Unknown step icon: ", name)
+  htmltools::HTML(svg)
+}
+# Step navigation title: icon, numbered label and a tick once the step is done (set by app.js).
+step_title <- function(n, label, short = label, icon, gloss_key) htmltools::tags$span(
+  class = "step gtip", `data-step` = n, `data-icon` = icon, `data-gloss` = gloss_key, `data-bs-title` = gloss(gloss_key),
+  htmltools::tags$span(class = "step-icon", `aria-hidden` = "true",
+    step_icon_html(icon),
+    htmltools::tags$span(class = "step-check", `aria-hidden` = "true", htmltools::HTML('<svg viewBox="0 0 12 12" width="10" height="10"><path d="M2.5 6.3l2.3 2.3 4.7-5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>'))),
+  htmltools::tags$span(class = "step-meta",
+    htmltools::tags$span(class = "step-num", `aria-hidden` = "true", n),
+    htmltools::tags$span(class = "step-label", htmltools::tags$span(class = "lbl-full", label), htmltools::tags$span(class = "lbl-short", short))))
 
 bulk_bar <- function() {
   sel <- function(cls, key, label, choices) htmltools::tags$select(class = paste("form-select form-select-sm gtip", cls), `data-gloss` = key, `data-bs-title` = gloss(key), `aria-label` = label,
@@ -35,7 +59,7 @@ bulk_bar <- function() {
 }
 
 tab_data <- function() {
-  bslib::nav_panel(step_title(1, "Data"), value = "data",
+  bslib::nav_panel(step_title(1, "Data", icon = "table", gloss_key = "tab_data"), value = "data",
     bslib::layout_columns(col_widths = c(4, 8),
       htmltools::tags$div(
         gcard("Load data", "upload",
@@ -55,7 +79,7 @@ tab_data <- function() {
 }
 
 tab_partition <- function() {
-  bslib::nav_panel(step_title(2, "Partition"), value = "partition",
+  bslib::nav_panel(step_title(2, "Partition", icon = "layout-split", gloss_key = "tab_partition"), value = "partition",
     bslib::layout_columns(col_widths = c(4, 8),
       gcard("Partition settings", "partition",
         tinput(shiny::radioButtons("part_mode", lab("Method", "partition_mode"), c("Random split" = "random", "Use a column in my file" = "column", "No partition (in-sample only)" = "off")), "partition_mode"),
@@ -83,7 +107,7 @@ tab_partition <- function() {
 }
 
 tab_tree <- function() {
-  bslib::nav_panel(step_title(3, "Tree"), value = "tree",
+  bslib::nav_panel(step_title(3, "Tree", icon = "diagram-3", gloss_key = "tab_tree"), value = "tree",
     bslib::layout_sidebar(
       sidebar = bslib::sidebar(width = 300, open = "desktop", title = "Tree settings",
         tinput(shiny::selectInput("criterion", lab("Split criterion", "criterion"), c("LogWorth" = "logworth")), "criterion"),
@@ -127,7 +151,7 @@ tab_tree <- function() {
 }
 
 tab_report <- function() {
-  bslib::nav_panel(step_title(4, "Model report", "Report"), value = "report",
+  bslib::nav_panel(step_title(4, "Model report", "Report", icon = "graph-up", gloss_key = "tab_report"), value = "report",
     shiny::uiOutput("summary_card"),
     bslib::layout_columns(col_widths = c(6, 6),
       gcard("Fit by set (in-sample next to held-out)", "metric", DT::DTOutput("metrics_table")),
@@ -145,7 +169,7 @@ tab_report <- function() {
 }
 
 tab_score <- function() {
-  bslib::nav_panel(step_title(5, "Score"), value = "score",
+  bslib::nav_panel(step_title(5, "Score", icon = "bullseye", gloss_key = "tab_score"), value = "score",
     bslib::layout_columns(col_widths = c(4, 8),
       gcard("Score a new file", "score_upload",
         tinput(shiny::fileInput("score_file", lab("Upload rows to score", "score_upload"), accept = c(".csv", ".txt"), buttonLabel = "Upload CSV"), "score_upload"),
@@ -159,7 +183,7 @@ tab_score <- function() {
 }
 
 tab_model <- function() {
-  bslib::nav_panel(step_title(6, "Tree-variables model", "Model"), value = "model",
+  bslib::nav_panel(step_title(6, "Tree-variables model", "Model", icon = "bar-chart", gloss_key = "tab_model"), value = "model",
     bslib::layout_columns(col_widths = c(3, 9),
       gcard("Model variables", "tv_vars",
         tinput(shiny::checkboxGroupInput("tv_vars", lab("Variables (default: the tree's split variables)", "tv_vars"), choices = NULL), "tv_vars"),
@@ -191,7 +215,7 @@ tab_model <- function() {
 }
 
 tab_hier <- function() {
-  bslib::nav_panel(step_title(7, "Hierarchical", "Blocks"), value = "hier",
+  bslib::nav_panel(step_title(7, "Hierarchical", "Hier", icon = "layers", gloss_key = "tab_hier"), value = "hier",
     htmltools::tags$div(class = "full-data-label", shiny::uiOutput("hier_n_label", inline = TRUE)),
     bslib::layout_columns(col_widths = c(4, 8),
       gcard("Blocks", "hier_blocks",
@@ -210,7 +234,7 @@ tab_hier <- function() {
 }
 
 tab_eda <- function() {
-  bslib::nav_panel(step_title(8, "Explore data", "Explore"), value = "eda",
+  bslib::nav_panel(step_title(8, "Explore data", "Explore", icon = "search", gloss_key = "tab_eda"), value = "eda",
     htmltools::tags$div(class = "full-data-label", shiny::uiOutput("eda_n_label", inline = TRUE)),
     bslib::layout_columns(col_widths = c(4, 8),
       gcard("Variables and filter", "eda_vars",
@@ -240,7 +264,7 @@ tab_eda <- function() {
 }
 
 tab_rcode <- function() {
-  bslib::nav_panel(step_title(9, "R Code", "Code"), value = "rcode",
+  bslib::nav_panel(step_title(9, "R Code", "Code", icon = "code-slash", gloss_key = "tab_rcode"), value = "rcode",
     htmltools::tags$div(class = "rc-head card gcard", `data-gloss` = "rcode_tab",
       htmltools::tags$div(class = "card-body rc-head-body",
         htmltools::tags$div(class = "rc-title", htmltools::tags$h3("Reproducible R script ", info("rcode_tab")),
@@ -255,7 +279,7 @@ tab_rcode <- function() {
 }
 
 tab_help <- function() {
-  bslib::nav_panel(step_title(10, "Help"), value = "help",
+  bslib::nav_panel(step_title(10, "Help", icon = "question-circle", gloss_key = "tab_help"), value = "help",
     htmltools::tags$div(class = "help-wrap",
       htmltools::tags$h3("Decision Tree Pro ", htmltools::tags$small(paste0("v", APP_VERSION))),
       htmltools::tags$p("Grow JMP-style classification and regression trees on any CSV, check them honestly on held-out rows, score new files, and see the tree's variables in a regression with relative weights and a prediction profiler."),

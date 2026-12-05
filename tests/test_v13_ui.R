@@ -70,6 +70,7 @@ chk("AT29", "UI: progress advances as steps are finished (ticks on finished step
 cols <- js(b, cols_js); cols <- unlist(cols)
 chk("AT26", "UI: every Column roles row has a checkbox", length(cols) > 30 && as.integer(js(b, "document.querySelectorAll('#spec-table tbody tr.spec-row .row-check').length")) == length(cols), paste(length(cols), "rows"))
 chk("AT26", "UI: with nothing selected the bulk buttons are disabled and the count reads 0", sel_count(b) == 0 && isTRUE(js(b, "Array.from(document.querySelectorAll('.bulk-go')).every(function(x){ return x.disabled; })")))
+chk("AT26", "UI: Undo bulk edit is hidden until there is something to undo", isTRUE(js(b, "!document.getElementById('bulk_undo_btn') || document.getElementById('bulk_undo_btn').offsetParent === null")))
 r1 <- cols[2]; r2 <- cols[4]; r3 <- cols[9]
 mclick(b, sprintf(".row-check[data-col='%s']", r1)); mclick(b, sprintf(".row-check[data-col='%s']", r2))
 chk("AT26", "UI: clicking row checkboxes selects them and the count shows 2", sel_count(b) == 2 && identical(checked(b), paste(c(r1, r2), collapse = ",")), checked(b))
@@ -88,11 +89,35 @@ for (c1 in tgt) mclick(b, sprintf(".row-check[data-col='%s']", c1))
 vshot(b, "v13_desktop_bulk_selected")
 invisible(js(b, "var s = document.querySelector('.bulk-type'); s.value = 'Nominal'; s.dispatchEvent(new Event('change', {bubbles: true})); 1")); mclick(b, "#bulk_type_btn"); ui_wait_idle(b, 1.5)
 after <- vapply(tgt, function(c) type_of(b, c), "")
-chk("AT26", "UI: the bulk bar sets the Assigned type of every selected row at once (3 rows -> Nominal), and the selection survives the table refresh", all(after == "Nominal") && sel_count(b) == 3, paste(before, "->", after, collapse = "; "))
+chk("AT26", "UI: the bulk bar sets the Assigned type of every selected row at once (3 rows -> Nominal), and the selection survives the table refresh", all(after == "Nominal") && sel_count(b) == 3 && identical(checked(b), paste(tgt, collapse = ",")), paste(paste(before, collapse = ","), "->", paste(after, collapse = ","), "; checked:", checked(b), "; count", sel_count(b)))
+chk("AT26", "UI: after the bulk Set type, each of the three selected checkboxes is still checked()", {
+  boxes <- js(b, "Array.from(document.querySelectorAll('#spec-table tbody .row-check')).filter(function(c){ return c.checked; }).map(function(c){ return c.dataset.col; })")
+  identical(sort(unlist(boxes)), sort(tgt)) && sel_count(b) == 3
+}, checked(b))
 chk("AT26", "UI: an Undo last bulk change button appears", isTRUE(js(b, "!!document.getElementById('bulk_undo_btn') && document.getElementById('bulk_undo_btn').offsetParent !== null")))
+# tooltips below the bulk bar, toast in the bottom-right corner
+p_tip <- pt(b, "#bulk_type_btn")
+b$Input$dispatchMouseEvent(type = "mouseMoved", x = p_tip$x, y = p_tip$y)
+Sys.sleep(0.7)
+tip <- jsj(b, "JSON.stringify((function(){ var btn = document.getElementById('bulk_type_btn'), tip = document.querySelector('body > .tooltip');
+  if (!btn || !tip || getComputedStyle(tip).display === 'none' || tip.offsetParent === null) return {shown: false};
+  var a = btn.getBoundingClientRect(), t = tip.getBoundingClientRect();
+  var overlap = !(t.right <= a.left + 1 || t.left >= a.right - 1 || t.bottom <= a.top + 1 || t.top >= a.bottom - 1);
+  return {shown: true, overlap: overlap, tipTop: t.top, btnTop: a.top, place: tip.getAttribute('data-popper-placement') || ''}; })())")
+toast <- jsj(b, "JSON.stringify((function(){ var p = document.getElementById('shiny-notification-panel'); if (!p) return {present: false, ok: true};
+  var r = p.getBoundingClientRect(), vh = window.innerHeight, vw = window.innerWidth, bar = document.getElementById('bulk-bar');
+  var inCorner = (vh - r.bottom) <= 48 && (vw - r.right) <= 48;
+  var br = bar ? bar.getBoundingClientRect() : null;
+  var coversBar = !!(br && !(r.right < br.left || r.left > br.right || r.bottom < br.top || r.top > br.bottom));
+  return {present: true, ok: inCorner && !coversBar, inCorner: inCorner, coversBar: coversBar, bottom: vh - r.bottom, right: vw - r.right}; })())")
+chk("AT26", "UI: a bulk-bar tooltip sits off the Set type button (no overlap)", isTRUE(tip$shown) && !isTRUE(tip$overlap), sprintf("shown %s overlap %s place %s", tip$shown, tip$overlap, tip$place))
+chk("AT26", "UI: the success toast is parked in the bottom-right corner, off the bulk-bar buttons", isTRUE(toast$ok), if (isTRUE(toast$present)) sprintf("corner %s coversBar %s bottom %.0f right %.0f", toast$inCorner, toast$coversBar, toast$bottom, toast$right) else "no toast still on screen")
+b$Input$dispatchMouseEvent(type = "mouseMoved", x = 2, y = 2); Sys.sleep(0.2)
+js(b, "document.querySelectorAll('.tooltip').forEach(function(t){ t.remove(); }); 1")
 vshot(b, "v13_desktop_bulk_applied")
 mclick(b, "#bulk_undo_btn"); ui_wait_idle(b, 1.5)
 chk("AT26", "UI: Undo restores the previous types", identical(unname(vapply(tgt, function(c) type_of(b, c), "")), unname(before)))
+chk("AT26", "UI: Undo hides again once there is nothing left to undo", isTRUE(js(b, "!document.getElementById('bulk_undo_btn') || document.getElementById('bulk_undo_btn').offsetParent === null")))
 invisible(js(b, "var s = document.querySelector('.bulk-role'); s.value = 'Ignore'; s.dispatchEvent(new Event('change', {bubbles: true})); 1")); mclick(b, "#bulk_role_btn"); ui_wait_idle(b, 1.5)
 chk("AT26", "UI: the bulk bar sets Role for every selected row (Ignore)", all(vapply(tgt, function(c) role_of(b, c), "") == "Ignore"))
 mclick(b, "#bulk_undo_btn"); ui_wait_idle(b, 1.5); mclick(b, "#bulk_none")
@@ -146,9 +171,26 @@ chk("AT27", "UI: every R Code control has a glossary tooltip", length(a3$bad) ==
 d2 <- jsj(b, DARK_JS)
 chk("AT29", "UI: the code view is light too (no dark code panel)", d2$n == 0, paste(d2$dark, collapse = "; "))
 js(b, "window.scrollTo(0, 0); 1"); vshot(b, "v13_desktop_rcode")
-for (sz in list(c(1280, 720), c(1440, 900), c(1920, 1080))) { set_vp(b, sz[1], sz[2]); Sys.sleep(0.5)
-  nv <- jsj(b, "JSON.stringify((function(){ var ul = document.querySelector('.navbar .navbar-nav'), r = ul.getBoundingClientRect(); return {vis: Array.from(ul.querySelectorAll('a.nav-link')).every(function(a){ var q = a.getBoundingClientRect(); return q.left >= r.left - 1 && q.right <= r.right + 1 && q.height > 0; }), sw: document.documentElement.scrollWidth, vw: document.documentElement.clientWidth}; })())")
-  chk("AT29", sprintf("UI %dx%d: all 10 steps visible in the step bar without page sideways scroll", sz[1], sz[2]), nv$vis && nv$sw <= nv$vw + 1) }
+STEP_JS <- "JSON.stringify((function(){ var ul = document.querySelector('.navbar .navbar-nav'), r = ul.getBoundingClientRect();
+  var links = Array.from(ul.querySelectorAll('a.nav-link'));
+  var vis = links.every(function(a){ var q = a.getBoundingClientRect(); return q.left >= r.left - 1 && q.right <= r.right + 1 && q.height > 0; });
+  var labs = Array.from(document.querySelectorAll('.navbar .step-label .lbl-short, .navbar .step-label .lbl-full')).filter(function(el){ return el.offsetParent !== null && getComputedStyle(el).display !== 'none'; });
+  var fs = labs.map(function(el){ return parseFloat(getComputedStyle(el).fontSize); });
+  var h = links.map(function(a){ return a.getBoundingClientRect().height; });
+  var icons = links.map(function(a){ var s = a.querySelector('.step-icon-svg'); var ic = a.querySelector('[data-icon]');
+    return {icon: ic ? ic.getAttribute('data-icon') : '', ok: !!(s && s.getBoundingClientRect().width >= 16), gloss: !!(ic && ic.getAttribute('data-gloss'))}; });
+  return {vis: vis, sw: document.documentElement.scrollWidth, vw: document.documentElement.clientWidth, n: links.length,
+    minFs: Math.min.apply(null, fs), minH: Math.min.apply(null, h), nicon: icons.filter(function(x){ return x.ok; }).length,
+    ngloss: icons.filter(function(x){ return x.gloss; }).length, icons: icons.map(function(x){ return x.icon; }).join(',')}; })())"
+tab(b, "data"); ui_wait_idle(b, 0.8)
+for (sz in list(c(1280, 720), c(1366, 768), c(1440, 900), c(1920, 1080))) { set_vp(b, sz[1], sz[2]); Sys.sleep(0.5)
+  nv <- jsj(b, STEP_JS)
+  js(b, "window.scrollTo(0, 0); 1"); Sys.sleep(0.2)
+  vshot(b, sprintf("v131_steps_%d", sz[1]))
+  chk("AT29", sprintf("UI %dx%d: all 10 steps visible in the step bar without page sideways scroll", sz[1], sz[2]), isTRUE(nv$vis) && nv$sw <= nv$vw + 1, sprintf("vis %s page %s/%s", nv$vis, nv$sw, nv$vw))
+  chk("AT34", sprintf("UI %dx%d: step tabs are large (label at least 16 px, tap target at least 64 px), each with an inline icon and a tooltip", sz[1], sz[2]),
+      isTRUE(nv$n == 10) && isTRUE(nv$minFs >= 15.5) && isTRUE(nv$minH >= 64) && isTRUE(nv$nicon == 10) && isTRUE(nv$ngloss == 10),
+      sprintf("font %.1f px; height %.0f; icons %s; gloss %s; %s", nv$minFs, nv$minH, nv$nicon, nv$ngloss, nv$icons)) }
 set_vp(b, 1366, 768)
 chk("AT17", "no browser console errors (v1.3 desktop)", length(attr(b, "errs")$list) == 0, paste(attr(b, "errs")$list, collapse = " | "))
 b$close()
@@ -159,7 +201,31 @@ load_sample(m, "ibm"); ui_wait_idle(m, 1.5)
 pn <- jsj(m, "JSON.stringify((function(){ var ul = document.querySelector('.navbar .navbar-nav'), r = ul.getBoundingClientRect(), a = document.querySelector('.navbar a.nav-link.active').getBoundingClientRect();
   return {w: r.width, h: r.height, act: a.left >= r.left - 1 && a.right <= r.right + 1, sw: document.documentElement.scrollWidth, vw: document.documentElement.clientWidth, num: getComputedStyle(document.querySelector('.navbar .step-num')).display}; })())")
 chk("AT29", "UI phone: the step bar is a full-width swipeable row under the title with the active step in view; no page sideways scroll", pn$w >= 360 && pn$h >= 30 && pn$act && pn$sw <= pn$vw + 1, sprintf("bar %.0fx%.0f; page %d/%d", pn$w, pn$h, pn$sw, pn$vw))
+ph <- jsj(m, "JSON.stringify((function(){ var ul = document.querySelector('.navbar .navbar-nav'), links = Array.from(ul.querySelectorAll('a.nav-link'));
+  var icons = links.filter(function(a){ var s = a.querySelector('.step-icon-svg'); return s && s.getBoundingClientRect().width >= 16; }).length;
+  return {n: links.length, icons: icons, barW: ul.getBoundingClientRect().width, scrollW: ul.scrollWidth, sw: document.documentElement.scrollWidth, vw: document.documentElement.clientWidth,
+    minH: Math.min.apply(null, links.map(function(a){ return a.getBoundingClientRect().height; }))}; })())")
 vshot(m, "v13_phone_nav")
+vshot(m, "v131_steps_phone390")
+chk("AT34", "UI phone: the step bar keeps all 10 icons, stays inside the page (no page sideways scroll) and is a horizontally scrollable icon row when the tabs do not all fit",
+    isTRUE(ph$n == 10) && isTRUE(ph$icons == 10) && isTRUE(ph$sw <= ph$vw + 1) && isTRUE(ph$minH >= 56) && isTRUE(ph$scrollW >= ph$barW - 1),
+    sprintf("%d icons; bar scroll %s / %s; page %s/%s; h %.0f", ph$icons, ph$scrollW, ph$barW, ph$sw, ph$vw, ph$minH))
+js(m, "document.querySelector('.spec-wrap').scrollIntoView({block: 'start', behavior: 'instant'}); 1"); Sys.sleep(0.4)
+vshot(m, "v131_phone_roles")
+name_wrap <- jsj(m, "JSON.stringify((function(){ var bad = [];
+  document.querySelectorAll('#spec-table tbody td.col-name').forEach(function(el){
+    var w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), tn;
+    while ((tn = w.nextNode())) {
+      var re = /[^ \t_,-]+/g, mm;
+      while ((mm = re.exec(tn.data))) {
+        var rg = document.createRange(); rg.setStart(tn, mm.index); rg.setEnd(tn, mm.index + mm[0].length);
+        var tops = {}; Array.from(rg.getClientRects()).forEach(function(x){ if (x.width > 0) tops[Math.round(x.top)] = 1; });
+        if (Object.keys(tops).length > 1) bad.push(mm[0]);
+      }
+    }
+  });
+  return {nbroken: bad.length, broken: bad.slice(0, 8), sw: document.documentElement.scrollWidth, vw: document.documentElement.clientWidth}; })())")
+chk("AT26", "UI phone: Column roles names do not break mid-word at 390 px, and the page has no sideways scroll", name_wrap$nbroken == 0 && name_wrap$sw <= name_wrap$vw + 1, sprintf("%d mid-word: %s; page %d/%d", name_wrap$nbroken, paste(name_wrap$broken, collapse = ","), name_wrap$sw, name_wrap$vw))
 pc <- unlist(js(m, cols_js))
 tap(m, sprintf(".row-check[data-col='%s']", pc[4])); tap(m, sprintf(".row-check[data-col='%s']", pc[5])); tap(m, sprintf("tr.spec-row[data-col='%s'] td.sel-cell", pc[7]))
 chk("AT26", "UI phone: tapping checkboxes (or their cell) selects rows; count shows 3", sel_count(m) == 3, checked(m))
@@ -168,7 +234,9 @@ bb <- jsj(m, "JSON.stringify((function(){ var bar = document.getElementById('bul
 chk("AT26", "UI phone: the bulk bar fits the screen with touch-sized controls (>= 36 px), no sideways page scroll", bb$inside && bb$minh >= 36 && bb$sw <= bb$vw + 1, sprintf("min height %.0f; page %d/%d", bb$minh, bb$sw, bb$vw))
 js(m, "var s = document.querySelector('.bulk-role'); s.value = 'Ignore'; s.dispatchEvent(new Event('change', {bubbles: true})); 1"); tap(m, "#bulk_role_btn"); ui_wait_idle(m, 1.5)
 ok_role <- all(vapply(pc[c(4, 5, 7)], function(c) identical(role_of(m, c), "Ignore"), logical(1)))
+ok_kept <- identical(checked(m), paste(pc[c(4, 5, 7)], collapse = ",")) && sel_count(m) == 3
 vshot(m, "v13_phone_bulk")
+chk("AT26", "UI phone: after a bulk Role change the three checkboxes stay checked and the badge still reads 3", isTRUE(ok_kept), sprintf("checked %s count %s", checked(m), sel_count(m)))
 tap(m, "#bulk_undo_btn"); ui_wait_idle(m, 1.5); tap(m, "#bulk_all"); n_ph <- sel_count(m); tap(m, "#bulk_none")
 chk("AT26", "UI phone: bulk role change, Undo, Select all and Select none all work by touch", ok_role && n_ph == length(pc) && sel_count(m) == 0, sprintf("all = %d", n_ph))
 tap(m, "tr.spec-row[data-col='Education'] .ord-open"); ui_wait_idle(m, 1.2)
@@ -180,6 +248,14 @@ chk("AT28", "UI phone: drag and drop by touch reorders the levels (1 dropped aft
 vshot(m, "v13_phone_order_editor")
 tap(m, "#order-editor .lvl-reset"); ui_wait_idle(m, 1.2)
 chk("AT28", "UI phone: Reset by touch returns to the natural order", identical(ord_now(m), "1,2,3,4,5"))
+tab(m, "tree"); click(m, "btn_go"); ui_wait_idle(m, 3)
+fit0 <- jsj(m, "JSON.stringify((function(){ var box = document.querySelector('.tree-scroll'), root = document.querySelector('.tree-root'), br = box.getBoundingClientRect();
+  var nodes = Array.from(document.querySelectorAll('.tree-root .nbox[data-node]')).map(function(el){ var r = el.getBoundingClientRect();
+    return {id: el.getAttribute('data-node'), in: r.left >= br.left - 1 && r.right <= br.right + 1 && r.top >= br.top - 1 && r.bottom <= br.bottom + 1}; });
+  return {k: window.DTP_LAYOUT.scale(), w: root.getBoundingClientRect().width, box: box.clientWidth, n: nodes.length, nout: nodes.filter(function(n){ return !n.in; }).length, pressed: (document.getElementById('btn_fit_tree')||{}).getAttribute('aria-pressed')}; })())")
+js(m, "document.querySelector('.tree-scroll').scrollIntoView({block: 'center', behavior: 'instant'}); 1"); Sys.sleep(0.5)
+vshot(m, "v131_phone_tree_go")
+chk("AT29", "UI phone: Fit is on by default after Go, so the tree is not clipped", isTRUE(fit0$k < 1) && isTRUE(fit0$w <= fit0$box + 1) && identical(fit0$pressed, "true"), sprintf("scale %.3f; %s px in %s px box; %s of %s nodes off-canvas", fit0$k, fit0$w, fit0$box, fit0$nout, fit0$n))
 tab(m, "rcode"); ui_wait_idle(m, 2)
 rp <- jsj(m, "JSON.stringify({sw: document.documentElement.scrollWidth, vw: document.documentElement.clientWidth, box: document.getElementById('rcode_box').getBoundingClientRect().right, copy: document.getElementById('rc_copy').getBoundingClientRect().height})")
 chk("AT27", "UI phone: the R Code tab fits the phone (code scrolls inside its box, no page sideways scroll) and Copy is touch-sized", rp$sw <= rp$vw + 1 && rp$box <= rp$vw + 1 && rp$copy >= 36, sprintf("page %d/%d; copy %.0f px", rp$sw, rp$vw, rp$copy))

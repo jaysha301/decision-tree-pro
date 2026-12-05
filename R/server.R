@@ -135,9 +135,10 @@ app_server <- function(input, output, session) {
   })
   output$bulk_undo_ui <- shiny::renderUI({
     u <- rv$bulk_undo
+    if (is.null(u)) return(NULL)
     htmltools::tags$button(id = "bulk_undo_btn", type = "button", class = "btn btn-outline-primary btn-sm bulk-undo gtip", `data-gloss` = "bulk_undo", `data-bs-title` = gloss("bulk_undo"),
-      disabled = if (is.null(u)) "disabled", onclick = "Shiny.setInputValue('bulk_undo', Math.random(), {priority: 'event'})",
-      htmltools::HTML("&#8630;"), if (is.null(u)) " Undo bulk edit" else sprintf(" Undo (%d)", length(u$cols)))
+      onclick = "Shiny.setInputValue('bulk_undo', Math.random(), {priority: 'event'})",
+      htmltools::HTML("&#8630;"), sprintf(" Undo (%d)", length(u$cols)))
   })
 
   # Column roles table: a checkbox per row for bulk edits (AT26) and an inline ordinal order control (AT28).
@@ -596,7 +597,7 @@ app_server <- function(input, output, session) {
 
   output$go_status <- shiny::renderUI({
     g <- rv$go; if (is.null(g)) return(NULL)
-    htmltools::tags$p(class = "note", sprintf("Go chose %d split(s) using %s. The Test set was not used.", g$chosen, g$method),
+    htmltools::tags$p(class = "note", sprintf("Go chose %d %s using %s. The Test set was not used.", g$chosen, if (g$chosen == 1L) "split" else "splits", g$method),
       if (isTRUE(g$kept_user > 0)) htmltools::tags$span(class = "go-kept gtip", `data-gloss` = "manual_split", `data-bs-title` = gloss("manual_split"),
         sprintf(" It kept your %d manual split%s fixed and grew below them.", g$kept_user, if (g$kept_user == 1) "" else "s")))
   })

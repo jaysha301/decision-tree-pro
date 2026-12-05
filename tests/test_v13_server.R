@@ -104,6 +104,8 @@ testServer(app_server, {
   L <- rcode_lines(); txt <- paste(L, collapse = "\n")
   # ---- AT27 script content ----
   chk("AT27", "script header names R and each package with its version, and the install line (CRAN only)", grepl("^# R >= 4.0 \\(written on R [0-9.]+\\)\\. Packages: .*relaimpo [0-9.]+", L[4]) && any(grepl("^# Install once: install.packages\\(", L)), L[4])
+  chk("AT27", "script Generated line includes a time zone (or a numeric UTC offset)", grepl("^# Generated [0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2} ([A-Z]{2,5}|[+-][0-9]{2,4})\\.", L[3]), L[3])
+  chk("AT27", "script Done line says split/splits and node/nodes, never 'split(s)' or 'node(s)'", any(grepl("Done: %d %s, %d %s", L, fixed = TRUE)) && !any(grepl("split(s)", L, fixed = TRUE)) && !any(grepl("node(s)", L, fixed = TRUE)))
   pd <- utils::getParseData(parse(text = txt, keep.source = TRUE))
   chk("AT27", "script parses and uses no R 4.1+ syntax (no |> or \\(x)), so it runs on R 4.0", !any(pd$token %in% c("PIPE", "PIPEBIND", "'\\\\'")))
   pk <- setdiff(unique(gsub("::.*", "", unlist(regmatches(L, gregexpr("[A-Za-z][A-Za-z0-9.]+::[A-Za-z._]+", L))))), c("base", "stats", "utils", "graphics", "grDevices", "methods", "tools"))
@@ -178,10 +180,23 @@ chk("AT29", "design layer respects reduced motion and has no dark colour scheme"
 ui <- as.character(app_ui())
 chk("AT29", "step navigation: ten numbered steps (Data ... R Code, Help) and a progress meter", length(gregexpr('class="step-num"', ui)[[1]]) == 10 && grepl('id="step-progress"', ui, fixed = TRUE) &&
     all(vapply(c("data", "partition", "tree", "report", "score", "model", "hier", "eda", "rcode", "help"), function(v) grepl(sprintf('data-value="%s"', v), ui, fixed = TRUE), logical(1))))
+  want_icons <- c(data = "table", partition = "layout-split", tree = "diagram-3", report = "graph-up", score = "bullseye",
+                  model = "bar-chart", hier = "layers", eda = "search", rcode = "code-slash", help = "question-circle")
+  ic <- vapply(names(want_icons), function(v) {
+    loc <- regexpr(sprintf("data-value=\"%s\"", v), ui, fixed = TRUE)
+    if (loc[1] < 0) return("")
+    chunk <- substr(ui, loc[1], min(nchar(ui), loc[1] + 1500))
+    m2 <- regexpr("data-icon=\"[^\"]+\"", chunk)
+    if (m2[1] < 0) return("")
+    gsub("data-icon=\"|\"", "", regmatches(chunk, m2))
+  }, "")
+  chk("AT34", "each of the ten steps has its matched local icon (table, split, hierarchy, chart, target, bars, layers, magnifier, brackets, question mark)",
+      identical(unname(ic), unname(want_icons)), paste(names(want_icons), ic, sep = "=", collapse = ", "))
+  chk("AT34", "step icons are inline SVG from the bundled set (no external icon font or CDN)", isTRUE(grepl("step-icon-svg", ui, fixed = TRUE)) && !isTRUE(grepl("fonts.googleapis|cdnjs|font-awesome|bootstrap-icons.min", ui, ignore.case = TRUE)))
 keys <- unique(unlist(regmatches(ui, gregexpr('data-gloss="[a-z_0-9]+"', ui)))); keys <- gsub('data-gloss="|"', "", keys)
 chk("AT29", "every tooltip key on the page exists in the shared glossary (new v1.3 controls included)", all(keys %in% GLOSSARY$key), paste(setdiff(keys, GLOSSARY$key), collapse = ","))
 chk("AT28", "the separate, disconnected Ordinal level order panel is gone (the order lives in the Column roles row)", !grepl('id="order_col"', ui, fixed = TRUE))
-chk("AT29", "version is 1.3.0", identical(APP_VERSION, "1.3.0"))
+chk("AT29", "version is 1.3.1", identical(APP_VERSION, "1.3.1"))
 
 write_results(file.path(OUT, "at_v13_server_results.csv"))
 cat(sprintf("\nv1.3 server checks: %d pass, %d fail\n", sum(AT$res$pass), sum(!AT$res$pass)))

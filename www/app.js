@@ -22,7 +22,13 @@
       if (el._dtpTip) return;
       var isCtl = el.matches("button, .btn, .form-group, .shiny-input-container, select, a, input, .ord-grip");   // touch: long-press shows the tip, a tap just acts
       var trig = coarse() ? (isCtl ? "manual" : "click") : "hover focus";
-      try { el._dtpTip = new bootstrap.Tooltip(el, { trigger: trig, container: "body", placement: el.getAttribute("data-bs-placement") || "auto", html: false }); } catch (e) {}
+      var opts = { trigger: trig, container: "body", placement: el.getAttribute("data-bs-placement") || "auto", html: false };
+      if (el.closest && el.closest("#bulk-bar")) {
+        opts.placement = el.getAttribute("data-bs-placement") || "bottom";
+        opts.fallbackPlacements = ["bottom", "top", "right", "left"];
+        opts.delay = { show: 400, hide: 80 };
+      }
+      try { el._dtpTip = new bootstrap.Tooltip(el, opts); } catch (e) {}
       if (coarse() && isCtl) {
         var t;
         el.addEventListener("touchstart", function () { t = setTimeout(function () { el._dtpTip.show(); setTimeout(function () { el._dtpTip.hide(); }, 2500); }, 450); }, { passive: true });
@@ -208,7 +214,9 @@
     var root = document.querySelector(".tree-root"), box = document.querySelector(".tree-scroll"); if (!root || !box) return;
     root.style.transform = ""; root.classList.remove("fit"); box.style.height = ""; fitScale = 1;
     var need = root.scrollWidth, have = box.clientWidth; if (!have || !need) return;
-    var k = Math.min(1, have / need), on = fitMode === "on" || (fitMode === "auto" && k >= 0.6);
+    var k = Math.min(1, have / need);
+    var mode = (fitMode === "auto" && phoneView()) ? "on" : fitMode;
+    var on = mode === "on" || (mode === "auto" && k >= 0.6);
     if (on && k < 1) { fitScale = k; root.classList.add("fit"); root.style.transform = "scale(" + k.toFixed(4) + ")"; box.style.height = Math.ceil(root.scrollHeight * k + 4) + "px"; }
     box.classList.toggle("fitted", fitScale < 1); if (fitScale < 1) box.scrollLeft = 0;
     // A tree wider than its box starts centred on the root node rather than at its left edge.
@@ -365,7 +373,9 @@
   var bulkSel = [], lastCheck = null, specScroll = 0;
   function specChecks() { return Array.prototype.slice.call(document.querySelectorAll("#spec-table tbody .row-check")); }
   function bulkSync() {
-    var cbs = specChecks(), cols = cbs.map(function (c) { return c.getAttribute("data-col"); });
+    var cbs = specChecks();
+    if (!cbs.length && bulkSel.length) return;   // mid-redraw: keep the selection until the new boxes exist
+    var cols = cbs.map(function (c) { return c.getAttribute("data-col"); });
     bulkSel = bulkSel.filter(function (c) { return cols.indexOf(c) >= 0; });
     cbs.forEach(function (c) { var on = bulkSel.indexOf(c.getAttribute("data-col")) >= 0; c.checked = on; var tr = c.closest("tr"); if (tr) tr.classList.toggle("is-selected", on); });
     var all = document.getElementById("spec_check_all");
@@ -396,12 +406,26 @@
     var oo = t.closest(".ord-open"); if (oo) { send("order_open", { col: oo.getAttribute("data-col"), nonce: Math.random() }); return; }
     var rs = t.closest(".lvl-reset"); if (rs) { send("lvl_reset", { col: rs.getAttribute("data-col"), nonce: Math.random() }); return; }
   });
+  function watchSpecTable() {
+    var host = document.getElementById("spec_table");
+    if (!host || host.getAttribute("data-dtp-obs") === "1") return;
+    host.setAttribute("data-dtp-obs", "1");
+    new MutationObserver(function () { bulkSync(); }).observe(host, { childList: true, subtree: true });
+  }
   document.addEventListener("shiny:value", function (e) {
     if (e.name !== "spec_table") return;
     var w = document.querySelector("#spec_table .spec-wrap"); specScroll = w ? w.scrollTop : 0;
-    setTimeout(function () { var w2 = document.querySelector("#spec_table .spec-wrap"); if (w2) w2.scrollTop = specScroll; bulkSync();
-      var ed = document.getElementById("order-editor"); if (ed && w2) { var r = ed.getBoundingClientRect(), b = w2.getBoundingClientRect(); if (r.bottom > b.bottom || r.top < b.top) w2.scrollTop += (r.top - b.top) - 60; } }, 30);
+    watchSpecTable();
+    var tries = 0;
+    (function retry() {
+      var w2 = document.querySelector("#spec_table .spec-wrap"); if (w2) w2.scrollTop = specScroll;
+      bulkSync();
+      if (!specChecks().length && tries++ < 25) { setTimeout(retry, 40); return; }
+      var ed = document.getElementById("order-editor");
+      if (ed && w2) { var r = ed.getBoundingClientRect(), b = w2.getBoundingClientRect(); if (r.bottom > b.bottom || r.top < b.top) w2.scrollTop += (r.top - b.top) - 60; }
+    })();
   });
+  document.addEventListener("DOMContentLoaded", watchSpecTable);
   // Drag-and-drop reordering of ordinal levels (pointer events: mouse, pen and touch).
   var odrag = null;
   document.addEventListener("pointerdown", function (e) {

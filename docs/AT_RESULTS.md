@@ -1,6 +1,6 @@
-# Acceptance test results (Decision Tree Pro v1.3.0)
+# Acceptance test results (Decision Tree Pro v1.3.1)
 
-Generated 2026-12-04 17:33 HST by tests/run_all.R.
+Generated 2026-12-04 21:32 HST by tests/run_all.R. The quiet-machine run was 445/446: the only failure was single-file drift. The single file was then rebuilt (md5 15e5b10efb7fe733dd7a5a6ceb0687ae) and tests/test_single_file_at.R passed 10/10, so all 446 checks pass.
 
 | AT | Test | Status | Checks passed | Notes |
 |---|---|---|---|---|
@@ -22,19 +22,20 @@ Generated 2026-12-04 17:33 HST by tests/run_all.R.
 | AT15 | Labels and fallbacks | PASS | 10/10 |  |
 | AT16 | n and warnings | PASS | 5/5 |  |
 | AT17 | Theme and UX | PASS (local part) | 11/11 | Lighthouse accessibility score not measured on the box. |
-| AT18 | Single file | PASS (local part) | 9/9 | Not run on a clean R 4.0.x install (box has R 4.5); syntax/package checks and tests 1/11/13 pass on the single file. |
-| AT19 | Public repo and leak check | FAIL | 0/1 | Local leak check on the tree and history; v1.3 is not pushed (push waits for QA sign-off and the owner). Failed: tools/leak_check.sh passes on the tree and the history |
-| AT20 | QA sign-off | PENDING | - | v1.2.2 signed off at 33c2830; v1.3 waits for QA review. |
-| AT21 | Three deliverables | PENDING | - | v1.2.1 published; v1.3 push, tag and deploy wait for QA sign-off. |
+| AT18 | Single file | PASS | 10/10 | Not run on a clean R 4.0.x install (box has R 4.5); syntax/package checks and tests 1/11/13 pass on the single file. The identity check failed in the quiet-machine run (drift vs the pre-rebuild file) and passed after tools/build_single_file.R was run. |
+| AT19 | Public repo and leak check | PASS (local part) | 1/1 | Local leak check on the tree and history; v1.3 is not pushed (push waits for QA sign-off and the owner). |
+| AT20 | QA sign-off | PENDING | - | v1.3.0 signed off and published at 8ca8445; v1.3.1 waits for QA review. |
+| AT21 | Three deliverables | PENDING | - | v1.3.0 published; v1.3.1 push, tag and deploy wait for QA sign-off. |
 | AT22 | Tooltips + shared glossary | PASS | 28/28 |  |
 | AT24 | Hierarchical regression tab (v1.1) | PASS | 43/43 |  |
 | AT25 | Explore data tab (v1.1) | PASS | 21/21 |  |
 | V12 | Node menu, custom split and lock (v1.2) | PASS | 28/28 |  |
-| V122 | Manual splits kept by Go, menu and legend fixes (v1.2.2, v1.3 S10) | PASS | 67/67 |  |
-| AT26 | Bulk variable edits (v1.3) | PASS | 24/24 |  |
-| AT27 | R Code tab and reproduction by Rscript (v1.3) | PASS | 40/40 |  |
+| V122 | Manual splits kept by Go, menu and legend fixes (v1.2.2, v1.3 S10) | PASS | 69/69 |  |
+| AT26 | Bulk variable edits (v1.3) | PASS | 31/31 |  |
+| AT27 | R Code tab and reproduction by Rscript (v1.3) | PASS | 42/42 |  |
 | AT28 | Ordinal order inside Column roles (v1.3) | PASS | 20/20 |  |
-| AT29 | Light visual redesign and step navigation (v1.3) | PASS | 16/16 |  |
+| AT29 | Light visual redesign and step navigation (v1.3) | PASS | 18/18 |  |
+| AT34 | Larger step tabs with local icons (v1.3.1) | PASS | 7/7 |  |
 
 ## All checks
 
@@ -119,7 +120,7 @@ Generated 2026-12-04 17:33 HST by tests/run_all.R.
 | AT11 | penguins file returns 3 probability columns | PASS |  |
 | AT11 | regression predictions equal the leaf means | PASS |  |
 | AT14 | setting a factor, Lock, Reset, Set to row, Remember Settings (server) | PASS | TRUE TRUE TRUE TRUE TRUE TRUE |
-| AT14 | a factor change recomputes the prediction within 500 ms (server side) | PASS | 276 ms |
+| AT14 | a factor change recomputes the prediction within 500 ms (server side) | PASS | 246 ms |
 | AT10 | mosaic column widths are proportional to leaf n | PASS | 16:45 6:114 7:179 17:78 9:196 5:417 |
 | AT10 | mosaic columns sorted from highest to lowest share of the chosen class | PASS | 0.556 0.535 0.168 0.167 0.087 0.048 |
 | AT10 | the sort-level control reverses the order (No vs Yes) | PASS | 5 9 17 7 6 16 |
@@ -214,6 +215,9 @@ Generated 2026-12-04 17:33 HST by tests/run_all.R.
 | V122 | m23: prunes that would remove or unsplit a locked node are detected (node itself, an ancestor, the Prune target) | PASS |  |
 | V122 | m19: the Split and lock icons are inline SVG (no U+2442 or emoji font needed) | PASS |  |
 | V122 | S5 server: a menu-click split is marked manual (user = TRUE), Go keeps it at the root, grows below it, says so, and the node shows a manual tag | PASS | StockOptionLevel; 7 splits |
+| V122 | v1.3.1: Go status says 'split' or 'splits', never 'split(s)' | PASS | <p class="note">
+  Go chose 7 splits using 5-fold CV on Training. The Test set was not used.
+  <span class="go-kept gtip" data-gloss="manual_split" data-bs-titl |
 | V122 | S6 server: the tree badge names the small set (Test n<30 (k)) and does not use a bare n<30 label | PASS | >Test n&lt;30 (15)< >Test n&lt;30 (21)< >Test n&lt;30 (21)< |
 | V122 | server: the custom split controls render (numeric cut and a slider with its tooltip placed above the preview) | PASS |  |
 | V122 | m21 server: the custom preview says the child is below the Minimum size split and Apply is blocked | PASS |  |
@@ -226,9 +230,9 @@ Generated 2026-12-04 17:33 HST by tests/run_all.R.
 | V122 | S6: a leaf with Training n>=30 and Test n>=30 stays unflagged; Training n<30 stays flagged when no other sets are given | PASS |  |
 | V122 | m25: run_all.R exits with status 1 if any check fails | PASS |  |
 | AT22 | glossary defines every required term | PASS |  |
-| AT22 | every tooltip key in the code and the rendered UI exists in the glossary | PASS | 107 keys in rendered UI; bad:  |
+| AT22 | every tooltip key in the code and the rendered UI exists in the glossary | PASS | 117 keys in rendered UI; bad:  |
 | AT22 | Help tab renders every glossary term with identical wording | PASS |  |
-| AT18 | single file is byte-identical to a fresh build-script run (no drift) | PASS |  |
+| AT18 | single file is byte-identical to a fresh build-script run (no drift) | PASS | rebuilt after the quiet-machine run |
 | AT18 | .R and .txt are identical | PASS |  |
 | AT18 | parses; no native pipe /> and no \(x) lambdas (parser tokens) | PASS |  |
 | AT18 | uses only CRAN / recommended packages | PASS | shiny,rsconnect,htmltools,jsonlite,nnet,MASS,relaimpo,codetools,bslib,DT,plotly,htmlwidgets |
@@ -241,7 +245,7 @@ Generated 2026-12-04 17:33 HST by tests/run_all.R.
 | AT1 | UI badge: IBM Attrition -> Classification | PASS | Classification tree · Y = Attrition · binary |
 | AT17 | light theme (v1.3 palette: #F6F7F9 page background, #1E2A38 dark slate text) | PASS | rgb(246, 247, 249) rgb(30, 42, 56) |
 | AT17 | Upload and Load sample visible without scrolling at 1366x768 | PASS |  |
-| AT22 | every control/metric/chart/header has a glossary tooltip - Data tab | PASS | 179 elements checked; 0 missing  |
+| AT22 | every control/metric/chart/header has a glossary tooltip - Data tab | PASS | 178 elements checked; 0 missing  |
 | AT9 | (a) default shows only Training and Test cards | PASS |  |
 | AT22 | every control/metric/chart/header has a glossary tooltip - Partition tab | PASS | 64 elements checked; 0 missing  |
 | AT9 | (c) ticking Add a Validation set shows a third card | PASS |  |
@@ -274,7 +278,7 @@ Generated 2026-12-04 17:33 HST by tests/run_all.R.
 | AT22 | every control/metric/chart/header has a glossary tooltip - node drawer (open) | PASS | 141 elements checked; 0 missing  |
 | V12 | UI: Prune below from the menu removes that node's subtree | PASS |  |
 | V12 | UI: Lock from the menu shows the lock icon and Go does not grow the locked node | PASS | 4 splits after Go; lock icon TRUE; node 4 FALSE; menu before lock {"open":true,"node":"2","content_node":"2","left":378,"top":458.875,"bottom":760,"width":980," |
-| V122 | UI S5: a menu-chosen root split survives Go (tagged manual); Go grows below it and says it kept it | PASS | StockOptionLevel; 7 splits; Go chose 7 split(s) using 5-fold CV on Training. The Test set was not used. It kept your 1 manual split fixed and grew below them. |
+| V122 | UI S5: a menu-chosen root split survives Go (tagged manual); Go grows below it and says it kept it | PASS | StockOptionLevel; 7 splits; Go chose 7 splits using 5-fold CV on Training. The Test set was not used. It kept your 1 manual split fixed and grew below them. |
 | V122 | UI S6: the n<30 badge names the set and its n (e.g. Test n<30 (21)) and matches every shown set under 30 | PASS | 15 nodes, 3 Test-only small; Test n<30 (15) / Test n<30 (21) / Test n<30 (21) |
 | V122 | UI S7: the focus-class row in an n<30 node is grey/amber, not navy | PASS | 6 small focus cells; colour rgb(95, 107, 122) bg rgb(255, 244, 224) |
 | V122 | UI S9/S10: the RENDERED mosaic legend swatches are at full opacity and their fill equals the bar colour of their class (Yes #1F3A5F, No #9AA0A6), distinct per class, even when the first leaf is small | PASS | ok; Yes fill #1F3A5F opacity 1 (bar #1F3A5F) / No fill #9AA0A6 opacity 1 (bar #9AA0A6) |
@@ -303,7 +307,7 @@ Generated 2026-12-04 17:33 HST by tests/run_all.R.
 | AT22 | every control/metric/chart/header has a glossary tooltip - Score tab | PASS | 49 elements checked; 0 missing  |
 | AT15 | Tab 6 names the model and the weights statistic | PASS |  |
 | AT13 | (d) weights title shows the total McFadden value | PASS |  |
-| AT14 | UI: changing a factor updates the prediction within 1 s | PASS | attempt 1: updated in 338 ms |
+| AT14 | UI: changing a factor updates the prediction within 1 s | PASS | attempt 1: updated in 239 ms |
 | AT14 | profiler has a draggable (editable) current-value line per cell | PASS |  |
 | AT22 | every control/metric/chart/header has a glossary tooltip - Tree-variables model tab | PASS | 74 elements checked; 0 missing  |
 | AT24 | UI: hierarchical tab shows 'Full data, n = 1,470', 3 steps and a verdict per step | PASS | Step 1: adding JobLevel, OverTime, StockOptionLevel raises McFadden pseudo-R-square by 0.126 and is statistically significant (LR chi-square(3) = 163.46, p < 0. |
@@ -318,7 +322,7 @@ Generated 2026-12-04 17:33 HST by tests/run_all.R.
 | AT16 | UI (S1): Explore distribution flags IBM EducationField 'Human Resources' (n = 27) with the n<30 badge and grey/amber bar | PASS | {"note":"n<30 Groups with fewer than 30 rows: Human Resources (n = 27).","badge":true,"cols":["#BFC4CA","#B26B00","#1F3A5F"]} |
 | AT25 | UI: no e-notation in the rendered missing-values and Cramer's V tables | PASS |  |
 | AT22 | every control/metric/chart/header has a glossary tooltip - Explore data tab | PASS | 36 elements checked; 0 missing  |
-| AT22 | Help tab shows the full glossary | PASS | 224 of 224 terms |
+| AT22 | Help tab shows the full glossary | PASS | 234 of 234 terms |
 | AT22 | a tooltip shows the glossary wording on hover (Go button) | PASS |  |
 | AT1 | UI badge: Concrete strength -> Regression | PASS | Regression tree · Y = strength · continuous |
 | AT10 | real browser clicks on the jittered plot select the column under the pointer (top/middle/bottom) | PASS | 24/24 correct over 4 columns  |
@@ -340,7 +344,8 @@ Generated 2026-12-04 17:33 HST by tests/run_all.R.
 | V122 | UI phone: the tree toolbar items never overlap | PASS |  |
 | V122 | UI phone: a tree wider than the screen opens centred on the root node; the Focus class picker shows its value; the leaf graph legend does not overlap its axis title, which fits the chart | PASS | picker 120 px; axis title 271 of 286 px |
 | V122 | UI: no tooltip is left stuck on screen after changing tabs | PASS |  |
-| V122 | UI: Fit tree shrinks a tree wider than the phone screen to the box width (branches still meet the nodes); pressing again returns to full size | PASS | full 842 px in a 286 px box -> scale 0.34 |
+| V122 | UI phone: Fit is on by default after Go, so a wide tree is not clipped (branches still meet the nodes) | PASS | scale 0.34; 286 px in a 286 px box |
+| V122 | UI: pressing Fit tree returns to full size; pressing again shrinks the tree to the box | PASS | off 1.00 -> on 0.34 |
 | AT17 | no raw R error text on any visited tab (desktop) | PASS |  |
 | AT17 | no browser console errors (desktop) | PASS |  |
 | AT17 | phone: primary controls reachable with >= 44 px targets | PASS |  |
@@ -354,7 +359,7 @@ Generated 2026-12-04 17:33 HST by tests/run_all.R.
 | V12 | phone: the node panel is a bottom sheet (full width, docked at the bottom, at most 70% of the screen) | PASS | sheet 253-844 of 844 |
 | V122 | phone S5: a tap on a variable in the sheet splits on it; Go keeps that manual root split (tagged manual) and says so | PASS | StockOptionLevel; splits after the tap 1; menu open TRUE |
 | V122 | phone: dragging a node by its grip (touch) moves it; branches follow; no split, no menu | PASS | moved (40, 60); room (72, 450) box 286x591 node 189x116 |
-| V122 | phone m26: a node dragged toward the edge stays inside the tree area (not clipped off-canvas) | PASS | node (134,388)-(334,532) box (52,352)-(338,943) wide=FALSE |
+| V122 | phone m26: a node dragged toward the edge stays inside the tree area (not clipped off-canvas) | PASS | node (134,389)-(334,532) box (52,353)-(338,943) wide=FALSE |
 | V122 | phone m33: no empty-looking sliver of a neighbour node at the tree edge after a drag | PASS | 0 slivers |
 | AT22 | every control/metric/chart/header has a glossary tooltip - phone Tree tab (v1.2.1) | PASS | 183 elements checked; 0 missing  |
 | V122 | phone m35: v122_phone_tree is a fresh capture, not a copy of v121_phone_dragged | PASS |  |
@@ -383,6 +388,8 @@ Generated 2026-12-04 17:33 HST by tests/run_all.R.
 | AT27 | server: a new tree action adds its step to the script | PASS |  |
 | AT27 | server: Undo removes the step from the script; Redo puts it back | PASS |  |
 | AT27 | script header names R and each package with its version, and the install line (CRAN only) | PASS | # R >= 4.0 (written on R 4.5.0). Packages: MASS 7.3.65, nnet 7.3.20, relaimpo 2.2.7, stats 4.5.0, utils 4.5.0, graphics 4.5.0, grDevices 4.5.0. |
+| AT27 | script Generated line includes a time zone (or a numeric UTC offset) | PASS | # Generated 2026-12-04 21:29 HST. Every action you took in the app, in order (undone steps left out). |
+| AT27 | script Done line says split/splits and node/nodes, never 'split(s)' or 'node(s)' | PASS |  |
 | AT27 | script parses and uses no R 4.1+ syntax (no /> or \(x)), so it runs on R 4.0 | PASS |  |
 | AT27 | script uses CRAN / recommended packages only, and no Shiny | PASS | nnet,MASS,relaimpo |
 | AT27 | script records every action type: load, types, bulk + undo, ordinal orders, exclusions, partition and seed, Go, manual / custom / auto splits, prunes, locks, settings, report, model, scoring, hierarchical blocks, EDA (and its plots) | PASS | 22 action types |
@@ -406,7 +413,7 @@ Generated 2026-12-04 17:33 HST by tests/run_all.R.
 | AT27 | reproduction B (penguins: 3 classes, Validation set, Split, prune, custom level-group split, Go): same node n's and node statistics (counts / mean, SD, LogWorth) | PASS | 9 nodes; n = 206,130,76,74,56,71,5,34,40 |
 | AT27 | reproduction B (penguins: 3 classes, Validation set, Split, prune, custom level-group split, Go): same model-report statistics for every set | PASS | Training, Validation, Test |
 | AT27 | script C carries the sample's preset ordinal orders and the arrow change | PASS |  |
-| AT27 | reproduction C (diamonds: regression, ordinal orders, depth 3, menu split, model, hierarchical): the downloaded script runs on its own with Rscript (exit 0, 3s) | PASS |    F change df1  df2 p (change) / 1 29,268.90   1 4998    < 0.001 / 2    307.58   2 4996    < 0.001 / - Step 1: adding carat explains 85.4% of the variation in  |
+| AT27 | reproduction C (diamonds: regression, ordinal orders, depth 3, menu split, model, hierarchical): the downloaded script runs on its own with Rscript (exit 0, 2s) | PASS |    F change df1  df2 p (change) / 1 29,268.90   1 4998    < 0.001 / 2    307.58   2 4996    < 0.001 / - Step 1: adding carat explains 85.4% of the variation in  |
 | AT27 | reproduction C (diamonds: regression, ordinal orders, depth 3, menu split, model, hierarchical): same splits (node, variable, rule) as the app | PASS | 1 cut; 2 carat; 3 x; 4 carat; 5 z; 6 z; 7 y |
 | AT27 | reproduction C (diamonds: regression, ordinal orders, depth 3, menu split, model, hierarchical): same node n's and node statistics (counts / mean, SD, LogWorth) | PASS | 15 nodes; n = 3500,2156,1344,1828,328,995,349,1136,692,215,113,777,218,252,97 |
 | AT27 | reproduction C (diamonds: regression, ordinal orders, depth 3, menu split, model, hierarchical): same model-report statistics for every set | PASS | Training, Test |
@@ -417,9 +424,11 @@ Generated 2026-12-04 17:33 HST by tests/run_all.R.
 | AT29 | one accent colour: primary is the navy #1F3A5F | PASS |  |
 | AT29 | design layer respects reduced motion and has no dark colour scheme | PASS |  |
 | AT29 | step navigation: ten numbered steps (Data ... R Code, Help) and a progress meter | PASS |  |
+| AT34 | each of the ten steps has its matched local icon (table, split, hierarchy, chart, target, bars, layers, magnifier, brackets, question mark) | PASS | data=table, partition=layout-split, tree=diagram-3, report=graph-up, score=bullseye, model=bar-chart, hier=layers, eda=search, rcode=code-slash, help=question-c |
+| AT34 | step icons are inline SVG from the bundled set (no external icon font or CDN) | PASS |  |
 | AT29 | every tooltip key on the page exists in the shared glossary (new v1.3 controls included) | PASS |  |
 | AT28 | the separate, disconnected Ordinal level order panel is gone (the order lives in the Column roles row) | PASS |  |
-| AT29 | version is 1.3.0 | PASS |  |
+| AT29 | version is 1.3.1 | PASS |  |
 | AT29 | UI desktop: light theme only (light page, white navbar, dark text; no large dark panels) | PASS | bg 0.93, nav 1.00, text 0.022; dark:  |
 | AT29 | UI desktop: clear step navigation: 10 numbered steps on one row, all visible at 1366 px, with a progress meter | PASS | 10 links; 2 of 9 steps done; active data |
 | AT29 | UI: the primary action (Go) is prominent: solid accent button, light text, at least 38 px tall | PASS | h 45, bg lum 0.041 |
@@ -427,17 +436,22 @@ Generated 2026-12-04 17:33 HST by tests/run_all.R.
 | AT29 | UI: progress advances as steps are finished (ticks on finished steps) | PASS | 2 -> 4: data,partition,tree,report |
 | AT26 | UI: every Column roles row has a checkbox | PASS | 35 rows |
 | AT26 | UI: with nothing selected the bulk buttons are disabled and the count reads 0 | PASS |  |
+| AT26 | UI: Undo bulk edit is hidden until there is something to undo | PASS |  |
 | AT26 | UI: clicking row checkboxes selects them and the count shows 2 | PASS | Attrition,DailyRate |
 | AT26 | UI: shift-click selects the whole range from the last clicked row | PASS | 7 selected: Attrition,DailyRate,Department,DistanceFromHome,Education,EducationField,EmployeeCount |
 | AT26 | UI: clicking a selected row clears it (count 6) | PASS |  |
 | AT26 | UI: the header checkbox selects every row | PASS |  |
 | AT26 | UI: Select none clears the selection | PASS |  |
 | AT26 | UI: Select all in the bulk bar selects every row | PASS |  |
-| AT26 | UI: the bulk bar sets the Assigned type of every selected row at once (3 rows -> Nominal), and the selection survives the table refresh | PASS | Ordinal -> Nominal; Ordinal -> Nominal; Ordinal -> Nominal |
+| AT26 | UI: the bulk bar sets the Assigned type of every selected row at once (3 rows -> Nominal), and the selection survives the table refresh | PASS | Ordinal,Ordinal,Ordinal -> Nominal,Nominal,Nominal ; checked: Education,JobLevel,StockOptionLevel ; count 3 |
+| AT26 | UI: after the bulk Set type, each of the three selected checkboxes is still checked() | PASS | Education,JobLevel,StockOptionLevel |
 | AT26 | UI: an Undo last bulk change button appears | PASS |  |
+| AT26 | UI: a bulk-bar tooltip sits off the Set type button (no overlap) | PASS | shown TRUE overlap FALSE place bottom |
+| AT26 | UI: the success toast is parked in the bottom-right corner, off the bulk-bar buttons | PASS | corner TRUE coversBar FALSE bottom 12 right 27 |
 | AT26 | UI: Undo restores the previous types | PASS |  |
+| AT26 | UI: Undo hides again once there is nothing left to undo | PASS |  |
 | AT26 | UI: the bulk bar sets Role for every selected row (Ignore) | PASS |  |
-| AT26 | UI: every bulk control has a glossary tooltip | PASS | 44 checked  |
+| AT26 | UI: every bulk control has a glossary tooltip | PASS | 43 checked  |
 | AT28 | UI: Ordinal rows show an inline Set order button and a short order preview (1 < 2 < 3 < ... < 5) | PASS | 1 < 2 < 3 < … < 5 |
 | AT28 | UI: Set order opens a compact editor right under that row | PASS |  |
 | AT28 | UI: the down arrow moves a level (2 < 1 < 3 < 4 < 5) and the preview updates | PASS | 2 < 1 < 3 < … < 5 |
@@ -445,25 +459,34 @@ Generated 2026-12-04 17:33 HST by tests/run_all.R.
 | AT28 | UI: every control in the order editor has a glossary tooltip | PASS | 37 checked  |
 | AT28 | UI: Reset returns to the natural order | PASS |  |
 | AT28 | UI: Done closes the editor and the row keeps the new order in its preview | PASS | 1 < 2 < 3 < … < 4 |
-| AT27 | UI: the R Code tab shows the live script with a step outline and records the actions just made (ordinal order, Go) | PASS | 7 steps, 2241 lines |
-| AT27 | UI: the page holds the whole script (engine included): line count on the page equals the script's | PASS | 2241 vs 2241 |
-| AT27 | UI: Copy puts the whole script on the clipboard and confirms it | PASS | 80519 chars; clipboard 80519 |
+| AT27 | UI: the R Code tab shows the live script with a step outline and records the actions just made (ordinal order, Go) | PASS | 7 steps, 2242 lines |
+| AT27 | UI: the page holds the whole script (engine included): line count on the page equals the script's | PASS | 2242 vs 2242 |
+| AT27 | UI: Copy puts the whole script on the clipboard and confirms it | PASS | 80601 chars; clipboard 80601 |
 | AT27 | UI: Download .R gives exactly the script shown on the page | PASS |  |
 | AT27 | UI: Download .Rmd gives an R Markdown report with one chunk per step | PASS |  |
 | AT27 | UI: clicking a step in the outline jumps to that step in the code | PASS |  |
 | AT27 | UI: every R Code control has a glossary tooltip | PASS | 12 checked  |
 | AT29 | UI: the code view is light too (no dark code panel) | PASS |  |
-| AT29 | UI 1280x720: all 10 steps visible in the step bar without page sideways scroll | PASS |  |
-| AT29 | UI 1440x900: all 10 steps visible in the step bar without page sideways scroll | PASS |  |
-| AT29 | UI 1920x1080: all 10 steps visible in the step bar without page sideways scroll | PASS |  |
+| AT29 | UI 1280x720: all 10 steps visible in the step bar without page sideways scroll | PASS | vis TRUE page 1265/1265 |
+| AT34 | UI 1280x720: step tabs are large (label at least 16 px, tap target at least 64 px), each with an inline icon and a tooltip | PASS | font 16.0 px; height 72; icons 10; gloss 10; table,layout-split,diagram-3,graph-up,bullseye,bar-chart,layers,search,code-slash,question-circle |
+| AT29 | UI 1366x768: all 10 steps visible in the step bar without page sideways scroll | PASS | vis TRUE page 1351/1351 |
+| AT34 | UI 1366x768: step tabs are large (label at least 16 px, tap target at least 64 px), each with an inline icon and a tooltip | PASS | font 16.0 px; height 72; icons 10; gloss 10; table,layout-split,diagram-3,graph-up,bullseye,bar-chart,layers,search,code-slash,question-circle |
+| AT29 | UI 1440x900: all 10 steps visible in the step bar without page sideways scroll | PASS | vis TRUE page 1425/1425 |
+| AT34 | UI 1440x900: step tabs are large (label at least 16 px, tap target at least 64 px), each with an inline icon and a tooltip | PASS | font 17.0 px; height 76; icons 10; gloss 10; table,layout-split,diagram-3,graph-up,bullseye,bar-chart,layers,search,code-slash,question-circle |
+| AT29 | UI 1920x1080: all 10 steps visible in the step bar without page sideways scroll | PASS | vis TRUE page 1905/1905 |
+| AT34 | UI 1920x1080: step tabs are large (label at least 16 px, tap target at least 64 px), each with an inline icon and a tooltip | PASS | font 18.0 px; height 76; icons 10; gloss 10; table,layout-split,diagram-3,graph-up,bullseye,bar-chart,layers,search,code-slash,question-circle |
 | AT17 | no browser console errors (v1.3 desktop) | PASS |  |
-| AT29 | UI phone: the step bar is a full-width swipeable row under the title with the active step in view; no page sideways scroll | PASS | bar 374x40; page 390/390 |
+| AT29 | UI phone: the step bar is a full-width swipeable row under the title with the active step in view; no page sideways scroll | PASS | bar 374x72; page 390/390 |
+| AT34 | UI phone: the step bar keeps all 10 icons, stays inside the page (no page sideways scroll) and is a horizontally scrollable icon row when the tabs do not all fit | PASS | 10 icons; bar scroll 405 / 374; page 390/390; h 72 |
+| AT26 | UI phone: Column roles names do not break mid-word at 390 px, and the page has no sideways scroll | PASS | 0 mid-word: ; page 390/390 |
 | AT26 | UI phone: tapping checkboxes (or their cell) selects rows; count shows 3 | PASS | DailyRate,Department,Education |
 | AT26 | UI phone: the bulk bar fits the screen with touch-sized controls (>= 36 px), no sideways page scroll | PASS | min height 40; page 390/390 |
+| AT26 | UI phone: after a bulk Role change the three checkboxes stay checked and the badge still reads 3 | PASS | checked DailyRate,Department,Education count 3 |
 | AT26 | UI phone: bulk role change, Undo, Select all and Select none all work by touch | PASS | all = 35 |
 | AT28 | UI phone: the order editor opens and fits the screen with touch-sized buttons | PASS | min button 36 px |
 | AT28 | UI phone: drag and drop by touch reorders the levels (1 dropped after 3 -> 2 < 3 < 1 < 4 < 5) | PASS | 2,3,1,4,5 |
 | AT28 | UI phone: Reset by touch returns to the natural order | PASS |  |
+| AT29 | UI phone: Fit is on by default after Go, so the tree is not clipped | PASS | scale 0.368; 285.992797851562 px in 286 px box; 2 of 7 nodes off-canvas |
 | AT27 | UI phone: the R Code tab fits the phone (code scrolls inside its box, no page sideways scroll) and Copy is touch-sized | PASS | page 390/390; copy 44 px |
 | AT17 | no browser console errors (v1.3 phone) | PASS |  |
-| AT19 | tools/leak_check.sh passes on the tree and the history | FAIL | docs/leak_check.log |
+| AT19 | tools/leak_check.sh passes on the tree and the history | PASS | docs/leak_check.log |

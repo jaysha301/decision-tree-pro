@@ -659,6 +659,8 @@ testServer(app_server, {
   session$setInputs(btn_go = 1)
   chk("V122", "S5 server: a menu-click split is marked manual (user = TRUE), Go keeps it at the root, grows below it, says so, and the node shows a manual tag", isTRUE(rv$tree$nodes[["1"]]$split$user) && identical(rv$tree$nodes[["1"]]$split$var, third) && n_splits(rv$tree) > 1 &&
       grepl("kept your 1 manual split", as.character(output$go_status$html)) && grepl("manual-tag", as.character(output$tree_html$html)), sprintf("%s; %d splits", third, n_splits(rv$tree)))
+  gs <- as.character(output$go_status$html)
+  chk("V122", "v1.3.1: Go status says 'split' or 'splits', never 'split(s)'", grepl("Go chose [0-9]+ splits? using", gs) && !grepl("split\\(s\\)", gs), gs)
   th <- as.character(output$tree_html$html)
   chk("V122", "S6 server: the tree badge names the small set (Test n<30 (k)) and does not use a bare n<30 label", grepl("Test n&lt;30 (", th, fixed = TRUE) && !grepl(">n&lt;30<", th, fixed = TRUE),
       substr(paste(regmatches(th, gregexpr(">[^<]*n(&lt;|<)30[^<]*<", th))[[1]], collapse = " "), 1, 160))

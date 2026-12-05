@@ -223,6 +223,16 @@ rcode_copy|Copy script|R Code|Copy the whole script, including the engine block,
 rcode_download|Download .R|R Code|Save the whole script as an .R file you can run with Rscript or open in RStudio.
 rcode_rmd|Download .Rmd|R Code|Save the same script as an R Markdown document, one section per step, ready to knit into a report.
 step_nav|Steps|Navigation|The steps of an analysis, from loading data to the R script. A tick means the step has been done in this session.
+tab_data|Data|Navigation|Load a file or a sample and set each column\'s modeling type and role.
+tab_partition|Partition|Navigation|Split the rows into Training, Validation and Test sets, or turn partitioning off.
+tab_tree|Tree|Navigation|Grow, prune and inspect the tree. Right-click a node for its menu.
+tab_report|Model report|Navigation|Metrics, charts and tables for every set, plus exports.
+tab_score|Score|Navigation|Score a new file with the current tree and download the predictions.
+tab_model|Tree-variables model|Navigation|A regression or classification model on the tree\'s variables, with weights and a profiler.
+tab_hier|Hierarchical|Navigation|Build a hierarchical regression in blocks of predictors.
+tab_eda|Explore data|Navigation|Describe the columns: distributions, a correlation heatmap and pairwise plots.
+tab_rcode|R Code|Navigation|A live R script of what you did in the app, ready to run and to download.
+tab_help|Help|Navigation|Method notes and the full glossary of every term used in the app.
 ')
 
 stopifnot(!anyDuplicated(GLOSSARY$key))

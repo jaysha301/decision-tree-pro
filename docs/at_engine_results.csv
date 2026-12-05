@@ -73,7 +73,7 @@
 "AT11","penguins file returns 3 probability columns",TRUE,""
 "AT11","regression predictions equal the leaf means",TRUE,""
 "AT14","setting a factor, Lock, Reset, Set to row, Remember Settings (server)",TRUE,"TRUE TRUE TRUE TRUE TRUE TRUE"
-"AT14","a factor change recomputes the prediction within 500 ms (server side)",TRUE,"276 ms"
+"AT14","a factor change recomputes the prediction within 500 ms (server side)",TRUE,"246 ms"
 "AT10","mosaic column widths are proportional to leaf n",TRUE,"16:45 6:114 7:179 17:78 9:196 5:417"
 "AT10","mosaic columns sorted from highest to lowest share of the chosen class",TRUE,"0.556 0.535 0.168 0.167 0.087 0.048"
 "AT10","the sort-level control reverses the order (No vs Yes)",TRUE,"5 9 17 7 6 16"
@@ -168,6 +168,10 @@
 "V122","m23: prunes that would remove or unsplit a locked node are detected (node itself, an ancestor, the Prune target)",TRUE,""
 "V122","m19: the Split and lock icons are inline SVG (no U+2442 or emoji font needed)",TRUE,""
 "V122","S5 server: a menu-click split is marked manual (user = TRUE), Go keeps it at the root, grows below it, says so, and the node shows a manual tag",TRUE,"StockOptionLevel; 7 splits"
+"V122","v1.3.1: Go status says 'split' or 'splits', never 'split(s)'",TRUE,"<p class=""note"">
+  Go chose 7 splits using 5-fold CV on Training. The Test set was not used.
+  <span class=""go-kept gtip"" data-gloss=""manual_split"" data-bs-title=""A split you chose yourself: from the node menu, a custom split or Split Best on a selected node. It is tagged manual. Go keeps it fixed, with the path to it, and still grows below it. Prune it to let Go choose again.""> It kept your 1 manual split fixed and grew below them.</span>
+</p>"
 "V122","S6 server: the tree badge names the small set (Test n<30 (k)) and does not use a bare n<30 label",TRUE,">Test n&lt;30 (15)< >Test n&lt;30 (21)< >Test n&lt;30 (21)<"
 "V122","server: the custom split controls render (numeric cut and a slider with its tooltip placed above the preview)",TRUE,""
 "V122","m21 server: the custom preview says the child is below the Minimum size split and Apply is blocked",TRUE,""
@@ -180,5 +184,5 @@
 "V122","S6: a leaf with Training n>=30 and Test n>=30 stays unflagged; Training n<30 stays flagged when no other sets are given",TRUE,""
 "V122","m25: run_all.R exits with status 1 if any check fails",TRUE,""
 "AT22","glossary defines every required term",TRUE,""
-"AT22","every tooltip key in the code and the rendered UI exists in the glossary",TRUE,"107 keys in rendered UI; bad: "
+"AT22","every tooltip key in the code and the rendered UI exists in the glossary",TRUE,"117 keys in rendered UI; bad: "
 "AT22","Help tab renders every glossary term with identical wording",TRUE,""
