@@ -17,7 +17,7 @@
 "AT27","server: a new tree action adds its step to the script",TRUE,""
 "AT27","server: Undo removes the step from the script; Redo puts it back",TRUE,""
 "AT27","script header names R and each package with its version, and the install line (CRAN only)",TRUE,"# R >= 4.0 (written on R 4.5.0). Packages: MASS 7.3.65, nnet 7.3.20, relaimpo 2.2.7, stats 4.5.0, utils 4.5.0, graphics 4.5.0, grDevices 4.5.0."
-"AT27","script Generated line includes a time zone (or a numeric UTC offset)",TRUE,"# Generated 2026-12-04 21:29 HST. Every action you took in the app, in order (undone steps left out)."
+"AT27","script Generated line includes a time zone (or a numeric UTC offset)",TRUE,"# Generated 2026-12-05 00:14 HST. Every action you took in the app, in order (undone steps left out)."
 "AT27","script Done line says split/splits and node/nodes, never 'split(s)' or 'node(s)'",TRUE,""
 "AT27","script parses and uses no R 4.1+ syntax (no |> or \(x)), so it runs on R 4.0",TRUE,""
 "AT27","script uses CRAN / recommended packages only, and no Shiny",TRUE,"nnet,MASS,relaimpo"
