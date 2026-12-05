@@ -212,15 +212,30 @@
   var fitScale = 1, fitMode = "auto";
   function applyFit() {
     var root = document.querySelector(".tree-root"), box = document.querySelector(".tree-scroll"); if (!root || !box) return;
-    root.style.transform = ""; root.classList.remove("fit"); box.style.height = ""; fitScale = 1;
-    var need = root.scrollWidth, have = box.clientWidth; if (!have || !need) return;
+    root.style.transform = ""; root.classList.remove("fit"); root.style.marginRight = ""; root.style.marginBottom = ""; box.style.height = ""; fitScale = 1;
+    var need = root.scrollWidth, needH = root.scrollHeight, have = box.clientWidth; if (!have || !need) return;
     var k = Math.min(1, have / need);
     var mode = (fitMode === "auto" && phoneView()) ? "on" : fitMode;
     var on = mode === "on" || (mode === "auto" && k >= 0.6);
-    if (on && k < 1) { fitScale = k; root.classList.add("fit"); root.style.transform = "scale(" + k.toFixed(4) + ")"; box.style.height = Math.ceil(root.scrollHeight * k + 4) + "px"; }
-    box.classList.toggle("fitted", fitScale < 1); if (fitScale < 1) box.scrollLeft = 0;
-    // A tree wider than its box starts centred on the root node rather than at its left edge.
-    if (fitScale === 1 && need > have && box.scrollLeft === 0) {
+    // Readable floor: never go below 0.6, and never below an 11 px effective node font.
+    var sample = root.querySelector(".nlab") || root.querySelector(".nbox");
+    var fs = sample ? parseFloat(window.getComputedStyle(sample).fontSize) : 12;
+    var minK = Math.max(0.6, 11 / (fs || 12));
+    if (on && k < 1) {
+      fitScale = Math.max(k, minK);
+      root.classList.add("fit");
+      root.style.transform = "scale(" + fitScale.toFixed(4) + ")";
+      // Negative margin shrinks the layout box to the visual (scaled) size so the box can pan the remainder.
+      root.style.marginRight = Math.min(0, need * fitScale - need) + "px";
+      root.style.marginBottom = Math.min(0, needH * fitScale - needH) + "px";
+      box.style.height = Math.ceil(needH * fitScale + 10) + "px";
+    }
+    var visualW = need * fitScale, fullyIn = visualW <= have + 1;
+    // Only lock overflow when the scaled tree actually fits the box; otherwise keep sideways scroll / pan.
+    box.classList.toggle("fitted", fitScale < 1 && fullyIn);
+    if (fullyIn) box.scrollLeft = 0;
+    // A tree wider than its box (full size, or scaled but still wider) starts centred on the root node.
+    if (!fullyIn && box.scrollLeft === 0) {
       var n1 = document.getElementById("node-1");
       if (n1) { var br = box.getBoundingClientRect(), nr = n1.getBoundingClientRect(); box.scrollLeft = Math.max(0, nr.left + nr.width / 2 - br.left - have / 2); }
     }
@@ -483,5 +498,127 @@
     if (window.Shiny && Shiny.addCustomMessageHandler) Shiny.addCustomMessageHandler("dtp_progress", function (msg) { setProgress(msg.done); });
   });
   // keep the active step in view in the horizontally scrolling step bar (phones, narrow laptops)
-  document.addEventListener("shown.bs.tab", function (e) { var a = e.target; if (a && a.closest && a.closest(".navbar")) { try { a.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" }); } catch (x) {} window.scrollTo({ top: 0 }); } });
+  document.addEventListener("shown.bs.tab", function (e) { var a = e.target; if (a && a.closest && a.closest(".navbar")) { try { a.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" }); } catch (x) {} window.scrollTo({ top: 0 }); markStepOverflow(); } });
+  function ensureStepHints() {
+    var nav = document.querySelector(".navbar"); if (!nav) return;
+    function hint(side) {
+      var id = "step-more-" + side, el = document.getElementById(id);
+      if (el) return el;
+      el = document.createElement("button");
+      el.id = id; el.type = "button"; el.className = "step-more-hint " + side;
+      el.setAttribute("aria-label", side === "right" ? "More steps" : "Previous steps");
+      el.setAttribute("data-gloss", "step_more");
+      el.setAttribute("data-bs-title", (window.DTP_GLOSS && window.DTP_GLOSS.step_more) || "More steps sit off to the side of this bar. Scroll sideways, or use this control, to reach them.");
+      el.classList.add("gtip");
+      el.innerHTML = side === "right"
+        ? '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M5.2 2.3a.75.75 0 0 1 1.06 0l5.2 5.2a.75.75 0 0 1 0 1.06l-5.2 5.2a.75.75 0 1 1-1.06-1.06L9.84 8 5.2 3.36a.75.75 0 0 1 0-1.06z"/></svg>'
+        : '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M10.8 2.3a.75.75 0 0 1 0 1.06L6.16 8l4.64 4.64a.75.75 0 1 1-1.06 1.06l-5.2-5.2a.75.75 0 0 1 0-1.06l5.2-5.2a.75.75 0 0 1 1.06 0z"/></svg>';
+      el.addEventListener("click", function () {
+        var ul = document.querySelector(".navbar .navbar-nav"); if (!ul) return;
+        ul.scrollBy({ left: side === "right" ? Math.max(80, ul.clientWidth * 0.7) : -Math.max(80, ul.clientWidth * 0.7), behavior: "smooth" });
+      });
+      nav.appendChild(el);
+      return el;
+    }
+    hint("left"); hint("right");
+    initTips(nav);
+  }
+  function markStepOverflow() {
+    var ul = document.querySelector(".navbar .navbar-nav"); if (!ul) return;
+    ensureStepHints();
+    var moreL = ul.scrollLeft > 2, moreR = ul.scrollLeft + ul.clientWidth < ul.scrollWidth - 2;
+    ul.classList.toggle("step-more-left", moreL);
+    ul.classList.toggle("step-more-right", moreR);
+    var l = document.getElementById("step-more-left"), r = document.getElementById("step-more-right");
+    if (l) { if (moreL) l.removeAttribute("hidden"); else l.setAttribute("hidden", ""); }
+    if (r) { if (moreR) r.removeAttribute("hidden"); else r.setAttribute("hidden", ""); }
+  }
+  document.addEventListener("DOMContentLoaded", function () {
+    var ul = document.querySelector(".navbar .navbar-nav");
+    if (ul && !ul.getAttribute("data-dtp-scroll")) {
+      ul.setAttribute("data-dtp-scroll", "1");
+      ul.addEventListener("scroll", markStepOverflow, { passive: true });
+    }
+    markStepOverflow();
+  });
+  window.addEventListener("resize", function () { markStepOverflow(); });
+
+  // Park success toasts in a free corner so they do not cover the bulk bar, table rows, or the Preview.
+  var placingToasts = false;
+  function placeToasts() {
+    if (placingToasts) return;
+    var p = document.getElementById("shiny-notification-panel"); if (!p) return;
+    if (!p.children || !p.children.length) return;
+    if (window.getComputedStyle(p).display === "none" || window.getComputedStyle(p).visibility === "hidden") return;
+    placingToasts = true;
+    try {
+      function setBox(left, top) {
+        if (left === "0" || left === 0) {
+          p.style.setProperty("left", "0px", "important");
+          p.style.setProperty("top", "0px", "important");
+        } else {
+          p.style.setProperty("left", Math.round(left) + "px", "important");
+          p.style.setProperty("top", Math.round(top) + "px", "important");
+        }
+        p.style.setProperty("right", "auto", "important");
+        p.style.setProperty("bottom", "auto", "important");
+      }
+      setBox(0, 0);
+      var w = p.offsetWidth, h = p.offsetHeight, vw = window.innerWidth, vh = window.innerHeight;
+      if (!w || !h) return;
+      function hits(left, top) {
+        var r = { left: left, top: top, right: left + w, bottom: top + h };
+        if (r.left < 4 || r.top < 4 || r.right > vw - 4 || r.bottom > vh - 4) return true;
+        var els = document.querySelectorAll("#bulk-bar, #preview, .spec-table tbody, .tree-scroll, .tree-tools"), i, b, pane;
+        for (i = 0; i < els.length; i++) {
+          pane = els[i].closest(".tab-pane");
+          if (pane && !pane.classList.contains("active")) continue;
+          b = els[i].getBoundingClientRect();
+          if (b.width < 2 || b.height < 2) continue;
+          if (!(r.right < b.left + 1 || r.left > b.right - 1 || r.bottom < b.top + 1 || r.top > b.bottom - 1)) return true;
+        }
+        return false;
+      }
+      var cands = [], bar = document.getElementById("bulk-bar"), nav = document.querySelector(".navbar");
+      if (bar && bar.offsetWidth > 2) {
+        var br = bar.getBoundingClientRect();
+        if (br.width > 2 && br.height > 2) cands.push({ left: Math.max(8, br.right - w), top: br.top - h - 8 });
+      }
+      var navB = 0;
+      if (nav) { var nr = nav.getBoundingClientRect(); if (nr.bottom > 0 && nr.top < 160) navB = nr.bottom; }
+      cands.push({ left: vw - w - 16, top: 12 });
+      if (navB) cands.push({ left: vw - w - 16, top: navB + 8 });
+      cands.push({ left: 16, top: navB ? navB + 8 : 12 });
+      cands.push({ left: 16, top: vh - h - 16 });
+      cands.push({ left: vw - w - 16, top: vh - h - 16 });
+      var pick = null, i;
+      for (i = 0; i < cands.length; i++) { if (!hits(cands[i].left, cands[i].top)) { pick = cands[i]; break; } }
+      if (!pick) pick = { left: 16, top: 12 };
+      setBox(pick.left, pick.top);
+    } finally {
+      placingToasts = false;
+    }
+  }
+  function watchToasts() {
+    var p = document.getElementById("shiny-notification-panel");
+    if (!p || p.getAttribute("data-dtp-toast")) return !!p;
+    p.setAttribute("data-dtp-toast", "1");
+    function placeToastsSoon() { placeToasts(); if (window.requestAnimationFrame) requestAnimationFrame(placeToasts); setTimeout(placeToasts, 60); }
+    if (window.MutationObserver) new MutationObserver(function () { placeToastsSoon(); }).observe(p, { childList: true, subtree: true });
+    window.addEventListener("resize", placeToasts);
+    window.addEventListener("scroll", placeToasts, true);
+    placeToastsSoon();
+    return true;
+  }
+  function armToastWatch() {
+    if (watchToasts()) return;
+    if (window.MutationObserver) {
+      var mo = new MutationObserver(function () { if (watchToasts()) mo.disconnect(); });
+      mo.observe(document.documentElement, { childList: true, subtree: true });
+    }
+    document.addEventListener("shiny:sessioninitialized", watchToasts);
+    [200, 800, 2000].forEach(function (ms) { setTimeout(watchToasts, ms); });
+  }
+  document.addEventListener("DOMContentLoaded", armToastWatch);
+  if (document.readyState !== "loading") armToastWatch();
 })();

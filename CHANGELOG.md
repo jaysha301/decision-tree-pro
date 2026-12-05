@@ -2,12 +2,14 @@
 ## 1.3.1 (2026-12-04)
 - After a bulk Set type or Role, the selected checkboxes stay ticked and the count stays in step with them (the table redraw no longer leaves the boxes unchecked).
 - On a phone, Column roles names no longer break mid-word (break-word, with a wider Name column).
-- Fit tree is on by default on phones, so a wide tree is not clipped after Go. Fit can still be turned off.
+- Fit tree is on by default on phones. A wide tree is scaled down only as far as a readable size; you can still pan sideways, and Fit can be turned off.
 - The Undo bulk edit button is hidden until there is something to undo.
-- Bulk-bar tooltips open below the buttons, after a short delay; success toasts appear in the bottom-right corner.
+- Bulk-bar tooltips open below the buttons, after a short delay; success toasts are parked off the bulk bar, table and Preview, and dismiss after 3 seconds.
 - "Go chose 3 split(s)" now reads "3 splits" (or "1 split"). The generated script's Done line does the same for splits and nodes.
 - The generated script's "Generated" line includes a time zone.
-- The top step tabs are larger and more prominent, each with a matching icon from Bootstrap Icons v1.11.3 (MIT, bundled in www/icons/ and inlined in the bar). On a phone the bar is a horizontally scrollable icon row that stays inside the page.
+- The top step tabs are larger and more prominent, each with a matching icon from Bootstrap Icons v1.11.3 (MIT, bundled in www/icons/ and inlined in the bar). On a phone the bar is a horizontally scrollable icon row that stays inside the page: tabs keep their own width with a real gap, all ten are reachable, and a thin scrollbar plus edge fade and chevrons (with a glossary tooltip) show that there are more steps.
+- On a phone, default Fit scales the tree only down to a readable size (at least 0.6, and not below an 11 px effective node font) and keeps sideways scroll and pan for the rest, rather than shrinking text to a few pixels and locking overflow.
+- Success toasts auto-dismiss sooner and are parked off the bulk bar, the Column roles table and the Preview.
 
 ## 1.3.0 (2026-12-04)
 - Bulk edits in Column roles (AT26): row checkboxes, select all / none, shift-click ranges, a count of selected rows, a bulk bar that sets Role or Assigned type for every selected row, and Undo for the last bulk change. Y and constant columns are skipped and named. Works by touch on a phone.

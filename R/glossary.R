@@ -223,6 +223,7 @@ rcode_copy|Copy script|R Code|Copy the whole script, including the engine block,
 rcode_download|Download .R|R Code|Save the whole script as an .R file you can run with Rscript or open in RStudio.
 rcode_rmd|Download .Rmd|R Code|Save the same script as an R Markdown document, one section per step, ready to knit into a report.
 step_nav|Steps|Navigation|The steps of an analysis, from loading data to the R script. A tick means the step has been done in this session.
+step_more|More steps|Navigation|More steps sit off to the side of this bar. Scroll sideways, or use this control, to reach them.
 tab_data|Data|Navigation|Load a file or a sample and set each column\'s modeling type and role.
 tab_partition|Partition|Navigation|Split the rows into Training, Validation and Test sets, or turn partitioning off.
 tab_tree|Tree|Navigation|Grow, prune and inspect the tree. Right-click a node for its menu.

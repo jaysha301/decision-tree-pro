@@ -40,7 +40,7 @@ table.mini td { padding: 2px 6px; font-size: .88rem; }
 .row-actions { display: flex; flex-wrap: wrap; gap: 4px; align-items: flex-end; margin-bottom: 8px; }
 .row-actions .form-group { margin-bottom: 0; min-width: 160px; }
 /* Tree */
-.tree-scroll { overflow: auto; max-height: 70vh; padding: 6px; touch-action: pan-x pan-y pinch-zoom; }
+.tree-scroll { overflow: auto; max-height: 70vh; padding: 8px; touch-action: pan-x pan-y pinch-zoom; }
 .tree-root { display: inline-block; min-width: 100%; }
 .tnode { display: flex; flex-direction: column; align-items: center; position: relative; padding: 0 6px; }
 .tkids { display: flex; flex-direction: row; justify-content: center; align-items: flex-start; padding-top: 14px; position: relative; }
@@ -257,6 +257,8 @@ h1, h2, h3, h4, h5 { color: var(--ink); letter-spacing: -.01em; font-weight: 650
   flex: 1 1 100% !important; width: 100% !important; max-width: 100%; min-width: 0; gap: 0; padding: 0; margin: 0;
   border-top: 1px solid var(--line); background: #F4F6F8; }
 .navbar .navbar-nav::-webkit-scrollbar { height: 0; }
+.step-more-hint { display: none; }
+
 .navbar .navbar-nav > li, .navbar .nav-item { flex: 1 1 0; min-width: 0; float: none !important; }
 .navbar .navbar-nav > li > a, .navbar .nav-link { color: var(--muted) !important; font-weight: 650; min-height: 72px; padding: 8px 4px 6px !important; border-bottom: 3px solid transparent; border-radius: 0;
   display: flex; align-items: center; justify-content: center; width: 100%;
@@ -406,18 +408,33 @@ table.dataTable.display tbody tr.odd > .sorting_1, table.dataTable tbody tr > td
 
 /* ---- phones ---- */
 @media (max-width: 767px) {
-  .navbar > .container-fluid { padding: 0 8px; flex-wrap: wrap; }
+  .navbar > .container-fluid { padding: 0 8px; flex-wrap: wrap; position: relative; }
   .navbar .navbar-header { flex: 1 1 100%; }
-  .navbar .navbar-nav { flex: 1 0 100% !important; width: 100%; max-width: 100%; overflow-x: auto; overflow-y: hidden; scrollbar-width: none;
-    -webkit-overflow-scrolling: touch; scroll-snap-type: x proximity;
-    -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 12px, #000 calc(100% - 18px), transparent 100%); mask-image: linear-gradient(90deg, transparent 0, #000 12px, #000 calc(100% - 18px), transparent 100%); }
-  .navbar .nav-item { flex: 0 0 auto; scroll-snap-align: start; }
-  .navbar .nav-link { min-height: 64px; min-width: 68px; padding: 8px 10px 6px !important; }
-  .step { font-size: 12px; gap: 3px; }
+  .navbar .navbar-nav { flex: 1 0 100% !important; width: 100%; max-width: 100%; overflow-x: auto; overflow-y: hidden;
+    -webkit-overflow-scrolling: touch; scroll-snap-type: x proximity; gap: 8px;
+    scrollbar-width: thin; scrollbar-color: #9AA0A6 #EEF1F4; }
+  .navbar .navbar-nav::-webkit-scrollbar { display: block; height: 5px; }
+  .navbar .navbar-nav::-webkit-scrollbar-track { background: #EEF1F4; }
+  .navbar .navbar-nav::-webkit-scrollbar-thumb { background: #9AA0A6; border-radius: 4px; }
+  /* Beat the desktop rule (.navbar .navbar-nav > li, specificity 0,2,1) so tabs do not shrink or overlap. */
+  .navbar .navbar-nav > li, .navbar .nav-item { flex: 0 0 auto; min-width: auto; scroll-snap-align: start; }
+  .navbar .navbar-nav > li > a, .navbar .nav-link { min-height: 64px; min-width: 68px; width: auto; padding: 8px 10px 6px !important; }
+  .step { font-size: 12px; gap: 3px; width: auto; }
   .step-icon, .step-icon-svg { width: 22px; height: 22px; }
   .step-num { display: none; }
   .step .lbl-full { display: none; } .step .lbl-short { display: inline; }
   .navbar .navbar-brand { padding: 8px 0 2px; }
+  /* Stronger edge fade + tappable chevrons so it is clear there are more steps. */
+  .navbar .navbar-nav.step-more-right { -webkit-mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 36px), transparent 100%); mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 36px), transparent 100%); }
+  .navbar .navbar-nav.step-more-left { -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 36px, #000 100%); mask-image: linear-gradient(90deg, transparent 0, #000 36px, #000 100%); }
+  .navbar .navbar-nav.step-more-left.step-more-right { -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 28px, #000 calc(100% - 36px), transparent 100%); mask-image: linear-gradient(90deg, transparent 0, #000 28px, #000 calc(100% - 36px), transparent 100%); }
+  .step-more-hint { display: flex; position: absolute; z-index: 4; top: auto; bottom: 14px; width: 28px; height: 28px; padding: 0;
+    align-items: center; justify-content: center; border: 0; border-radius: 999px; background: #1F3A5F; color: #FFFFFF;
+    box-shadow: 0 2px 8px rgba(16,24,40,.28); }
+  .step-more-hint[hidden] { display: none !important; }
+  .step-more-hint.right { right: 6px; }
+  .step-more-hint.left { left: 6px; }
+  .step-more-hint svg { width: 14px; height: 14px; display: block; }
   .tab-content > .tab-pane { padding: 8px 8px 24px; }
   .badge-row { padding: 10px 8px 0; }
   .sp-track { width: 90px; }
@@ -437,16 +454,29 @@ table.dataTable.display tbody tr.odd > .sorting_1, table.dataTable tbody tr > td
   .spec-table .col-name { min-width: 16rem; max-width: none; overflow-wrap: break-word; word-break: normal; hyphens: manual; line-height: 1.25; }
   .spec-table td select.spec-sel[data-field="role"] { min-width: 84px; }
 }
-/* v1.3.1: park toasts in the bottom-right corner so they do not cover the Column roles table. */
+/* v1.3.1: park toasts in the top-right corner so they do not cover the Column roles table or the Preview. */
 #shiny-notification-panel {
-  position: fixed;
-  top: auto;
-  right: 16px;
-  bottom: 16px;
-  left: auto;
-  width: auto;
+  position: fixed !important;
+  top: 12px !important;
+  right: 16px !important;
+  bottom: auto !important;
+  left: auto !important;
+  width: auto !important;
+  height: auto !important;
   max-width: min(360px, calc(100vw - 24px));
+  max-height: 40vh;
   z-index: 1080;
+}
+#shiny-notification-panel .shiny-notification {
+  margin: 0;
+  padding: 8px 28px 8px 12px;
+  font-size: 13px;
+  line-height: 1.35;
+  box-shadow: 0 6px 18px rgba(16,24,40,.18);
+}
+#shiny-notification-panel .shiny-notification-close {
+  top: 6px;
+  right: 8px;
 }
 /* v1.3 phone fit: give the tree and the node-menu sheet back the width the new card padding took, and keep the
    candidate table inside the sheet with the wider UI type (no sideways scroll, no mid-word breaks). */

@@ -477,18 +477,27 @@ ctr <- jsj(b, "JSON.stringify((function(){ var s = document.querySelector('.tree
 chk("V122", "UI phone: the tree toolbar items never overlap", isTRUE(js(b, TOOLS_JS)))
 chk("V122", "UI phone: a tree wider than the screen opens centred on the root node; the Focus class picker shows its value; the leaf graph legend does not overlap its axis title, which fits the chart", isTRUE(ctr$centred) && ctr$fw >= 100 && !isTRUE(ctr$overlap) && ctr$xtw <= ctr$plotw, sprintf("picker %.0f px; axis title %.0f of %.0f px", ctr$fw, ctr$xtw, ctr$plotw))
 # v1.3.1: Fit is on by default on a phone, so take the Fit screenshot first (a real frame of the fitted tree).
-fz0 <- jsj(b, "JSON.stringify({k: window.DTP_LAYOUT.scale(), w: document.querySelector('.tree-root').getBoundingClientRect().width, box: document.querySelector('.tree-scroll').clientWidth, pressed: (document.getElementById('btn_fit_tree')||{}).getAttribute('aria-pressed')})")
+FIT_JS <- "JSON.stringify((function(){ var box = document.querySelector('.tree-scroll'), root = document.querySelector('.tree-root'), lab = root.querySelector('.nlab') || root.querySelector('.nbox');
+  var fs = lab ? parseFloat(getComputedStyle(lab).fontSize) : 0, k = window.DTP_LAYOUT.scale(), ox = getComputedStyle(box).overflowX;
+  var sl0 = box.scrollLeft; box.scrollLeft = sl0 + 40; var moved = box.scrollLeft !== sl0; box.scrollLeft = sl0;
+  return {k: k, w: root.getBoundingClientRect().width, box: box.clientWidth, pressed: (document.getElementById('btn_fit_tree')||{}).getAttribute('aria-pressed'),
+    fs: fs, effective: fs * k, overflowX: ox, canPan: moved || (root.getBoundingClientRect().width > box.clientWidth + 1 && ox !== 'hidden' && ox !== 'clip')}; })())"
+fz0 <- jsj(b, FIT_JS)
 br5 <- jsj(b, BR_JS)
 js(b, "document.querySelector('.tree-tools').scrollIntoView({block: 'start', behavior: 'instant'}); 1"); Sys.sleep(0.6)
 chk("V122", "UI: no tooltip is left stuck on screen after changing tabs", isTRUE(js(b, "document.querySelectorAll('.tooltip.show').length === 0")))
 js(b, "document.querySelector('.tree-scroll').scrollIntoView({block: 'center', behavior: 'instant'}); 1"); Sys.sleep(0.6)
 vshot(b, "v121_resp_phone390_tree_fit")
-chk("V122", "UI phone: Fit is on by default after Go, so a wide tree is not clipped (branches still meet the nodes)", isTRUE(fz0$k < 1) && isTRUE(fz0$w <= fz0$box + 1) && isTRUE(br5$ends) && identical(fz0$pressed, "true"), sprintf("scale %.2f; %.0f px in a %s px box", fz0$k, fz0$w, fz0$box))
+chk("V122", "UI phone: Fit is on by default after Go, at a readable scale (at least 0.6, at least 11 px type), with sideways pan if the tree is still wider than the box (branches still meet the nodes)",
+    isTRUE(fz0$k < 1) && isTRUE(fz0$k >= 0.6 - 1e-6) && isTRUE(fz0$effective >= 10.5) && isTRUE(br5$ends) && identical(fz0$pressed, "true") && (isTRUE(fz0$w <= fz0$box + 1) || (isTRUE(fz0$canPan) && !identical(fz0$overflowX, "hidden"))),
+    sprintf("scale %.2f; effective %.1f px; %.0f px in a %s px box; overflow %s", fz0$k, fz0$effective, fz0$w, fz0$box, fz0$overflowX))
 js(b, "document.getElementById('btn_fit_tree').click(); 1"); Sys.sleep(0.5)
 fz1 <- jsj(b, "JSON.stringify({k: window.DTP_LAYOUT.scale()})")
 js(b, "document.getElementById('btn_fit_tree').click(); 1"); Sys.sleep(0.5)
-fz2 <- jsj(b, "JSON.stringify({k: window.DTP_LAYOUT.scale(), w: document.querySelector('.tree-root').getBoundingClientRect().width, box: document.querySelector('.tree-scroll').clientWidth})")
-chk("V122", "UI: pressing Fit tree returns to full size; pressing again shrinks the tree to the box", isTRUE(fz1$k == 1) && isTRUE(fz2$k < 1) && isTRUE(fz2$w <= fz2$box + 1), sprintf("off %.2f -> on %.2f", fz1$k, fz2$k))
+fz2 <- jsj(b, FIT_JS)
+chk("V122", "UI: pressing Fit tree returns to full size; pressing again scales it down only as far as a readable size and keeps pan if it is still wider than the box",
+    isTRUE(fz1$k == 1) && isTRUE(fz2$k < 1) && isTRUE(fz2$k >= 0.6 - 1e-6) && isTRUE(fz2$effective >= 10.5) && isTRUE(fz2$canPan || fz2$w <= fz2$box + 1),
+    sprintf("off %.2f -> on %.2f (effective %.1f px)", fz1$k, fz2$k, fz2$effective))
 set_vp(b, 1366, 768); js(b, "window.scrollTo({top: 0, behavior: 'instant'}); 1")
 chk("AT17", "no raw R error text on any visited tab (desktop)", !isTRUE(raw_err_text(b)) && !nzchar(visible_errors(b)), visible_errors(b))
 chk("AT17", "no browser console errors (desktop)", length(attr(b, "errs")$list) == 0, paste(attr(b, "errs")$list, collapse = " | "))

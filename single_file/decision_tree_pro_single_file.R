@@ -59,7 +59,7 @@ table.mini td { padding: 2px 6px; font-size: .88rem; }
 .row-actions { display: flex; flex-wrap: wrap; gap: 4px; align-items: flex-end; margin-bottom: 8px; }
 .row-actions .form-group { margin-bottom: 0; min-width: 160px; }
 /* Tree */
-.tree-scroll { overflow: auto; max-height: 70vh; padding: 6px; touch-action: pan-x pan-y pinch-zoom; }
+.tree-scroll { overflow: auto; max-height: 70vh; padding: 8px; touch-action: pan-x pan-y pinch-zoom; }
 .tree-root { display: inline-block; min-width: 100%; }
 .tnode { display: flex; flex-direction: column; align-items: center; position: relative; padding: 0 6px; }
 .tkids { display: flex; flex-direction: row; justify-content: center; align-items: flex-start; padding-top: 14px; position: relative; }
@@ -276,6 +276,8 @@ h1, h2, h3, h4, h5 { color: var(--ink); letter-spacing: -.01em; font-weight: 650
   flex: 1 1 100% !important; width: 100% !important; max-width: 100%; min-width: 0; gap: 0; padding: 0; margin: 0;
   border-top: 1px solid var(--line); background: #F4F6F8; }
 .navbar .navbar-nav::-webkit-scrollbar { height: 0; }
+.step-more-hint { display: none; }
+
 .navbar .navbar-nav > li, .navbar .nav-item { flex: 1 1 0; min-width: 0; float: none !important; }
 .navbar .navbar-nav > li > a, .navbar .nav-link { color: var(--muted) !important; font-weight: 650; min-height: 72px; padding: 8px 4px 6px !important; border-bottom: 3px solid transparent; border-radius: 0;
   display: flex; align-items: center; justify-content: center; width: 100%;
@@ -425,18 +427,33 @@ table.dataTable.display tbody tr.odd > .sorting_1, table.dataTable tbody tr > td
 
 /* ---- phones ---- */
 @media (max-width: 767px) {
-  .navbar > .container-fluid { padding: 0 8px; flex-wrap: wrap; }
+  .navbar > .container-fluid { padding: 0 8px; flex-wrap: wrap; position: relative; }
   .navbar .navbar-header { flex: 1 1 100%; }
-  .navbar .navbar-nav { flex: 1 0 100% !important; width: 100%; max-width: 100%; overflow-x: auto; overflow-y: hidden; scrollbar-width: none;
-    -webkit-overflow-scrolling: touch; scroll-snap-type: x proximity;
-    -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 12px, #000 calc(100% - 18px), transparent 100%); mask-image: linear-gradient(90deg, transparent 0, #000 12px, #000 calc(100% - 18px), transparent 100%); }
-  .navbar .nav-item { flex: 0 0 auto; scroll-snap-align: start; }
-  .navbar .nav-link { min-height: 64px; min-width: 68px; padding: 8px 10px 6px !important; }
-  .step { font-size: 12px; gap: 3px; }
+  .navbar .navbar-nav { flex: 1 0 100% !important; width: 100%; max-width: 100%; overflow-x: auto; overflow-y: hidden;
+    -webkit-overflow-scrolling: touch; scroll-snap-type: x proximity; gap: 8px;
+    scrollbar-width: thin; scrollbar-color: #9AA0A6 #EEF1F4; }
+  .navbar .navbar-nav::-webkit-scrollbar { display: block; height: 5px; }
+  .navbar .navbar-nav::-webkit-scrollbar-track { background: #EEF1F4; }
+  .navbar .navbar-nav::-webkit-scrollbar-thumb { background: #9AA0A6; border-radius: 4px; }
+  /* Beat the desktop rule (.navbar .navbar-nav > li, specificity 0,2,1) so tabs do not shrink or overlap. */
+  .navbar .navbar-nav > li, .navbar .nav-item { flex: 0 0 auto; min-width: auto; scroll-snap-align: start; }
+  .navbar .navbar-nav > li > a, .navbar .nav-link { min-height: 64px; min-width: 68px; width: auto; padding: 8px 10px 6px !important; }
+  .step { font-size: 12px; gap: 3px; width: auto; }
   .step-icon, .step-icon-svg { width: 22px; height: 22px; }
   .step-num { display: none; }
   .step .lbl-full { display: none; } .step .lbl-short { display: inline; }
   .navbar .navbar-brand { padding: 8px 0 2px; }
+  /* Stronger edge fade + tappable chevrons so it is clear there are more steps. */
+  .navbar .navbar-nav.step-more-right { -webkit-mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 36px), transparent 100%); mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 36px), transparent 100%); }
+  .navbar .navbar-nav.step-more-left { -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 36px, #000 100%); mask-image: linear-gradient(90deg, transparent 0, #000 36px, #000 100%); }
+  .navbar .navbar-nav.step-more-left.step-more-right { -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 28px, #000 calc(100% - 36px), transparent 100%); mask-image: linear-gradient(90deg, transparent 0, #000 28px, #000 calc(100% - 36px), transparent 100%); }
+  .step-more-hint { display: flex; position: absolute; z-index: 4; top: auto; bottom: 14px; width: 28px; height: 28px; padding: 0;
+    align-items: center; justify-content: center; border: 0; border-radius: 999px; background: #1F3A5F; color: #FFFFFF;
+    box-shadow: 0 2px 8px rgba(16,24,40,.28); }
+  .step-more-hint[hidden] { display: none !important; }
+  .step-more-hint.right { right: 6px; }
+  .step-more-hint.left { left: 6px; }
+  .step-more-hint svg { width: 14px; height: 14px; display: block; }
   .tab-content > .tab-pane { padding: 8px 8px 24px; }
   .badge-row { padding: 10px 8px 0; }
   .sp-track { width: 90px; }
@@ -456,16 +473,29 @@ table.dataTable.display tbody tr.odd > .sorting_1, table.dataTable tbody tr > td
   .spec-table .col-name { min-width: 16rem; max-width: none; overflow-wrap: break-word; word-break: normal; hyphens: manual; line-height: 1.25; }
   .spec-table td select.spec-sel[data-field="role"] { min-width: 84px; }
 }
-/* v1.3.1: park toasts in the bottom-right corner so they do not cover the Column roles table. */
+/* v1.3.1: park toasts in the top-right corner so they do not cover the Column roles table or the Preview. */
 #shiny-notification-panel {
-  position: fixed;
-  top: auto;
-  right: 16px;
-  bottom: 16px;
-  left: auto;
-  width: auto;
+  position: fixed !important;
+  top: 12px !important;
+  right: 16px !important;
+  bottom: auto !important;
+  left: auto !important;
+  width: auto !important;
+  height: auto !important;
   max-width: min(360px, calc(100vw - 24px));
+  max-height: 40vh;
   z-index: 1080;
+}
+#shiny-notification-panel .shiny-notification {
+  margin: 0;
+  padding: 8px 28px 8px 12px;
+  font-size: 13px;
+  line-height: 1.35;
+  box-shadow: 0 6px 18px rgba(16,24,40,.18);
+}
+#shiny-notification-panel .shiny-notification-close {
+  top: 6px;
+  right: 8px;
 }
 /* v1.3 phone fit: give the tree and the node-menu sheet back the width the new card padding took, and keep the
    candidate table inside the sheet with the wider UI type (no sideways scroll, no mid-word breaks). */
@@ -691,15 +721,30 @@ INLINE_JS <- r"---(/* Decision Tree Pro: tooltips from the shared glossary, tree
   var fitScale = 1, fitMode = "auto";
   function applyFit() {
     var root = document.querySelector(".tree-root"), box = document.querySelector(".tree-scroll"); if (!root || !box) return;
-    root.style.transform = ""; root.classList.remove("fit"); box.style.height = ""; fitScale = 1;
-    var need = root.scrollWidth, have = box.clientWidth; if (!have || !need) return;
+    root.style.transform = ""; root.classList.remove("fit"); root.style.marginRight = ""; root.style.marginBottom = ""; box.style.height = ""; fitScale = 1;
+    var need = root.scrollWidth, needH = root.scrollHeight, have = box.clientWidth; if (!have || !need) return;
     var k = Math.min(1, have / need);
     var mode = (fitMode === "auto" && phoneView()) ? "on" : fitMode;
     var on = mode === "on" || (mode === "auto" && k >= 0.6);
-    if (on && k < 1) { fitScale = k; root.classList.add("fit"); root.style.transform = "scale(" + k.toFixed(4) + ")"; box.style.height = Math.ceil(root.scrollHeight * k + 4) + "px"; }
-    box.classList.toggle("fitted", fitScale < 1); if (fitScale < 1) box.scrollLeft = 0;
-    // A tree wider than its box starts centred on the root node rather than at its left edge.
-    if (fitScale === 1 && need > have && box.scrollLeft === 0) {
+    // Readable floor: never go below 0.6, and never below an 11 px effective node font.
+    var sample = root.querySelector(".nlab") || root.querySelector(".nbox");
+    var fs = sample ? parseFloat(window.getComputedStyle(sample).fontSize) : 12;
+    var minK = Math.max(0.6, 11 / (fs || 12));
+    if (on && k < 1) {
+      fitScale = Math.max(k, minK);
+      root.classList.add("fit");
+      root.style.transform = "scale(" + fitScale.toFixed(4) + ")";
+      // Negative margin shrinks the layout box to the visual (scaled) size so the box can pan the remainder.
+      root.style.marginRight = Math.min(0, need * fitScale - need) + "px";
+      root.style.marginBottom = Math.min(0, needH * fitScale - needH) + "px";
+      box.style.height = Math.ceil(needH * fitScale + 10) + "px";
+    }
+    var visualW = need * fitScale, fullyIn = visualW <= have + 1;
+    // Only lock overflow when the scaled tree actually fits the box; otherwise keep sideways scroll / pan.
+    box.classList.toggle("fitted", fitScale < 1 && fullyIn);
+    if (fullyIn) box.scrollLeft = 0;
+    // A tree wider than its box (full size, or scaled but still wider) starts centred on the root node.
+    if (!fullyIn && box.scrollLeft === 0) {
       var n1 = document.getElementById("node-1");
       if (n1) { var br = box.getBoundingClientRect(), nr = n1.getBoundingClientRect(); box.scrollLeft = Math.max(0, nr.left + nr.width / 2 - br.left - have / 2); }
     }
@@ -962,7 +1007,129 @@ INLINE_JS <- r"---(/* Decision Tree Pro: tooltips from the shared glossary, tree
     if (window.Shiny && Shiny.addCustomMessageHandler) Shiny.addCustomMessageHandler("dtp_progress", function (msg) { setProgress(msg.done); });
   });
   // keep the active step in view in the horizontally scrolling step bar (phones, narrow laptops)
-  document.addEventListener("shown.bs.tab", function (e) { var a = e.target; if (a && a.closest && a.closest(".navbar")) { try { a.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" }); } catch (x) {} window.scrollTo({ top: 0 }); } });
+  document.addEventListener("shown.bs.tab", function (e) { var a = e.target; if (a && a.closest && a.closest(".navbar")) { try { a.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" }); } catch (x) {} window.scrollTo({ top: 0 }); markStepOverflow(); } });
+  function ensureStepHints() {
+    var nav = document.querySelector(".navbar"); if (!nav) return;
+    function hint(side) {
+      var id = "step-more-" + side, el = document.getElementById(id);
+      if (el) return el;
+      el = document.createElement("button");
+      el.id = id; el.type = "button"; el.className = "step-more-hint " + side;
+      el.setAttribute("aria-label", side === "right" ? "More steps" : "Previous steps");
+      el.setAttribute("data-gloss", "step_more");
+      el.setAttribute("data-bs-title", (window.DTP_GLOSS && window.DTP_GLOSS.step_more) || "More steps sit off to the side of this bar. Scroll sideways, or use this control, to reach them.");
+      el.classList.add("gtip");
+      el.innerHTML = side === "right"
+        ? '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M5.2 2.3a.75.75 0 0 1 1.06 0l5.2 5.2a.75.75 0 0 1 0 1.06l-5.2 5.2a.75.75 0 1 1-1.06-1.06L9.84 8 5.2 3.36a.75.75 0 0 1 0-1.06z"/></svg>'
+        : '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M10.8 2.3a.75.75 0 0 1 0 1.06L6.16 8l4.64 4.64a.75.75 0 1 1-1.06 1.06l-5.2-5.2a.75.75 0 0 1 0-1.06l5.2-5.2a.75.75 0 0 1 1.06 0z"/></svg>';
+      el.addEventListener("click", function () {
+        var ul = document.querySelector(".navbar .navbar-nav"); if (!ul) return;
+        ul.scrollBy({ left: side === "right" ? Math.max(80, ul.clientWidth * 0.7) : -Math.max(80, ul.clientWidth * 0.7), behavior: "smooth" });
+      });
+      nav.appendChild(el);
+      return el;
+    }
+    hint("left"); hint("right");
+    initTips(nav);
+  }
+  function markStepOverflow() {
+    var ul = document.querySelector(".navbar .navbar-nav"); if (!ul) return;
+    ensureStepHints();
+    var moreL = ul.scrollLeft > 2, moreR = ul.scrollLeft + ul.clientWidth < ul.scrollWidth - 2;
+    ul.classList.toggle("step-more-left", moreL);
+    ul.classList.toggle("step-more-right", moreR);
+    var l = document.getElementById("step-more-left"), r = document.getElementById("step-more-right");
+    if (l) { if (moreL) l.removeAttribute("hidden"); else l.setAttribute("hidden", ""); }
+    if (r) { if (moreR) r.removeAttribute("hidden"); else r.setAttribute("hidden", ""); }
+  }
+  document.addEventListener("DOMContentLoaded", function () {
+    var ul = document.querySelector(".navbar .navbar-nav");
+    if (ul && !ul.getAttribute("data-dtp-scroll")) {
+      ul.setAttribute("data-dtp-scroll", "1");
+      ul.addEventListener("scroll", markStepOverflow, { passive: true });
+    }
+    markStepOverflow();
+  });
+  window.addEventListener("resize", function () { markStepOverflow(); });
+
+  // Park success toasts in a free corner so they do not cover the bulk bar, table rows, or the Preview.
+  var placingToasts = false;
+  function placeToasts() {
+    if (placingToasts) return;
+    var p = document.getElementById("shiny-notification-panel"); if (!p) return;
+    if (!p.children || !p.children.length) return;
+    if (window.getComputedStyle(p).display === "none" || window.getComputedStyle(p).visibility === "hidden") return;
+    placingToasts = true;
+    try {
+      function setBox(left, top) {
+        if (left === "0" || left === 0) {
+          p.style.setProperty("left", "0px", "important");
+          p.style.setProperty("top", "0px", "important");
+        } else {
+          p.style.setProperty("left", Math.round(left) + "px", "important");
+          p.style.setProperty("top", Math.round(top) + "px", "important");
+        }
+        p.style.setProperty("right", "auto", "important");
+        p.style.setProperty("bottom", "auto", "important");
+      }
+      setBox(0, 0);
+      var w = p.offsetWidth, h = p.offsetHeight, vw = window.innerWidth, vh = window.innerHeight;
+      if (!w || !h) return;
+      function hits(left, top) {
+        var r = { left: left, top: top, right: left + w, bottom: top + h };
+        if (r.left < 4 || r.top < 4 || r.right > vw - 4 || r.bottom > vh - 4) return true;
+        var els = document.querySelectorAll("#bulk-bar, #preview, .spec-table tbody, .tree-scroll, .tree-tools"), i, b, pane;
+        for (i = 0; i < els.length; i++) {
+          pane = els[i].closest(".tab-pane");
+          if (pane && !pane.classList.contains("active")) continue;
+          b = els[i].getBoundingClientRect();
+          if (b.width < 2 || b.height < 2) continue;
+          if (!(r.right < b.left + 1 || r.left > b.right - 1 || r.bottom < b.top + 1 || r.top > b.bottom - 1)) return true;
+        }
+        return false;
+      }
+      var cands = [], bar = document.getElementById("bulk-bar"), nav = document.querySelector(".navbar");
+      if (bar && bar.offsetWidth > 2) {
+        var br = bar.getBoundingClientRect();
+        if (br.width > 2 && br.height > 2) cands.push({ left: Math.max(8, br.right - w), top: br.top - h - 8 });
+      }
+      var navB = 0;
+      if (nav) { var nr = nav.getBoundingClientRect(); if (nr.bottom > 0 && nr.top < 160) navB = nr.bottom; }
+      cands.push({ left: vw - w - 16, top: 12 });
+      if (navB) cands.push({ left: vw - w - 16, top: navB + 8 });
+      cands.push({ left: 16, top: navB ? navB + 8 : 12 });
+      cands.push({ left: 16, top: vh - h - 16 });
+      cands.push({ left: vw - w - 16, top: vh - h - 16 });
+      var pick = null, i;
+      for (i = 0; i < cands.length; i++) { if (!hits(cands[i].left, cands[i].top)) { pick = cands[i]; break; } }
+      if (!pick) pick = { left: 16, top: 12 };
+      setBox(pick.left, pick.top);
+    } finally {
+      placingToasts = false;
+    }
+  }
+  function watchToasts() {
+    var p = document.getElementById("shiny-notification-panel");
+    if (!p || p.getAttribute("data-dtp-toast")) return !!p;
+    p.setAttribute("data-dtp-toast", "1");
+    function placeToastsSoon() { placeToasts(); if (window.requestAnimationFrame) requestAnimationFrame(placeToasts); setTimeout(placeToasts, 60); }
+    if (window.MutationObserver) new MutationObserver(function () { placeToastsSoon(); }).observe(p, { childList: true, subtree: true });
+    window.addEventListener("resize", placeToasts);
+    window.addEventListener("scroll", placeToasts, true);
+    placeToastsSoon();
+    return true;
+  }
+  function armToastWatch() {
+    if (watchToasts()) return;
+    if (window.MutationObserver) {
+      var mo = new MutationObserver(function () { if (watchToasts()) mo.disconnect(); });
+      mo.observe(document.documentElement, { childList: true, subtree: true });
+    }
+    document.addEventListener("shiny:sessioninitialized", watchToasts);
+    [200, 800, 2000].forEach(function (ms) { setTimeout(watchToasts, ms); });
+  }
+  document.addEventListener("DOMContentLoaded", armToastWatch);
+  if (document.readyState !== "loading") armToastWatch();
 })();)---"
 
 # ---- R/glossary.R ----
@@ -1191,6 +1358,7 @@ rcode_copy|Copy script|R Code|Copy the whole script, including the engine block,
 rcode_download|Download .R|R Code|Save the whole script as an .R file you can run with Rscript or open in RStudio.
 rcode_rmd|Download .Rmd|R Code|Save the same script as an R Markdown document, one section per step, ready to knit into a report.
 step_nav|Steps|Navigation|The steps of an analysis, from loading data to the R script. A tick means the step has been done in this session.
+step_more|More steps|Navigation|More steps sit off to the side of this bar. Scroll sideways, or use this control, to reach them.
 tab_data|Data|Navigation|Load a file or a sample and set each column\'s modeling type and role.
 tab_partition|Partition|Navigation|Split the rows into Training, Validation and Test sets, or turn partitioning off.
 tab_tree|Tree|Navigation|Grow, prune and inspect the tree. Right-click a node for its menu.
@@ -3842,7 +4010,7 @@ app_server <- function(input, output, session) {
                sprintf("spec <- spec_bulk(spec, %s, %s, %s, y_var = %s)", rc_lit(cols), rc_lit(field), rc_lit(e$value), rc_lit(input$y_var)))
     } else rv$spec_rev <- rv$spec_rev + 1L
     shiny::showNotification(sprintf("%s set to %s for %d of %d selected column%s.%s", if (field == "type") "Assigned type" else "Role", e$value, length(ch), length(cols), if (length(cols) == 1) "" else "s",
-      if (length(sk)) sprintf(" Skipped %d (%s): %s.", length(sk), "Y or a constant column, or no modeling type", paste(utils::head(sk, 6), collapse = ", ")) else ""), type = if (length(sk)) "warning" else "message", id = "bulk_note")
+      if (length(sk)) sprintf(" Skipped %d (%s): %s.", length(sk), "Y or a constant column, or no modeling type", paste(utils::head(sk, 6), collapse = ", ")) else ""), type = if (length(sk)) "warning" else "message", id = "bulk_note", duration = 3)
   })
   shiny::observeEvent(input$bulk_undo, {
     u <- rv$bulk_undo; if (is.null(u)) return()
@@ -3851,7 +4019,7 @@ app_server <- function(input, output, session) {
     rv$spec <- spec_restore(cur, as.list(a), as.list(r)); rv$bulk_undo <- NULL
     dlog_add(sprintf("Undo the last bulk edit (%d column%s back)", length(u$cols), if (length(u$cols) == 1) "" else "s"),
              sprintf("spec <- spec_restore(spec, assigned = %s, role = %s)", rc_lit(as.list(a)), rc_lit(as.list(r))))
-    shiny::showNotification(sprintf("Undone: %d column%s restored.", length(u$cols), if (length(u$cols) == 1) "" else "s"), type = "message", id = "bulk_note")
+    shiny::showNotification(sprintf("Undone: %d column%s restored.", length(u$cols), if (length(u$cols) == 1) "" else "s"), type = "message", id = "bulk_note", duration = 3)
   })
   output$bulk_undo_ui <- shiny::renderUI({
     u <- rv$bulk_undo
