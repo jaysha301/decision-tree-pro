@@ -73,7 +73,7 @@
 "AT11","penguins file returns 3 probability columns",TRUE,""
 "AT11","regression predictions equal the leaf means",TRUE,""
 "AT14","setting a factor, Lock, Reset, Set to row, Remember Settings (server)",TRUE,"TRUE TRUE TRUE TRUE TRUE TRUE"
-"AT14","a factor change recomputes the prediction within 500 ms (server side)",TRUE,"345 ms"
+"AT14","a factor change recomputes the prediction within 500 ms (server side)",TRUE,"293 ms"
 "AT10","mosaic column widths are proportional to leaf n",TRUE,"16:45 6:114 7:179 17:78 9:196 5:417"
 "AT10","mosaic columns sorted from highest to lowest share of the chosen class",TRUE,"0.556 0.535 0.168 0.167 0.087 0.048"
 "AT10","the sort-level control reverses the order (No vs Yes)",TRUE,"5 9 17 7 6 16"
