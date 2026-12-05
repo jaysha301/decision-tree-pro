@@ -187,7 +187,7 @@ table.menu-cands { width: 100%; border-collapse: collapse; font-size: .82rem; }
   .menu-cands .ncell .nl, .menu-cands .ncell .nr { display: block; }
   .action-bar .btn-primary { padding: 9px 10px; }
 }
-.tooltip { pointer-events: none; }   /* a tooltip never blocks the control next to it (menu buttons sit side by side) */
+.tooltip { z-index: 2300; pointer-events: none; }   /* above modal (2200), drawer and node menu; a tooltip never blocks the control next to it */
 /* ---- v1.2.1: larger resizable node menu (bottom sheet on phone), hint, focus class, branch widths, draggable nodes ---- */
 .node-menu { resize: none; overflow: hidden; min-width: 360px; min-height: 200px; max-width: calc(100vw - 8px); flex-direction: column; }
 .node-menu.open { display: flex; }
@@ -487,8 +487,9 @@ table.dataTable.display tbody tr.odd > .sorting_1, table.dataTable tbody tr > td
 @media (min-width: 768px) { .tree-pan-hint { display: none !important; } }
 
 /* Sticky title + step tabs, with a reserved slot so toasts do not cover the page. */
-#dtp-top { position: sticky; top: 0; z-index: 1030; background: #FFFFFF; isolation: isolate; }
-#dtp-toast-slot { height: 0; overflow: hidden; background: #FFFFFF; }
+html, body { overflow-anchor: none; scroll-behavior: auto; }
+#dtp-top { position: sticky; top: 0; z-index: 1030; background: #FFFFFF; isolation: isolate; overflow-anchor: none; }
+#dtp-toast-slot { height: 0; overflow: hidden; background: #FFFFFF; overflow-anchor: none; }
 #dtp-toast-slot.dtp-open { height: auto; overflow: visible; padding: 8px 16px 10px; }
 #dtp-toast-rail { display: none; }
 .navbar { position: relative; z-index: auto; }
@@ -542,7 +543,23 @@ INLINE_JS <- r"---(/* Decision Tree Pro: tooltips from the shared glossary, tree
 (function () {
   "use strict";
   function coarse() { return (window.matchMedia && window.matchMedia("(pointer: coarse)").matches) || window.innerWidth < 768; }
-  function send(name, val) { if (window.Shiny && Shiny.setInputValue) Shiny.setInputValue(name, val, { priority: "event" }); }
+  // Saved only when a Column-roles server call is about to redraw the table.
+  // Restored after that redraw so a bulk edit cannot nudge page scroll. Not a global click hook.
+  var specPageY = null;
+  function send(name, val) {
+    if (name === "bulk_apply" || name === "order_open" || name === "lvl_reset" || name === "lvl_set") {
+      specPageY = window.scrollY || window.pageYOffset || 0;
+    }
+    if (window.Shiny && Shiny.setInputValue) Shiny.setInputValue(name, val, { priority: "event" });
+  }
+  function pinSpecPageY() {
+    if (specPageY == null) return;
+    var se = document.scrollingElement || document.documentElement;
+    if (se) se.scrollTop = specPageY;
+    document.documentElement.scrollTop = specPageY;
+    if (document.body) document.body.scrollTop = specPageY;
+    try { window.scrollTo({ top: specPageY, left: 0, behavior: "instant" }); } catch (x) { window.scrollTo(0, specPageY); }
+  }
   var AUTO = [[".collapse-toggle", "sidebar_toggle"], [".navbar-toggler", "menu"], [".navbar-toggle", "menu"], [".modebar", "chart_tools"], [".dataTables_paginate", "page_nav"], [".dt-paging", "page_nav"]];
   function autoKeys(root) {
     if (!window.DTP_GLOSS) return;
@@ -602,6 +619,12 @@ INLINE_JS <- r"---(/* Decision Tree Pro: tooltips from the shared glossary, tree
   var menuAnchor = null, suppressClick = false, suppressAllUntil = 0;
   function menuEl() { return document.getElementById("node-menu"); }
   function phoneView() { return window.innerWidth <= 767; }
+  function useReadabilityFloor() {
+    if (phoneView()) return true;
+    if (window.innerWidth <= 932) return true; // landscape phones such as 844x390
+    if (window.matchMedia && window.matchMedia("(pointer: coarse)").matches) return true;
+    return false;
+  }
   // Desktop: a large popover anchored at the node (resizable; drag it by its header). Phone: a bottom sheet.
   function placeMenu() {
     var m = menuEl(); if (!m || !m.classList.contains("open") || !menuAnchor) return;
@@ -768,25 +791,34 @@ INLINE_JS <- r"---(/* Decision Tree Pro: tooltips from the shared glossary, tree
     return { w: Math.max(1, box.clientWidth - padX), h: Math.max(1, box.clientHeight - padY) };
   }
   function treeNaturalSize(root, box) {
-    var prevMin = root.style.minWidth;
+    var prevMin = root.style.minWidth, prevWidth = root.style.width;
     root.style.transform = "none";
     root.classList.remove("fit");
     root.style.marginRight = "0px";
     root.style.marginBottom = "0px";
     root.style.minWidth = "0px";
+    root.style.width = "auto";
     box.style.height = "";
+    box.classList.remove("fitted");
     void root.offsetWidth;
-    var need = root.scrollWidth, needH = root.scrollHeight;
-    var origin = root.getBoundingClientRect(), nodes = root.querySelectorAll(".nbox[data-node]");
+    var origin = root.getBoundingClientRect();
+    var nodes = root.querySelectorAll(".nbox[data-node]");
     var i, r, maxR = 0, maxB = 0;
     for (i = 0; i < nodes.length; i++) {
       r = nodes[i].getBoundingClientRect();
       maxR = Math.max(maxR, r.right - origin.left);
       maxB = Math.max(maxB, r.bottom - origin.top);
     }
+    var boxW = Math.ceil(maxR + 0.5), boxH = Math.ceil(maxB + 0.5);
+    // Prefer the painted node extent. A leftover min-width can inflate scrollWidth
+    // (for example after a 1920 to 1024 shrink) and over-shrink on the next Fit.
+    var need = root.scrollWidth, needH = root.scrollHeight;
+    var w = boxW, h = Math.max(needH, boxH);
+    if (need > 0 && need <= boxW * 1.08) w = Math.max(need, boxW);
     root.style.minWidth = prevMin;
+    root.style.width = prevWidth;
     void root.offsetWidth;
-    return { w: Math.max(need, Math.ceil(maxR + 0.5)), h: Math.max(needH, Math.ceil(maxB + 0.5)) };
+    return { w: Math.max(1, w), h: Math.max(1, h) };
   }
   function applyFit() {
     var root = document.querySelector(".tree-root"), box = document.querySelector(".tree-scroll"); if (!root || !box) return;
@@ -794,28 +826,40 @@ INLINE_JS <- r"---(/* Decision Tree Pro: tooltips from the shared glossary, tree
     var haveBox = contentSize(box);
     var need = nat.w, needH = nat.h, have = haveBox.w;
     fitScale = 1;
+    root.classList.remove("fit");
+    root.style.transform = "";
+    root.style.marginRight = "";
+    root.style.marginBottom = "";
+    root.style.minWidth = "";
+    box.classList.remove("fitted");
     if (!have || !need) { updatePanHint(); return; }
     var k = Math.min(1, have / need);
     if (k < 1 && need * k > have) k = have / need;
     var mode = (fitMode === "auto" && phoneView()) ? "on" : fitMode;
-    var on = mode === "on" || (mode === "auto" && k >= 0.6);
-    var minK = 0;
-    if (phoneView()) minK = Math.max(0.6, 11 / (smallestNodeFont(root) || 12));
+    // Default auto: if the tree no longer fits, fit it. Explicit off stays unscaled and scrollable.
+    var on = mode === "on" || (mode === "auto" && k < 1);
+    var minK = 0.6;
+    if (useReadabilityFloor()) minK = Math.max(0.6, 11 / (smallestNodeFont(root) || 12));
     if (on && k < 1) {
-      var use = phoneView() ? Math.max(k, minK) : k;
-      // Floor to 4 decimal places without overshooting the box (sub-pixel cuts).
-      if (need * use > have && !phoneView()) use = Math.floor((have / need) * 10000) / 10000;
+      var use = Math.max(k, minK);
+      // Do not overshoot the box unless the readability floor requires it (then the box scrolls).
+      if (need * use > have && use > minK + 1e-6) use = Math.max(minK, Math.floor((have / need) * 10000) / 10000);
       fitScale = use;
       root.classList.add("fit");
       root.style.transform = "scale(" + Number(fitScale).toFixed(4) + ")";
       root.style.marginRight = Math.min(0, need * fitScale - need) + "px";
       root.style.marginBottom = Math.min(0, needH * fitScale - needH) + "px";
       box.style.height = Math.ceil(needH * fitScale + 16) + "px";
+    } else {
+      root.style.minWidth = need + "px";
+      box.style.height = "";
     }
-    var visualW = need * fitScale, fullyIn = visualW <= have + 0.5;
-    box.classList.toggle("fitted", fitScale < 1 && fullyIn);
-    if (fullyIn) box.scrollLeft = 0;
-    if (!fullyIn && box.scrollLeft === 0) {
+    var visualW = need * fitScale, visualH = needH * fitScale;
+    var fullyInW = visualW <= have + 0.5;
+    var fullyInH = visualH <= haveBox.h + 0.5;
+    box.classList.toggle("fitted", fitScale < 1 && fullyInW && fullyInH);
+    if (fullyInW) box.scrollLeft = 0;
+    if (!fullyInW && box.scrollLeft === 0) {
       var n1 = document.getElementById("node-1");
       if (n1) { var br = box.getBoundingClientRect(), nr = n1.getBoundingClientRect(); box.scrollLeft = Math.max(0, nr.left + nr.width / 2 - br.left - have / 2); }
     }
@@ -1042,9 +1086,16 @@ INLINE_JS <- r"---(/* Decision Tree Pro: tooltips from the shared glossary, tree
     (function retry() {
       var w2 = document.querySelector("#spec_table .spec-wrap"); if (w2) w2.scrollTop = specScroll;
       bulkSync();
+      pinSpecPageY();
       if (!specChecks().length && tries++ < 25) { setTimeout(retry, 40); return; }
       var ed = document.getElementById("order-editor");
       if (ed && w2) { var r = ed.getBoundingClientRect(), b = w2.getBoundingClientRect(); if (r.bottom > b.bottom || r.top < b.top) w2.scrollTop += (r.top - b.top) - 60; }
+      pinSpecPageY();
+      if (specPageY != null) {
+        setTimeout(pinSpecPageY, 0);
+        setTimeout(pinSpecPageY, 50);
+        setTimeout(function () { pinSpecPageY(); specPageY = null; }, 200);
+      }
     })();
   });
   document.addEventListener("DOMContentLoaded", watchSpecTable);
@@ -1105,7 +1156,7 @@ INLINE_JS <- r"---(/* Decision Tree Pro: tooltips from the shared glossary, tree
     if (window.Shiny && Shiny.addCustomMessageHandler) Shiny.addCustomMessageHandler("dtp_progress", function (msg) { setProgress(msg.done); });
   });
   // keep the active step in view in the horizontally scrolling step bar (phones, narrow laptops)
-  document.addEventListener("shown.bs.tab", function (e) { var a = e.target; if (a && a.closest && a.closest(".navbar")) { try { a.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" }); } catch (x) {} window.scrollTo({ top: 0 }); markStepOverflow(); } });
+  document.addEventListener("shown.bs.tab", function (e) { var a = e.target; if (a && a.closest && a.closest(".navbar")) { try { a.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" }); } catch (x) {} window.scrollTo({ top: 0 }); markStepOverflow(); setTimeout(function () { try { a.scrollIntoView({ block: "nearest", inline: "center", behavior: "auto" }); } catch (x) {} markStepOverflow(); }, 350); } });
   function ensureStepHints() {
     var nav = document.querySelector(".navbar"); if (!nav) return;
     function hint(side) {
@@ -1164,14 +1215,11 @@ INLINE_JS <- r"---(/* Decision Tree Pro: tooltips from the shared glossary, tree
     var moreL = ul.scrollLeft > 2, moreR = ul.scrollLeft + ul.clientWidth < ul.scrollWidth - 2;
     ul.classList.toggle("step-more-left", moreL);
     ul.classList.toggle("step-more-right", moreR);
-    var atEnd = ul.scrollLeft + ul.clientWidth >= ul.scrollWidth - 4;
-    var atStart = ul.scrollLeft <= 2;
     // CSS already reserves the 44 px chevron gutters; do not add a second 48 px inset on the row.
+    // Do not reset scrollLeft here: a just-fired scrollIntoView would still be at 0 during a smooth scroll.
     stepHostPad(host, false, false);
     ul.style.paddingRight = "";
     ul.style.paddingLeft = "";
-    if (atEnd) ul.scrollLeft = ul.scrollWidth;
-    else if (atStart) ul.scrollLeft = 0;
     var l = document.getElementById("step-more-left"), r = document.getElementById("step-more-right");
     if (l) { if (moreL) l.removeAttribute("hidden"); else l.setAttribute("hidden", ""); }
     if (r) { if (moreR) r.removeAttribute("hidden"); else r.setAttribute("hidden", ""); }
@@ -1187,7 +1235,86 @@ INLINE_JS <- r"---(/* Decision Tree Pro: tooltips from the shared glossary, tree
   window.addEventListener("resize", function () { markStepOverflow(); });
 
   // Dock success toasts in a reserved status strip under the sticky top bar. Released as soon as the toast is gone.
-  var placingToasts = false;
+  // Opening the strip can change scrollY by about the strip height (scroll anchoring). Pin the pre-open Y
+  // while the strip is open; a later user or test scroll (beyond that small shift) is left alone.
+  var placingToasts = false, toastSavedY = null, toastGuardUntil = 0, lastUserY = 0, candidateY = 0, stableSince = Date.now(), releaseTimer = null;
+  function readY() {
+    var se = document.scrollingElement || document.documentElement;
+    var y = window.scrollY || window.pageYOffset;
+    if (y == null || isNaN(y)) y = se ? se.scrollTop : 0;
+    return y || 0;
+  }
+  function writeY(y) {
+    var se = document.scrollingElement || document.documentElement;
+    if (se) se.scrollTop = y;
+    document.documentElement.scrollTop = y;
+    if (document.body) document.body.scrollTop = y;
+    try { window.scrollTo({ top: y, left: 0, behavior: "instant" }); } catch (e) { window.scrollTo(0, y); }
+  }
+  function setToastAnchor(off) {
+    var html = document.documentElement, body = document.body;
+    if (html) html.style.overflowAnchor = off ? "none" : "";
+    if (body) body.style.overflowAnchor = off ? "none" : "";
+    if (html) html.style.scrollBehavior = off ? "auto" : "";
+  }
+  function slotEl() { return document.getElementById("dtp-toast-slot"); }
+  function slotOpenHeight() {
+    var slot = slotEl();
+    return slot ? slot.getBoundingClientRect().height : 0;
+  }
+  function keepToastScroll() {
+    if (toastSavedY === null) return;
+    var y = readY();
+    var band = Math.max(80, slotOpenHeight() + 16);
+    // A real user or test scroll (up, to the top, or well beyond the strip) is left alone.
+    if (y < toastSavedY - 2 || y > toastSavedY + band) {
+      toastSavedY = null;
+      toastGuardUntil = 0;
+      setToastAnchor(false);
+      return;
+    }
+    if (Math.abs(y - toastSavedY) > 0.5) writeY(toastSavedY);
+  }
+  function beginToastGuard(forceY) {
+    if (Date.now() - stableSince > 120) lastUserY = candidateY;
+    var now = (forceY != null && isFinite(forceY)) ? forceY : readY();
+    var band = Math.max(80, slotOpenHeight() + 16);
+    if (toastSavedY === null || Date.now() > toastGuardUntil || (forceY != null && isFinite(forceY))) {
+      // Prefer the last stable user Y when the page has just been nudged by about a strip height.
+      if (forceY != null && isFinite(forceY)) toastSavedY = forceY;
+      else if (Math.abs(now - lastUserY) <= 16) toastSavedY = now;
+      else if (lastUserY > 16 && Math.abs(now - lastUserY) <= band) toastSavedY = lastUserY;
+      else toastSavedY = now;
+    }
+    toastGuardUntil = Date.now() + 2500;
+    setToastAnchor(true);
+    keepToastScroll();
+  }
+  function sampleUserY() {
+    if (Date.now() <= toastGuardUntil) return;
+    var y = readY();
+    if (Math.abs(y - candidateY) > 16) { candidateY = y; stableSince = Date.now(); }
+    else if (Date.now() - stableSince > 120) lastUserY = y;
+  }
+  function noteUserY() {
+    if (Date.now() <= toastGuardUntil) return;
+    lastUserY = readY();
+    candidateY = lastUserY;
+    stableSince = Date.now();
+  }
+  window.addEventListener("scroll", function () {
+    if (Date.now() <= toastGuardUntil) keepToastScroll();
+    else sampleUserY();
+  }, { passive: true });
+  document.addEventListener("click", noteUserY, true);
+  document.addEventListener("change", noteUserY, true);
+  document.addEventListener("touchend", noteUserY, true);
+  lastUserY = readY();
+  candidateY = lastUserY;
+  setInterval(function () {
+    if (toastSavedY !== null && (Date.now() <= toastGuardUntil || slotOpenHeight() > 1)) keepToastScroll();
+    else sampleUserY();
+  }, 50);
   function ensureTopWrap() {
     var nav = document.querySelector(".navbar"); if (!nav) return null;
     var wrap = document.getElementById("dtp-top");
@@ -1201,42 +1328,82 @@ INLINE_JS <- r"---(/* Decision Tree Pro: tooltips from the shared glossary, tree
       slot.setAttribute("aria-hidden", "true");
       wrap.appendChild(slot);
     }
+    var slot = document.getElementById("dtp-toast-slot");
+    if (slot && window.ResizeObserver && !slot.getAttribute("data-dtp-ro")) {
+      slot.setAttribute("data-dtp-ro", "1");
+      new ResizeObserver(function () { keepToastScroll(); }).observe(slot);
+    }
     return wrap;
   }
   function releaseToasts() {
     var p = document.getElementById("shiny-notification-panel");
-    if (p) {
-      p.classList.remove("dtp-in-slot");
-      if (p.parentNode && p.parentNode.id === "dtp-toast-slot") document.body.appendChild(p);
-    }
+    if (p) p.classList.remove("dtp-in-slot");
+    // Leave the panel in the slot. Moving it back to the end of the body was
+    // scrolling the page to the bottom (the browser tried to keep the panel in view).
     var slot = document.getElementById("dtp-toast-slot");
-    if (slot) { slot.classList.remove("dtp-open"); slot.style.height = "0px"; }
+    var yClose = (toastSavedY !== null) ? toastSavedY : readY();
+    if (slot) {
+      slot.classList.remove("dtp-open");
+      slot.style.height = "0px";
+      slot.style.padding = "0px";
+      slot.style.overflow = "hidden";
+    }
     document.body.classList.remove("dtp-toast-open");
     document.body.style.paddingBottom = "";
+    writeY(yClose);
+    toastSavedY = null;
+    toastGuardUntil = 0;
+    setToastAnchor(false);
+  }
+  function scheduleRelease() {
+    if (releaseTimer) clearTimeout(releaseTimer);
+    releaseTimer = setTimeout(function () {
+      releaseTimer = null;
+      var p = document.getElementById("shiny-notification-panel");
+      if (!p || !p.children || !p.children.length || window.getComputedStyle(p).display === "none") releaseToasts();
+    }, 50);
   }
   function placeToasts() {
     if (placingToasts) return;
     var p = document.getElementById("shiny-notification-panel");
     if (!p || !p.children || !p.children.length || window.getComputedStyle(p).display === "none") {
-      releaseToasts();
+      // Shiny may create an empty panel first; wait a tick before releasing so a fill in the same turn is kept.
+      if (p && Date.now() <= toastGuardUntil) keepToastScroll();
+      scheduleRelease();
       return;
     }
+    if (releaseTimer) { clearTimeout(releaseTimer); releaseTimer = null; }
     placingToasts = true;
     try {
       ensureTopWrap();
       var slot = document.getElementById("dtp-toast-slot");
       if (!slot) return;
+      var alreadyOpen = slot.classList.contains("dtp-open") && slot.getBoundingClientRect().height > 1;
+      // Capture Y before the reserved strip changes height. Prefer the Y saved at the
+      // bulk/order send, so a table redraw that already nudged scroll is not frozen in.
+      if (!alreadyOpen) beginToastGuard(specPageY != null ? specPageY : readY());
       if (p.parentNode !== slot) slot.appendChild(p);
       p.classList.add("dtp-in-slot");
       slot.classList.add("dtp-open");
       slot.style.height = "auto";
+      slot.style.padding = "";
+      slot.style.overflow = "";
       p.style.setProperty("min-width", "280px", "important");
       p.style.setProperty("max-width", "min(360px, calc(100vw - 24px))", "important");
       p.style.removeProperty("width");
       p.style.removeProperty("visibility");
-      window.scrollTo(0, 0);
     } finally {
       placingToasts = false;
+      keepToastScroll();
+      if (window.requestAnimationFrame) requestAnimationFrame(keepToastScroll);
+      setTimeout(keepToastScroll, 0);
+      setTimeout(keepToastScroll, 50);
+      setTimeout(keepToastScroll, 200);
+      setTimeout(keepToastScroll, 400);
+      setTimeout(keepToastScroll, 800);
+      setTimeout(keepToastScroll, 1100);
+      setTimeout(keepToastScroll, 1600);
+      setTimeout(keepToastScroll, 2200);
     }
   }
   function watchToasts() {
@@ -1244,7 +1411,8 @@ INLINE_JS <- r"---(/* Decision Tree Pro: tooltips from the shared glossary, tree
     if (!p) return false;
     if (p.getAttribute("data-dtp-toast")) return true;
     p.setAttribute("data-dtp-toast", "1");
-    function placeToastsSoon() { placeToasts(); if (window.requestAnimationFrame) requestAnimationFrame(placeToasts); setTimeout(placeToasts, 60); setTimeout(placeToasts, 200); setTimeout(placeToasts, 500); }
+    try { p.scrollIntoView = function () {}; } catch (x) {}
+    function placeToastsSoon() { placeToasts(); if (window.requestAnimationFrame) requestAnimationFrame(placeToasts); setTimeout(placeToasts, 60); setTimeout(placeToasts, 200); }
     if (window.MutationObserver) new MutationObserver(function () { placeToastsSoon(); }).observe(p, { childList: true, subtree: true });
     window.addEventListener("resize", placeToasts);
     placeToastsSoon();
@@ -1253,14 +1421,20 @@ INLINE_JS <- r"---(/* Decision Tree Pro: tooltips from the shared glossary, tree
   function armToastWatch() {
     ensureTopWrap();
     window.DTP_placeToasts = placeToasts;
-    if (watchToasts()) return;
-    if (window.MutationObserver) {
-      var mo = new MutationObserver(function () { if (watchToasts()) mo.disconnect(); });
-      mo.observe(document.documentElement, { childList: true, subtree: true });
+    watchToasts();
+    // Keep watching: Shiny removes the panel when the last toast fades, then appends a new one to the body.
+    if (window.MutationObserver && !document.documentElement.getAttribute("data-dtp-toast-mo")) {
+      document.documentElement.setAttribute("data-dtp-toast-mo", "1");
+      new MutationObserver(function () {
+        var p = document.getElementById("shiny-notification-panel");
+        if (p) watchToasts();
+        else scheduleRelease();
+      }).observe(document.documentElement, { childList: true, subtree: true });
     }
     document.addEventListener("shiny:sessioninitialized", watchToasts);
     [200, 800, 2000].forEach(function (ms) { setTimeout(watchToasts, ms); });
   }
+
   document.addEventListener("DOMContentLoaded", function () { ensureTopWrap(); armToastWatch(); });
   if (document.readyState !== "loading") { ensureTopWrap(); armToastWatch(); }
 })();)---"
@@ -4073,8 +4247,10 @@ app_server <- function(input, output, session) {
 
   notify_err <- function(e) shiny::showNotification(friendly_msg(e), type = "error", duration = 6)
   toast_secs <- function(default) {
-    q <- tryCatch(shiny::parseQueryString(session$clientData$url_search %||% ""), error = function(e) list())
-    if (isTRUE(input$dtp_hold_toasts) || identical(q$holdToasts, "1")) NULL else default
+    # Hold is test-only: an env var or option, not a public URL parameter.
+    hold <- identical(Sys.getenv("DTP_HOLD_TOASTS"), "1") || isTRUE(getOption("dtp.holdToasts", FALSE))
+    test_mode <- identical(Sys.getenv("DTP_TEST_MODE"), "1") || isTRUE(getOption("dtp.testMode", FALSE))
+    if (isTRUE(hold) || (isTRUE(test_mode) && isTRUE(input$dtp_hold_toasts))) NULL else default
   }
 
   # ---------- data loading ----------

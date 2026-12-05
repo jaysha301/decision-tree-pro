@@ -52,8 +52,10 @@ app_server <- function(input, output, session) {
 
   notify_err <- function(e) shiny::showNotification(friendly_msg(e), type = "error", duration = 6)
   toast_secs <- function(default) {
-    q <- tryCatch(shiny::parseQueryString(session$clientData$url_search %||% ""), error = function(e) list())
-    if (isTRUE(input$dtp_hold_toasts) || identical(q$holdToasts, "1")) NULL else default
+    # Hold is test-only: an env var or option, not a public URL parameter.
+    hold <- identical(Sys.getenv("DTP_HOLD_TOASTS"), "1") || isTRUE(getOption("dtp.holdToasts", FALSE))
+    test_mode <- identical(Sys.getenv("DTP_TEST_MODE"), "1") || isTRUE(getOption("dtp.testMode", FALSE))
+    if (isTRUE(hold) || (isTRUE(test_mode) && isTRUE(input$dtp_hold_toasts))) NULL else default
   }
 
   # ---------- data loading ----------

@@ -10,7 +10,26 @@ OUT <- if (upd) "docs" else "test_output"; dir.create(OUT, showWarnings = FALSE)
 Sys.setenv(DTP_TEST_OUT = OUT, DTP_SHOT_DIR = if (upd) "screenshots" else "test_output/screenshots", LEAK_LOG = file.path(OUT, "leak_check.log"))
 # Remove old result files first, so a script that stops early can never be counted with stale results.
 unlink(file.path(OUT, c("at_engine_results.csv", "at_single_file_results.csv", "at_ui_results.csv", "at_v13_server_results.csv", "at_v13_ui_results.csv")))
-run <- function(f) { cat("\n=====", f, "=====\n"); st <- system2("Rscript", f); data.frame(at = "AT0", check = paste(f, "ran to the end (exit status 0)"), pass = identical(as.integer(st), 0L), detail = paste("exit", st)) }
+at0_expect <- list(
+  "tests/test_engine_at.R" = list(csv = "at_engine_results.csv", min = 150L),
+  "tests/test_single_file_at.R" = list(csv = "at_single_file_results.csv", min = 8L),
+  "tests/test_ui_at.R" = list(csv = "at_ui_results.csv", min = 100L),
+  "tests/test_v13_server.R" = list(csv = "at_v13_server_results.csv", min = 40L),
+  "tests/test_v13_ui.R" = list(csv = "at_v13_ui_results.csv", min = 70L)
+)
+run <- function(f) {
+  cat("\n=====", f, "=====\n"); st <- system2("Rscript", f)
+  ok_exit <- identical(as.integer(st), 0L)
+  spec <- at0_expect[[f]]
+  fcsv <- file.path(OUT, spec$csv)
+  n <- if (file.exists(fcsv)) tryCatch(nrow(utils::read.csv(fcsv, stringsAsFactors = FALSE)), error = function(e) 0L) else 0L
+  ok_csv <- file.exists(fcsv) && n >= spec$min
+  rbind(
+    data.frame(at = "AT0", check = paste(f, "ran to the end (exit status 0)"), pass = ok_exit, detail = paste("exit", st), stringsAsFactors = FALSE),
+    data.frame(at = "AT0", check = paste(f, "wrote its results CSV with enough checks"), pass = ok_csv,
+               detail = sprintf("%s: %s rows (min %s)%s", spec$csv, n, spec$min, if (file.exists(fcsv)) "" else "; missing"), stringsAsFactors = FALSE)
+  )
+}
 runs <- rbind(run("tests/test_engine_at.R"), run("tests/test_single_file_at.R"), run("tests/test_ui_at.R"), run("tests/test_v13_server.R"), run("tests/test_v13_ui.R"))
 lk <- system2("bash", "tools/leak_check.sh", stdout = TRUE); lk_pass <- grepl("PASS", lk[1])
 res <- do.call(rbind, lapply(file.path(OUT, c("at_engine_results.csv", "at_single_file_results.csv", "at_ui_results.csv", "at_v13_server_results.csv", "at_v13_ui_results.csv")), function(f) if (file.exists(f)) read.csv(f, stringsAsFactors = FALSE)))

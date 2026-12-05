@@ -2,8 +2,10 @@
 AT <- new.env(); AT$res <- data.frame(at = character(0), check = character(0), pass = logical(0), detail = character(0), stringsAsFactors = FALSE)
 chk <- function(at, check, cond, detail = "") {
   ok <- isTRUE(tryCatch(cond, error = function(e) { detail <<- paste("ERROR:", conditionMessage(e)); FALSE }))
-  AT$res[nrow(AT$res) + 1, ] <- list(at, check, ok, as.character(detail)[1])
-  cat(sprintf("[%s] %-6s %s %s\n", if (ok) "PASS" else "FAIL", at, check, if (nzchar(detail)) paste0("(", detail, ")") else ""))
+  d <- if (length(detail) < 1L) "" else as.character(detail)[1]
+  if (length(d) < 1L || is.na(d)) d <- ""
+  AT$res[nrow(AT$res) + 1, ] <- list(at, check, ok, d)
+  cat(sprintf("[%s] %-6s %s %s\n", if (ok) "PASS" else "FAIL", at, check, if (nzchar(d)) paste0("(", d, ")") else ""))
   invisible(ok)
 }
 try_chk <- function(at, check, expr) { r <- tryCatch(expr, error = function(e) structure(conditionMessage(e), class = "err")); if (inherits(r, "err")) chk(at, check, FALSE, paste("ERROR:", r)); invisible(r) }

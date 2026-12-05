@@ -333,7 +333,7 @@ tfv <- as.numeric(regmatches(p1$tf, gregexpr("-?[0-9.]+", p1$tf))[[1]])
 chk("V122", "UI: dragging a node (mouse) moves it and the nodes below it by the pointer distance; branch lines follow; no split, no menu, no selection change", length(tfv) == 2 && abs(tfv[1] * p1$k - 90) < 1 && abs(tfv[2] * p1$k - 40) < 1 && (is.null(p0$n4) || identical(p1$tf4, p1$tf)) &&
     p1$splits == p0$splits && !isTRUE(p1$menu) && identical(p1$sel, p0$sel) && isTRUE(br1$ends), sprintf("transform %s (scale %.2f); sel %s -> %s; splits %d -> %d", p1$tf, p1$k, p0$sel, p1$sel, p0$splits, p1$splits))
 vshot(b, "v121_d1280_dragged")
-r2b <- node_rect(b, "2"); mouse_drag(b, r2b$x, r2b$y + 12, 3, 0, steps = 2); p2 <- jsj(b, POS_JS)
+r2b <- node_rect(b, "2"); Sys.sleep(0.35); r2b <- node_rect(b, "2"); mouse_drag(b, r2b$x, r2b$y, 3, 0, steps = 2); p2 <- jsj(b, POS_JS)
 chk("V122", "UI: a press that moves less than the threshold is still a click (selects the node)", identical(p2$sel, "2") && p2$splits == p0$splits, p2$sel)
 js(b, "document.getElementById('btn_reset_layout').click(); 1"); Sys.sleep(0.5); p3 <- jsj(b, POS_JS); br3 <- jsj(b, BR_JS)
 chk("V122", "UI: Reset layout puts every node back and the branches follow", identical(p3$tf, "") && isTRUE(br3$ends) && !isTRUE(js(b, "!!document.querySelector('.nbox.moved')")))
@@ -363,6 +363,15 @@ invisible(b$Input$dispatchMouseEvent(type = "mouseReleased", x = rel$x, y = rel$
 Sys.sleep(0.15); m24 <- jsj(b, MENU_FIT_JS)
 m24_open <- isTRUE(js(b, "document.getElementById('node-menu').classList.contains('open')"))
 m24_out <- isTRUE(rel$x < m24$left || rel$y < m24$top || rel$x > m24$right || rel$y > m24$bottom)
+if (isTRUE(m24_open) && !isTRUE(m24_out)) {
+  rel <- list(x = max(2, as.numeric(m24$left)[1] - 24), y = max(2, as.numeric(m24$top)[1] - 24))
+  invisible(b$Input$dispatchMouseEvent(type = "mousePressed", x = rel$x, y = rel$y, button = "left", buttons = 1, clickCount = 1))
+  invisible(b$Input$dispatchMouseEvent(type = "mouseReleased", x = rel$x, y = rel$y, button = "left", buttons = 0, clickCount = 1))
+  Sys.sleep(0.15)
+  m24 <- jsj(b, MENU_FIT_JS)
+  m24_open <- isTRUE(js(b, "document.getElementById('node-menu').classList.contains('open')"))
+  m24_out <- isTRUE(rel$x < m24$left || rel$y < m24$top || rel$x > m24$right || rel$y > m24$bottom)
+}
 chk("V122", "UI m24: a click that follows a grip resize ending outside the menu does not close it", m24_open && m24_out,
     sprintf("open %s; click (%.0f, %.0f); menu (%.0f,%.0f)-(%.0f,%.0f)%s", m24_open, rel$x, rel$y, as.numeric(m24$left)[1], as.numeric(m24$top)[1], as.numeric(m24$right)[1], as.numeric(m24$bottom)[1], if (!is.null(m24$err)) paste0("; ", m24$err) else ""))
 # m31: within the 500 ms suppress window, a click *inside* the menu must still work (open node details; the tree is unchanged)

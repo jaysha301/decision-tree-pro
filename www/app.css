@@ -168,7 +168,7 @@ table.menu-cands { width: 100%; border-collapse: collapse; font-size: .82rem; }
   .menu-cands .ncell .nl, .menu-cands .ncell .nr { display: block; }
   .action-bar .btn-primary { padding: 9px 10px; }
 }
-.tooltip { pointer-events: none; }   /* a tooltip never blocks the control next to it (menu buttons sit side by side) */
+.tooltip { z-index: 2300; pointer-events: none; }   /* above modal (2200), drawer and node menu; a tooltip never blocks the control next to it */
 /* ---- v1.2.1: larger resizable node menu (bottom sheet on phone), hint, focus class, branch widths, draggable nodes ---- */
 .node-menu { resize: none; overflow: hidden; min-width: 360px; min-height: 200px; max-width: calc(100vw - 8px); flex-direction: column; }
 .node-menu.open { display: flex; }
@@ -468,8 +468,9 @@ table.dataTable.display tbody tr.odd > .sorting_1, table.dataTable tbody tr > td
 @media (min-width: 768px) { .tree-pan-hint { display: none !important; } }
 
 /* Sticky title + step tabs, with a reserved slot so toasts do not cover the page. */
-#dtp-top { position: sticky; top: 0; z-index: 1030; background: #FFFFFF; isolation: isolate; }
-#dtp-toast-slot { height: 0; overflow: hidden; background: #FFFFFF; }
+html, body { overflow-anchor: none; scroll-behavior: auto; }
+#dtp-top { position: sticky; top: 0; z-index: 1030; background: #FFFFFF; isolation: isolate; overflow-anchor: none; }
+#dtp-toast-slot { height: 0; overflow: hidden; background: #FFFFFF; overflow-anchor: none; }
 #dtp-toast-slot.dtp-open { height: auto; overflow: visible; padding: 8px 16px 10px; }
 #dtp-toast-rail { display: none; }
 .navbar { position: relative; z-index: auto; }

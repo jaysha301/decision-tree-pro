@@ -6,6 +6,7 @@ source("tests/at_lib.R"); source("tests/ui_helpers_chromote.R"); source("R/gloss
 port_free <- function(p) tryCatch({ close(serverSocket(p)); TRUE }, error = function(e) FALSE)
 port <- 8860 + sample(0:30, 1); while (!port_free(port)) port <- 8860 + sample(0:30, 1)
 log <- tempfile(fileext = ".log")
+Sys.setenv(DTP_TEST_MODE = "1")  # lets tests hold toasts via input; not a public URL param
 system2("Rscript", c("-e", shQuote(sprintf("shiny::runApp('%s', port=%d, launch.browser=FALSE)", app_dir, port))), wait = FALSE, stdout = log, stderr = log)
 url <- sprintf("http://localhost:%d", port)
 for (i in 1:60) { ok <- tryCatch({ suppressWarnings(readLines(url, n = 1)); TRUE }, error = function(e) FALSE); if (ok) break; Sys.sleep(0.5) }
@@ -116,9 +117,15 @@ TOAST_JS <- "JSON.stringify((function(){ var p = document.getElementById('shiny-
     if (a > 0) { area += a; hits.push((el.id || (el.tagName + '.' + String(el.className || '').slice(0, 24))) + ':' + Math.round(a)); }
   }
   return {present: true, ok: area <= 0, overlapPx2: area, hits: hits.slice(0, 8), top: r.top, left: r.left, bottom: window.innerHeight - r.bottom, w: r.width, h: r.height}; })())"
+SCROLL_TOP_JS <- "(function(){ var se = document.scrollingElement || document.documentElement;
+  try { window.scrollTo({ top: 0, left: 0, behavior: 'instant' }); } catch (e) { window.scrollTo(0, 0); }
+  se.scrollTop = 0; document.documentElement.scrollTop = 0; document.body.scrollTop = 0;
+  if (typeof window.DTP_placeToasts === 'function') window.DTP_placeToasts();
+  return window.scrollY || window.pageYOffset || 0; })()"
 measure_toast <- function(sess, w, h, name) {
   set_vp(sess, w, h, mobile = w <= 400); Sys.sleep(0.2)
-  js(sess, "window.scrollTo(0, 0); if (typeof window.DTP_placeToasts === 'function') window.DTP_placeToasts(); 1"); Sys.sleep(0.15)
+  js(sess, SCROLL_TOP_JS); Sys.sleep(0.2)
+  if (isTRUE(as.numeric(js(sess, "window.scrollY || 0")) > 2)) { js(sess, SCROLL_TOP_JS); Sys.sleep(0.15) }
   present <- js(sess, "!!(document.getElementById('shiny-notification-panel') && document.getElementById('shiny-notification-panel').children.length)")
   if (!isTRUE(present) && !identical(present, TRUE) && !identical(as.character(present), "true")) {
     btn <- if (w <= 400) "#bulk_role_btn" else "#bulk_type_btn"
@@ -242,8 +249,7 @@ grow_tree <- function(sess, min_nodes = 13L) {
   n
 }
 tab(b, "tree"); ui_wait_idle(b, 0.8)
-invisible(grow_tree(b, 13L))
-# ---- desktop Fit: the whole tree must be in the box (readability floor is phone-only) ----
+# ---- desktop Fit: start from a default (~7-node) tree, then grow to 13 ----
 FIT_DESK_JS <- "JSON.stringify((function(){ var box = document.querySelector('.tree-scroll'), root = document.querySelector('.tree-root'), br = box.getBoundingClientRect();
   var nodes = Array.from(document.querySelectorAll('.tree-root .nbox[data-node]'));
   var cut = nodes.map(function(el){ var r = el.getBoundingClientRect();
@@ -254,9 +260,51 @@ FIT_DESK_JS <- "JSON.stringify((function(){ var box = document.querySelector('.t
   var visualW = root.getBoundingClientRect().width, visualH = root.getBoundingClientRect().height;
   var fillW = visualW / haveW, fillH = visualH / haveH;
   var limiting = (visualW / haveW >= visualH / haveH) ? fillW : fillH;
+  var ox = getComputedStyle(box).overflowX, oy = getComputedStyle(box).overflowY;
+  var sl0 = box.scrollLeft, st0 = box.scrollTop, nbad = 0;
+  nodes.forEach(function(el){
+    var r = el.getBoundingClientRect();
+    var outX = r.left < br.left-1 || r.right > br.right+1;
+    var outY = r.top < br.top-1 || r.bottom > br.bottom+1;
+    if (!outX && !outY) return;
+    if (outX && ox !== 'hidden') { box.scrollLeft += (r.left + r.right)/2 - (br.left + br.right)/2; r = el.getBoundingClientRect(); outX = r.left < br.left-1 || r.right > br.right+1; }
+    if (outY && oy !== 'hidden') { box.scrollTop += (r.top + r.bottom)/2 - (br.top + br.bottom)/2; r = el.getBoundingClientRect(); outY = r.top < br.top-1 || r.bottom > br.bottom+1; }
+    if (outX || outY) nbad++;
+  });
+  box.scrollLeft = sl0; box.scrollTop = st0;
   return {k: window.DTP_LAYOUT.scale(), w: visualW, h: visualH, box: box.clientWidth, haveW: haveW, haveH: haveH, n: nodes.length, nout: cut.filter(Boolean).length,
     rightGap: br.right - maxRight, fill: limiting, fillW: fillW, fillH: fillH,
+    overflowX: ox, overflowY: oy, reachable: nbad === 0, nbad: nbad, scrollW: box.scrollWidth, scrollH: box.scrollHeight,
     pressed: (document.getElementById('btn_fit_tree')||{}).getAttribute('aria-pressed')}; })())"
+ensure_fit_off <- function(sess) {
+  if (identical(js(sess, "(document.getElementById('btn_fit_tree')||{}).getAttribute('aria-pressed')"), "true")) {
+    js(sess, "document.getElementById('btn_fit_tree').click(); 1"); Sys.sleep(0.4)
+  }
+}
+# 7-node tree, default Fit (auto / off): 1920 -> 1024 must auto-refit or stay reachable; Fit press must use the current box (no 0.38 over-shrink)
+tab(b, "tree"); ui_wait_idle(b, 1)
+click(b, "btn_reset"); ui_wait_idle(b, 1)
+click(b, "btn_go"); ui_wait_idle(b, 2)
+n7 <- as.integer(js(b, "document.querySelectorAll('.tree-root .nbox[data-node]').length"))
+set_vp(b, 1920, 1080); Sys.sleep(0.35); ensure_fit_off(b)
+js(b, "document.querySelector('.tree-scroll').scrollIntoView({block: 'center', behavior: 'instant'}); 1")
+set_vp(b, 1024, 768); Sys.sleep(0.35)
+js(b, "window.dispatchEvent(new Event('resize')); 1"); Sys.sleep(0.35)
+js(b, "document.querySelector('.tree-scroll').scrollIntoView({block: 'center', behavior: 'instant'}); 1")
+wait_tree_painted(b)
+f7a <- jsj(b, FIT_DESK_JS)
+vshot(b, "v132_fit_1920to1024_7node_fitoff")
+chk("AT29", "UI: after a 1920 to 1024 resize with Fit off, a 7-node tree is fitted to the current box or fully reachable (no 0.38 over-shrink)",
+    isTRUE(f7a$n >= 5) && isTRUE(f7a$n <= 9) && isTRUE(f7a$k >= 0.6 - 1e-3) && isTRUE(f7a$k > 0.45) && (isTRUE(f7a$nout == 0) || isTRUE(f7a$reachable)),
+    sprintf("7-node default after resize: scale %.3f; %s of %s outside; reachable %s; %s in %s", f7a$k, f7a$nout, f7a$n, f7a$reachable, f7a$w, f7a$haveW))
+ensure_fit_off(b); Sys.sleep(0.2)
+js(b, "document.getElementById('btn_fit_tree').click(); 1"); Sys.sleep(0.45)
+f7b <- jsj(b, FIT_DESK_JS)
+vshot(b, "v132_fit_1920to1024_7node_fitpress")
+chk("AT29", "UI: after a 1920 to 1024 resize, pressing Fit on a 7-node tree uses the current box and does not over-shrink to 0.38",
+    isTRUE(f7b$n >= 5) && isTRUE(f7b$k >= 0.55) && isTRUE(f7b$k < 0.99) && (isTRUE(f7b$nout == 0) && isTRUE(f7b$fill >= 0.85) || isTRUE(f7b$reachable)),
+    sprintf("7-node Fit press: scale %.3f; fill %.3f; %s of %s outside", f7b$k, f7b$fill, f7b$nout, f7b$n))
+invisible(grow_tree(b, 13L))
 tab(b, "tree"); ui_wait_idle(b, 1)
 for (sz in list(c(1024, 768), c(1366, 768))) {
   set_vp(b, sz[1], sz[2]); Sys.sleep(0.4)
@@ -267,13 +315,14 @@ for (sz in list(c(1024, 768), c(1366, 768))) {
   wait_tree_painted(b)
   fd <- jsj(b, FIT_DESK_JS)
   vshot(b, sprintf("v132_fit_%d", sz[1]))
-  chk("AT29", sprintf("UI %dx%d: Fit shows the whole tree (no nodes cut off)", sz[1], sz[2]),
-      isTRUE(fd$n >= 3) && isTRUE(fd$nout == 0) && isTRUE(fd$w <= fd$haveW + 2) && (identical(fd$pressed, "true") || isTRUE(abs(fd$k - 1) < 1e-6)),
-      sprintf("scale %.3f; %s px in %s px box; %s of %s nodes outside; right gap %.1f", fd$k, fd$w, fd$haveW, fd$nout, fd$n, fd$rightGap))
+  chk("AT29", sprintf("UI %dx%d: Fit shows the whole tree, or keeps every node reachable at a readable scale (at least 0.6)", sz[1], sz[2]),
+      isTRUE(fd$n >= 3) && isTRUE(fd$k >= 0.6 - 1e-3) && ((isTRUE(fd$nout == 0) && isTRUE(fd$w <= fd$haveW + 2)) || isTRUE(fd$reachable)) && (identical(fd$pressed, "true") || isTRUE(abs(fd$k - 1) < 1e-6)),
+      sprintf("scale %.3f; %s px in %s px box; %s of %s nodes outside; reachable %s; right gap %.1f", fd$k, fd$w, fd$haveW, fd$nout, fd$n, fd$reachable, fd$rightGap))
   if (identical(as.integer(sz[1]), 1024L) || identical(sz[1], 1024)) {
-    chk("AT29", "UI 1024: Fit keeps an 8 px right margin and a 13-node (or larger) tree is not cut off",
-        isTRUE(fd$n >= 13) && isTRUE(fd$nout == 0) && isTRUE(fd$rightGap >= 7),
-        sprintf("%d nodes; %d outside; right gap %.1f px", fd$n, fd$nout, fd$rightGap))
+    fully <- isTRUE(fd$nout == 0) && isTRUE(fd$w <= fd$haveW + 2)
+    chk("AT29", "UI 1024: a 13-node (or larger) tree either fits with an 8 px right margin or stays reachable at a scale of at least 0.6",
+        isTRUE(fd$n >= 13) && isTRUE(fd$k >= 0.6 - 1e-3) && (isTRUE(fully && fd$rightGap >= 7) || isTRUE(fd$reachable)),
+        sprintf("%d nodes; %d outside; right gap %.1f px; reachable %s; scale %.3f", fd$n, fd$nout, fd$rightGap, fd$reachable, fd$k))
   }
 }
 ensure_fit_on <- function(sess) {
@@ -289,20 +338,53 @@ js(b, "document.querySelector('.tree-scroll').scrollIntoView({block: 'center', b
 wait_tree_painted(b)
 fr <- jsj(b, FIT_DESK_JS)
 vshot(b, "v132_fit_1920to1024")
-chk("AT29", "UI: after a 1920 to 1024 resize the whole tree still fits (no nodes cut off)",
-    isTRUE(fr$n >= 3) && isTRUE(fr$nout == 0), sprintf("after resize: scale %.3f; %s of %s outside; %s in %s", fr$k, fr$nout, fr$n, fr$w, fr$haveW))
+chk("AT29", "UI: after a 1920 to 1024 resize the tree stays fitted or every node is reachable at a readable scale",
+    isTRUE(fr$n >= 3) && isTRUE(fr$k >= 0.6 - 1e-3) && (isTRUE(fr$nout == 0) || isTRUE(fr$reachable)),
+    sprintf("after resize: scale %.3f; %s of %s outside; reachable %s; %s in %s", fr$k, fr$nout, fr$n, fr$reachable, fr$w, fr$haveW))
 ensure_fit_on(b); Sys.sleep(0.3)
 ff <- jsj(b, FIT_DESK_JS)
-chk("AT29", "UI: after a 1920 to 1024 resize, pressing Fit also shows the whole tree",
-    isTRUE(ff$n >= 3) && isTRUE(ff$nout == 0), sprintf("after Fit: scale %.3f; %s of %s outside", ff$k, ff$nout, ff$n))
+chk("AT29", "UI: after a 1920 to 1024 resize, pressing Fit uses the current box at a readable scale (no 0.38 over-shrink)",
+    isTRUE(ff$n >= 3) && isTRUE(ff$k >= 0.6 - 1e-3) && (isTRUE(ff$nout == 0) || isTRUE(ff$reachable)),
+    sprintf("after Fit: scale %.3f; %s of %s outside; reachable %s", ff$k, ff$nout, ff$n, ff$reachable))
 set_vp(b, 1920, 1080); Sys.sleep(0.35); ensure_fit_on(b)
 set_vp(b, 1366, 768); Sys.sleep(0.35)
 js(b, "document.querySelector('.tree-scroll').scrollIntoView({block: 'center', behavior: 'instant'}); 1")
 wait_tree_painted(b)
 f6 <- jsj(b, FIT_DESK_JS)
 vshot(b, "v132_fit_1920to1366")
-chk("AT29", "UI: after a 1920 to 1366 resize the tree fills the box sensibly (at least 90 percent of the limiting dimension) with no nodes cut off",
-    isTRUE(f6$nout == 0) && isTRUE(f6$fill >= 0.90), sprintf("fill %.3f (W %.3f H %.3f); scale %.3f; %s of %s outside", f6$fill, f6$fillW, f6$fillH, f6$k, f6$nout, f6$n))
+chk("AT29", "UI: after a 1920 to 1366 resize the tree fills the box sensibly or stays reachable at a readable scale",
+    isTRUE(f6$k >= 0.6 - 1e-3) && ((isTRUE(f6$nout == 0) && isTRUE(f6$fill >= 0.90)) || isTRUE(f6$reachable)),
+    sprintf("fill %.3f (W %.3f H %.3f); scale %.3f; %s of %s outside; reachable %s", f6$fill, f6$fillW, f6$fillH, f6$k, f6$nout, f6$n, f6$reachable))
+# 13-node Fit off at 1920 -> 1024
+set_vp(b, 1920, 1080); Sys.sleep(0.35); ensure_fit_off(b)
+js(b, "document.querySelector('.tree-scroll').scrollIntoView({block: 'center', behavior: 'instant'}); 1")
+set_vp(b, 1024, 768); Sys.sleep(0.35)
+js(b, "window.dispatchEvent(new Event('resize')); 1"); Sys.sleep(0.35)
+js(b, "document.querySelector('.tree-scroll').scrollIntoView({block: 'center', behavior: 'instant'}); 1")
+wait_tree_painted(b)
+f13a <- jsj(b, FIT_DESK_JS)
+vshot(b, "v132_fit_1920to1024_13node_fitoff")
+chk("AT29", "UI: after a 1920 to 1024 resize with Fit off, a 13-node tree is fitted or fully reachable at a scale of at least 0.6",
+    isTRUE(f13a$n >= 13) && isTRUE(f13a$k >= 0.6 - 1e-3) && (isTRUE(f13a$nout == 0) || isTRUE(f13a$reachable)),
+    sprintf("13-node default after resize: scale %.3f; %s of %s outside; reachable %s", f13a$k, f13a$nout, f13a$n, f13a$reachable))
+ensure_fit_off(b); Sys.sleep(0.2)
+js(b, "document.getElementById('btn_fit_tree').click(); 1"); Sys.sleep(0.45)
+f13b <- jsj(b, FIT_DESK_JS)
+vshot(b, "v132_fit_1920to1024_13node_fitpress")
+chk("AT29", "UI: after a 1920 to 1024 resize, pressing Fit on a 13-node tree uses the current box and stays at a readable scale (no 0.38 over-shrink)",
+    isTRUE(f13b$n >= 13) && isTRUE(f13b$k >= 0.6 - 1e-3) && isTRUE(f13b$k > 0.45) && (isTRUE(f13b$nout == 0) || isTRUE(f13b$reachable)),
+    sprintf("13-node Fit press: scale %.3f; %s of %s outside; reachable %s", f13b$k, f13b$nout, f13b$n, f13b$reachable))
+# 1366x600: a fitted 13-node tree must be fully reachable (allow vertical scroll if the box is shorter than the tree)
+set_vp(b, 1366, 600); Sys.sleep(0.4)
+ensure_fit_on(b)
+js(b, "document.querySelector('.tree-scroll').scrollIntoView({block: 'center', behavior: 'instant'}); 1")
+js(b, "window.dispatchEvent(new Event('resize')); 1"); Sys.sleep(0.35)
+wait_tree_painted(b)
+f600 <- jsj(b, FIT_DESK_JS)
+vshot(b, "v132_fit_1366x600_13node")
+chk("AT29", "UI 1366x600: a fitted 13-node tree is fully reachable (vertical scroll if it is taller than the box)",
+    isTRUE(f600$n >= 13) && isTRUE(f600$reachable) && isTRUE(f600$k >= 0.6 - 1e-3),
+    sprintf("scale %.3f; boxH %s visualH %s; overflowY %s; %s of %s outside; reachable %s", f600$k, f600$haveH, f600$h, f600$overflowY, f600$nout, f600$n, f600$reachable))
 
 # Custom-split modal must sit above the open node drawer; Apply split is a real click
 set_vp(b, 1366, 768); Sys.sleep(0.25)
@@ -336,6 +418,54 @@ n_after <- as.integer(js(b, "Number((document.querySelector('.tree-root')||{}).d
 chk("V12", "UI 1366: Apply split works with the node drawer open (the split is applied)",
     isTRUE(zmod$apply) && !is.na(n_after) && n_after > n_before,
     sprintf("splits %s -> %s; hit before click %s; drawer was %s", n_before, n_after, zmod$hit, drawer_open))
+# Help tooltip must sit above the open node menu, drawer and modal
+js(b, "(function(){ var n = document.getElementById('node-2') || document.querySelector('.nbox[data-node]'); if (n && window.DTP && window.DTP.openMenu) window.DTP.openMenu(n); return 1; })()")
+Sys.sleep(0.3)
+# Re-open the modal if Apply closed it
+if (!isTRUE(js(b, "!!document.querySelector('.modal.show, .modal.in')"))) {
+  js(b, "var b2=document.getElementById('btn_split_specific'); if (b2) b2.click(); 1"); ui_wait_idle(b, 1.5)
+  if (!isTRUE(js(b, "!!document.getElementById('ss_apply')"))) {
+    js(b, "var a=document.querySelector('.menu-custom'); if (a) a.click(); 1"); ui_wait_idle(b, 1.5)
+  }
+  js(b, "(function(){ var n = document.getElementById('node-2') || document.querySelector('.nbox[data-node]'); if (n && window.DTP && window.DTP.openMenu) window.DTP.openMenu(n); return 1; })()")
+  Sys.sleep(0.3)
+}
+# Keep the drawer open too
+if (!isTRUE(js(b, "!!(document.getElementById('node-drawer') && document.getElementById('node-drawer').classList.contains('open'))"))) {
+  js(b, "var d=document.getElementById('btn_drawer'); if (d) d.click(); 1"); ui_wait_idle(b, 0.6)
+}
+js(b, "(function(){ var el = document.querySelector('.modal .gtip, .modal [data-bs-title], .modal [data-bs-toggle=tooltip]');
+  if (!el) return 0;
+  try { el.focus(); } catch (x) {}
+  if (window.bootstrap && bootstrap.Tooltip) {
+    var inst = bootstrap.Tooltip.getOrCreateInstance(el);
+    if (inst) inst.show();
+  }
+  el.dispatchEvent(new Event('mouseover', {bubbles: true}));
+  return 1;
+})()"); Sys.sleep(0.45)
+ztip <- jsj(b, "JSON.stringify((function(){
+  var t = document.querySelector('.tooltip.show, .tooltip');
+  function z(el){ return el ? parseInt(getComputedStyle(el).zIndex, 10) || 0 : 0; }
+  var menu = document.getElementById('node-menu'), drawer = document.getElementById('node-drawer'), modal = document.querySelector('.modal.show, .modal.in, .modal');
+  var menuOpen = !!(menu && getComputedStyle(menu).display !== 'none' && getComputedStyle(menu).visibility !== 'hidden');
+  var drawerOpen = !!(drawer && drawer.classList.contains('open'));
+  var modalOpen = !!(modal && (modal.classList.contains('show') || getComputedStyle(modal).display !== 'none'));
+  if (!t) return {shown:false, z:0, menuZ:z(menu), drawerZ:z(drawer), modalZ:z(modal), menuOpen:menuOpen, drawerOpen:drawerOpen, modalOpen:modalOpen, hitIsTip:false};
+  var prev = t.style.pointerEvents;
+  t.style.pointerEvents = 'auto';
+  var r = t.getBoundingClientRect();
+  var hit = document.elementFromPoint(r.left + r.width/2, r.top + Math.min(8, r.height/2));
+  t.style.pointerEvents = prev;
+  return {shown:true, z:z(t), menuZ:z(menu), drawerZ:z(drawer), modalZ:z(modal),
+    menuOpen:menuOpen, drawerOpen:drawerOpen, modalOpen:modalOpen,
+    hit: hit ? (String(hit.className||'') + '#' + (hit.id||'')) : null,
+    hitIsTip: !!(hit && (hit.classList.contains('tooltip') || hit.closest('.tooltip')))};
+})())")
+vshot(b, "v132_tooltip_over_layers_1366")
+chk("AT22", "UI 1366: a help tooltip sits on top of the open node menu, drawer and modal",
+    isTRUE(ztip$shown) && isTRUE(ztip$menuOpen) && isTRUE(ztip$drawerOpen) && isTRUE(ztip$modalOpen) && isTRUE(ztip$z >= 2300) && isTRUE(ztip$z > ztip$modalZ) && isTRUE(ztip$hitIsTip),
+    sprintf("tooltip z %s modal z %s menu z %s drawer z %s; hit %s; layers menu/drawer/modal %s/%s/%s", ztip$z, ztip$modalZ, ztip$menuZ, ztip$drawerZ, ztip$hit, ztip$menuOpen, ztip$drawerOpen, ztip$modalOpen))
 js(b, "var c=document.querySelector('.drawer-close'); if (c) c.click(); 1"); Sys.sleep(0.3)
 set_vp(b, 1366, 768)
 chk("AT17", "no browser console errors (v1.3 desktop)", length(attr(b, "errs")$list) == 0, paste(attr(b, "errs")$list, collapse = " | "))
@@ -439,7 +569,8 @@ chk("AT26", "UI phone: the bulk bar fits the screen with touch-sized controls (>
 js(m, "Shiny.setInputValue('dtp_hold_toasts', true); window.DTP_HOLD_TOASTS = true; 1")
 js(m, "var s = document.querySelector('.bulk-role'); s.value = 'Ignore'; s.dispatchEvent(new Event('change', {bubbles: true})); 1"); tap(m, "#bulk_role_btn")
 Sys.sleep(0.4)
-js(m, "window.scrollTo(0, 0); if (typeof window.DTP_placeToasts === 'function') window.DTP_placeToasts(); 1"); Sys.sleep(0.2)
+js(m, SCROLL_TOP_JS); Sys.sleep(0.2)
+if (isTRUE(as.numeric(js(m, "window.scrollY || 0")) > 2)) { js(m, SCROLL_TOP_JS); Sys.sleep(0.15) }
 toast390 <- jsj(m, TOAST_JS)
 vshot(m, "v132_toast_phone390")
 chk("AT26", "UI 390: the success toast is present and does not overlap any form control, label, header, navbar, table or the Preview (0 px2)", isTRUE(toast390$present) && isTRUE(toast390$ok), toast_detail(toast390))
@@ -456,8 +587,12 @@ ok_role <- all(vapply(pc[c(4, 5, 7)], function(c) identical(role_of(m, c), "Igno
 ok_kept <- identical(checked(m), paste(pc[c(4, 5, 7)], collapse = ",")) && sel_count(m) == 3
 vshot(m, "v13_phone_bulk")
 chk("AT26", "UI phone: after a bulk Role change the three checkboxes stay checked and the badge still reads 3", isTRUE(ok_kept), sprintf("checked %s count %s", checked(m), sel_count(m)))
-tap(m, "#bulk_undo_btn"); ui_wait_idle(m, 1.5); tap(m, "#bulk_all"); n_ph <- sel_count(m); tap(m, "#bulk_none")
-chk("AT26", "UI phone: bulk role change, Undo, Select all and Select none all work by touch", ok_role && n_ph == length(pc) && sel_count(m) == 0, sprintf("all = %d", n_ph))
+tap(m, "#bulk_undo_btn"); ui_wait_idle(m, 1.5); tap(m, "#bulk_all"); n_ph <- sel_count(m)
+js(m, "(function(){ var el=document.getElementById('bulk_none'); if(!el) return 0; el.scrollIntoView({block:'nearest', behavior:'instant'}); var r=el.getBoundingClientRect(); var top=document.getElementById('dtp-top'); var h=top?top.getBoundingClientRect().height:0; if(r.top<h+4) window.scrollBy(0, r.top-h-8); return 1; })()")
+Sys.sleep(0.2)
+tap(m, "#bulk_none"); Sys.sleep(0.25)
+if (!isTRUE(sel_count(m) == 0)) { tap(m, "#bulk_none"); Sys.sleep(0.2) }
+chk("AT26", "UI phone: bulk role change, Undo, Select all and Select none all work by touch", ok_role && n_ph == length(pc) && sel_count(m) == 0, sprintf("ok_role %s; all %d of %d; none %d", isTRUE(ok_role), n_ph, length(pc), sel_count(m)))
 tap(m, "tr.spec-row[data-col='Education'] .ord-open"); ui_wait_idle(m, 1.2)
 ed <- jsj(m, "JSON.stringify((function(){ var e = document.getElementById('order-editor'); if (!e) return {ok: false}; var r = e.getBoundingClientRect(), bt = Array.from(e.querySelectorAll('button')).filter(function(x){ return x.offsetParent !== null; });
   return {ok: true, right: r.right, minh: Math.min.apply(null, bt.map(function(x){ return x.getBoundingClientRect().height; })), sw: document.documentElement.scrollWidth, vw: document.documentElement.clientWidth}; })())")
@@ -496,6 +631,93 @@ chk("AT29", "UI phone: the fitted tree box is tall enough for its padding (no le
     isTRUE(fit0$scrollH <= fit0$boxH + 1), sprintf("scrollH %s / clientH %s", fit0$scrollH, fit0$boxH))
 chk("AT29", "UI phone: a short 'swipe sideways to see more' hint shows when the fitted tree is still wider than its box",
     isTRUE(fit0$w <= fit0$box + 1) || isTRUE(fit0$hintOn), sprintf("hint %s; %s px in %s px box", fit0$hintOn, fit0$w, fit0$box))
+# Programmatic tab switch must scroll the active step into view (restore 7bfc76a behaviour)
+TAB_INVIEW_JS <- "JSON.stringify((function(){ var ul=document.querySelector('.navbar .navbar-nav'), r=ul.getBoundingClientRect(), a=document.querySelector('.navbar a.nav-link.active'), ar=a.getBoundingClientRect();
+  return {value: a.getAttribute('data-value') || '', act: ar.left>=r.left-1 && ar.right<=r.right+1, left:ar.left, right:ar.right, barL:r.left, barR:r.right, scrollLeft:ul.scrollLeft}; })())"
+for (tv in c("rcode", "help", "model")) {
+  js(m, "document.querySelector('.navbar .navbar-nav').scrollLeft = 0; 1"); Sys.sleep(0.15)
+  tab(m, tv); ui_wait_idle(m, 1.2); Sys.sleep(0.55)
+  tin <- jsj(m, TAB_INVIEW_JS)
+  vshot(m, sprintf("v132_phone_tab_%s", tv))
+  chk("AT34", sprintf("UI phone: switching programmatically to %s scrolls the active tab into view", tv),
+      identical(tin$value, tv) && isTRUE(tin$act),
+      sprintf("%s act %s scrollLeft %.1f left %.1f in [%.1f, %.1f]", tin$value, tin$act, tin$scrollLeft, tin$left, tin$barL, tin$barR))
+}
+
+# Toast must not reset page scroll (390 after a bulk edit, and on the Tree tab)
+scroll_page_y <- function(sess, min_y) {
+  js(sess, sprintf("(function(minY){ var h = Math.max(document.documentElement.scrollHeight, document.body.scrollHeight);
+    var y = Math.max(minY, Math.min(h - 80, Math.max(minY, h * 0.6)));
+    var step = Math.max(80, Math.round(y / 8));
+    for (var s = step; s < y; s += step) window.scrollTo(0, s);
+    window.scrollTo(0, y);
+    document.documentElement.scrollTop = y;
+  })(%s)", as.integer(min_y)))
+  Sys.sleep(0.45)
+}
+fire_toast <- function(sess) {
+  js(sess, "(function(){
+    if (window.Shiny && Shiny.notifications && typeof Shiny.notifications.show === 'function') {
+      Shiny.notifications.show({html: 'Scroll-hold toast', type: 'message', duration: null, id: 'dtp-scroll-test', closeButton: true});
+    } else {
+      var p = document.getElementById('shiny-notification-panel');
+      if (!p) { p = document.createElement('div'); p.id = 'shiny-notification-panel'; document.body.appendChild(p); }
+      if (!p.children.length) { var n = document.createElement('div'); n.className = 'shiny-notification shiny-notification-message'; n.innerHTML = 'Scroll-hold toast'; p.appendChild(n); }
+    }
+    if (typeof window.DTP_placeToasts === 'function') window.DTP_placeToasts();
+    return 1;
+  })()")
+}
+tab(m, "data"); ui_wait_idle(m, 0.8)
+js(m, "Shiny.setInputValue('dtp_hold_toasts', true); window.DTP_HOLD_TOASTS = true; 1")
+# A bulk edit makes the roles page long and also fires a real server toast
+cols_m <- js(m, "Array.from(document.querySelectorAll('#spec-table tbody tr.spec-row')).map(function(r){ return r.dataset.col; })")
+if (length(cols_m) >= 3) {
+  js(m, "var c=document.querySelectorAll('#spec-table tbody .row-check'); if(c[0]&&!c[0].checked) c[0].click(); if(c[1]&&!c[1].checked) c[1].click(); 1")
+  Sys.sleep(0.2)
+}
+scroll_page_y(m, 850)
+y0 <- as.numeric(js(m, "window.scrollY || window.pageYOffset || 0"))
+# Prefer a real bulk toast; fall back to a client notification if the page was not scrolled far enough later
+js(m, "var s = document.querySelector('.bulk-type'); if(s){ s.value = 'Nominal'; s.dispatchEvent(new Event('change', {bubbles: true})); var b=document.getElementById('bulk_type_btn'); if(b) b.click(); } 1")
+ui_wait_idle(m, 0.8); Sys.sleep(0.2)
+if (!isTRUE(js(m, "!!(document.getElementById('shiny-notification-panel') && document.getElementById('shiny-notification-panel').children && document.getElementById('shiny-notification-panel').children.length)"))) {
+  fire_toast(m); Sys.sleep(0.25)
+} else if (isTRUE(js(m, "typeof window.DTP_placeToasts === 'function'"))) {
+  js(m, "window.DTP_placeToasts(); 1"); Sys.sleep(0.15)
+}
+y1 <- as.numeric(js(m, "window.scrollY || window.pageYOffset || 0"))
+vshot(m, "v132_toast_scroll_data390")
+chk("AT26", "UI phone 390: after a bulk edit, a toast does not change page scroll (starts scrolled down more than 800 px)",
+    isTRUE(y0 > 800) && isTRUE(abs(y1 - y0) <= 2),
+    sprintf("scrollY %s -> %s (delta %s)", y0, y1, y1 - y0))
+
+tab(m, "tree"); ui_wait_idle(m, 1)
+scroll_page_y(m, 400)
+yt0 <- as.numeric(js(m, "window.scrollY || window.pageYOffset || 0"))
+fire_toast(m); Sys.sleep(0.3)
+yt1 <- as.numeric(js(m, "window.scrollY || window.pageYOffset || 0"))
+vshot(m, "v132_toast_scroll_tree390")
+chk("AT26", "UI phone: on the Tree tab, a toast does not change page scroll",
+    isTRUE(yt0 >= 200) && isTRUE(abs(yt1 - yt0) <= 2),
+    sprintf("Tree scrollY %s -> %s (delta %s)", yt0, yt1, yt1 - yt0))
+
+# Landscape phone (844x390): readability floor still applies (width 844 is above 767 but at most 932)
+set_vp(m, 844, 390, mobile = TRUE); Sys.sleep(0.4)
+tab(m, "tree"); ui_wait_idle(m, 0.6)
+js(m, "window.dispatchEvent(new Event('resize')); 1"); Sys.sleep(0.35)
+wait_tree_painted(m)
+land <- jsj(m, "JSON.stringify((function(){ var root=document.querySelector('.tree-root'); if(!root) return {k:0,effective:0};
+  var k = window.DTP_LAYOUT.scale();
+  var min=Infinity, els=root.querySelectorAll('.nlab, .nbox, .ntab, .ntab td, .nother, .nstat, .nedge, .badge-small, .nbox td, .nbox th, .nbox span, .nbox div');
+  for (var i=0;i<els.length;i++){ var t=(els[i].textContent||'').trim(); if(!t) continue; var fs=parseFloat(getComputedStyle(els[i]).fontSize); if(fs>0&&fs<min) min=fs; }
+  return {k:k, base: isFinite(min)?min:12, effective: (isFinite(min)?min:12)*k, w: window.innerWidth, h: window.innerHeight}; })())")
+vshot(m, "v132_fit_landscape_844x390")
+chk("AT29", "UI 844x390 landscape: the readability floor keeps the smallest node text at least 11 px",
+    isTRUE(land$effective >= 10.5) && isTRUE(land$w >= 800),
+    sprintf("effective %.1f px; scale %.3f; base %.1f; viewport %sx%s", land$effective, land$k, land$base, land$w, land$h))
+set_vp(m, 390, 844, mobile = TRUE); Sys.sleep(0.3)
+
 tab(m, "rcode"); ui_wait_idle(m, 2)
 rp <- jsj(m, "JSON.stringify({sw: document.documentElement.scrollWidth, vw: document.documentElement.clientWidth, box: document.getElementById('rcode_box').getBoundingClientRect().right, copy: document.getElementById('rc_copy').getBoundingClientRect().height})")
 chk("AT27", "UI phone: the R Code tab fits the phone (code scrolls inside its box, no page sideways scroll) and Copy is touch-sized", rp$sw <= rp$vw + 1 && rp$box <= rp$vw + 1 && rp$copy >= 36, sprintf("page %d/%d; copy %.0f px", rp$sw, rp$vw, rp$copy))

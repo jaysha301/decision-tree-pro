@@ -1,15 +1,15 @@
 # Changelog
 ## 1.3.2 (2026-12-05)
 
-- On a desktop, Fit tree again shows the whole tree (the phone readability floor no longer applies at 1024 px and above). Fit recomputes from the current box on every click and on a debounced window resize, so shrinking the window (for example 1920 to 1024 or 1366) still fits the tree and fills the box. The box keeps its 8 px side padding, and a 13-node tree is not cut off.
-- On a phone, the readability floor uses the smallest node text (counts and rates as well as titles), so every number stays at least 11 px; you can still pan sideways.
-- Success toasts sit in a reserved status strip under the sticky top bar, released as soon as the toast is gone, so they never cover a form control, label, header, the navbar, a table or the Preview, at 1024, 1100, 1366, 1920 or 390 px. The phone top bar does not stay taller after the toast leaves.
+- On a desktop, whole-tree Fit keeps a minimum scale of about 0.6 so node type stays readable; if a large tree still does not fit, the box scrolls rather than shrinking to tiny type. After a window resize in the default state, a tree that no longer fits is fitted to the current box (or kept fully reachable by scroll if you have turned Fit off). Pressing Fit uses the current box and does not over-shrink (for example a 7-node tree after 1920 to 1024). The box keeps its 8 px side padding. At a short desktop height such as 1366×600, a fitted tree that is taller than the box stays reachable by vertical scroll.
+- The readability floor (at least 11 px type, using the smallest node text) applies on a phone, on coarse-pointer devices, and on compact widths up to 932 px, so a landscape phone such as 844×390 stays readable; you can still pan sideways.
+- Success toasts sit in a reserved status strip under the sticky top bar, released as soon as the toast is gone, so they never cover a form control, label, header, the navbar, a table or the Preview, at 1024, 1100, 1366, 1920 or 390 px. Showing a toast does not jump the page to the top. The phone top bar does not stay taller after the toast leaves.
 - The title and step bar is wrapped in a sticky top bar from page load (not only after the first toast).
-- Phone step-bar chevrons are at least 44 px and sit in a reserved gutter, so they no longer cover tab labels; the gutters are sized so more tabs stay in view.
+- Phone step-bar chevrons are at least 44 px and sit in a reserved gutter, so they no longer cover tab labels; the gutters are sized so more tabs stay in view. Switching to Code, Help or Model on a phone scrolls the active tab into view.
 - The fitted tree box is tall enough for its padding, so a phone no longer gets a short vertical scrollbar.
 - When a phone tree is still wider than its box, a short hint reads "Swipe sideways to see more". The hint stays hidden when the tree already fits (including before Go).
-- The official phone Fit screenshot waits for a painted node, and a later empty capture will not replace a good frame.
-- The node menu and the details drawer sit above the top bar (they are no longer hidden behind it). The Custom-split modal and its backdrop sit above the drawer, so Apply split still works when the drawer is open.
+- The official phone Fit screenshot is guarded so a later empty capture will not replace a good frame; the capture itself is still often blank.
+- The node menu and the details drawer sit above the top bar (they are no longer hidden behind it). The Custom-split modal and its backdrop sit above the drawer, so Apply split still works when the drawer is open. Help tooltips sit above the node menu, the drawer and the modal.
 
 ## 1.3.1 (2026-12-04)
 - After a bulk Set type or Role, the selected checkboxes stay ticked and the count stays in step with them (the table redraw no longer leaves the boxes unchecked).
