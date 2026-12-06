@@ -1,10 +1,10 @@
 # Acceptance test results (Decision Tree Pro v1.3.2)
 
-Generated 2026-12-05 09:37 HST by tests/run_all.R.
+Generated 2026-12-05 14:23 HST by tests/run_all.R.
 
 | AT | Test | Status | Checks passed | Notes |
 |---|---|---|---|---|
-| AT0 | Test scripts complete | PASS | 5/5 |  |
+| AT0 | Test scripts complete | PASS | 10/10 |  |
 | AT1 | Any-Y routing | PASS | 10/10 |  |
 | AT2 | Type override | PASS | 4/4 |  |
 | AT3 | Edge-case file | PASS | 8/8 |  |
@@ -26,26 +26,31 @@ Generated 2026-12-05 09:37 HST by tests/run_all.R.
 | AT19 | Public repo and leak check | PASS (local part) | 1/1 | Local leak check on the tree and history; v1.3.2 is not pushed (push waits for QA sign-off and the owner). |
 | AT20 | QA sign-off | PENDING | - | v1.3.1 signed off and published at 7bfc76a; v1.3.2 waits for QA review. |
 | AT21 | Three deliverables | PENDING | - | v1.3.1 published; v1.3.2 push, tag and deploy wait for QA sign-off. |
-| AT22 | Tooltips + shared glossary | PASS | 28/28 |  |
+| AT22 | Tooltips + shared glossary | PASS | 29/29 |  |
 | AT24 | Hierarchical regression tab (v1.1) | PASS | 43/43 |  |
 | AT25 | Explore data tab (v1.1) | PASS | 21/21 |  |
 | V12 | Node menu, custom split and lock (v1.2) | PASS | 30/30 |  |
 | V122 | Manual splits kept by Go, menu and legend fixes (v1.2.2, v1.3 S10) | PASS | 71/71 |  |
-| AT26 | Bulk variable edits (v1.3) | PASS | 36/36 |  |
+| AT26 | Bulk variable edits (v1.3) | PASS | 38/38 |  |
 | AT27 | R Code tab and reproduction by Rscript (v1.3) | PASS | 42/42 |  |
 | AT28 | Ordinal order inside Column roles (v1.3) | PASS | 20/20 |  |
-| AT29 | Light visual redesign and step navigation (v1.3) | PASS | 31/31 |  |
-| AT34 | Larger step tabs with local icons (v1.3.1) | PASS | 12/12 |  |
+| AT29 | Light visual redesign and step navigation (v1.3) | PASS | 37/37 |  |
+| AT34 | Larger step tabs with local icons (v1.3.1) | PASS | 15/15 |  |
 
 ## All checks
 
 | AT | Check | Result | Detail |
 |---|---|---|---|
 | AT0 | tests/test_engine_at.R ran to the end (exit status 0) | PASS | exit 0 |
+| AT0 | tests/test_engine_at.R wrote its results CSV with enough checks | PASS | at_engine_results.csv: 184 rows (min 150) |
 | AT0 | tests/test_single_file_at.R ran to the end (exit status 0) | PASS | exit 0 |
+| AT0 | tests/test_single_file_at.R wrote its results CSV with enough checks | PASS | at_single_file_results.csv: 10 rows (min 8) |
 | AT0 | tests/test_ui_at.R ran to the end (exit status 0) | PASS | exit 0 |
+| AT0 | tests/test_ui_at.R wrote its results CSV with enough checks | PASS | at_ui_results.csv: 129 rows (min 100) |
 | AT0 | tests/test_v13_server.R ran to the end (exit status 0) | PASS | exit 0 |
+| AT0 | tests/test_v13_server.R wrote its results CSV with enough checks | PASS | at_v13_server_results.csv: 59 rows (min 40) |
 | AT0 | tests/test_v13_ui.R ran to the end (exit status 0) | PASS | exit 0 |
+| AT0 | tests/test_v13_ui.R wrote its results CSV with enough checks | PASS | at_v13_ui_results.csv: 97 rows (min 70) |
 | AT1 | routing Attrition | PASS | classification tree, report has Misclassification/AUC, model Logistic |
 | AT1 | routing species | PASS | classification tree, report has Misclassification/AUC, model Multinomial |
 | AT1 | routing JobSatisfaction | PASS | classification tree, report has Misclassification/AUC, model Proportional odds |
@@ -120,7 +125,7 @@ Generated 2026-12-05 09:37 HST by tests/run_all.R.
 | AT11 | penguins file returns 3 probability columns | PASS |  |
 | AT11 | regression predictions equal the leaf means | PASS |  |
 | AT14 | setting a factor, Lock, Reset, Set to row, Remember Settings (server) | PASS | TRUE TRUE TRUE TRUE TRUE TRUE |
-| AT14 | a factor change recomputes the prediction within 500 ms (server side) | PASS | 293 ms |
+| AT14 | a factor change recomputes the prediction within 500 ms (server side) | PASS | 310 ms |
 | AT10 | mosaic column widths are proportional to leaf n | PASS | 16:45 6:114 7:179 17:78 9:196 5:417 |
 | AT10 | mosaic columns sorted from highest to lowest share of the chosen class | PASS | 0.556 0.535 0.168 0.167 0.087 0.048 |
 | AT10 | the sort-level control reverses the order (No vs Yes) | PASS | 5 9 17 7 6 16 |
@@ -261,7 +266,7 @@ Generated 2026-12-05 09:37 HST by tests/run_all.R.
 | AT16 | every node shows its n; nodes under 30 in any set carry the n<30 badge | PASS |  |
 | AT22 | every control/metric/chart/header has a glossary tooltip - Tree tab | PASS | 73 elements checked; 0 missing  |
 | V122 | UI: the hint stops pulsing after the first menu open | PASS |  |
-| V12 | UI: a real right-click on the root opens the node menu anchored at that node | PASS | menu at (378, 8), node bottom 644, left 724 |
+| V12 | UI: a real right-click on the root opens the node menu anchored at that node | PASS | menu at (378, 8), node bottom 644, left 386 |
 | V12 | UI: the menu lists every candidate variable, most to least significant by LogWorth | PASS | OverTime > JobLevel > StockOptionLevel > JobRole |
 | AT22 | every control/metric/chart/header has a glossary tooltip - node menu (open) | PASS | 113 elements checked; 0 missing  |
 | V12 | UI: clicking a non-top variable in the menu splits the root on it (menu closes) | PASS | StockOptionLevel |
@@ -288,7 +293,7 @@ Generated 2026-12-05 09:37 HST by tests/run_all.R.
 | V122 | UI: the focus-class picker and the mosaic sort class stay in sync both ways | PASS | No No Yes Yes |
 | V122 | UI: branch lines are drawn for every child, width scales with n (1.5 + up to 16 px, mosaic-style), hover shows n, with a legend | PASS | 14 branches for 15 nodes; Branch to node 2: n = 440 (42.8% of Training) |
 | AT22 | every control/metric/chart/header has a glossary tooltip - Tree tab (v1.2.1 tools) | PASS | 183 elements checked; 0 missing  |
-| V122 | UI: dragging a node (mouse) moves it and the nodes below it by the pointer distance; branch lines follow; no split, no menu, no selection change | PASS | transform translate(90px, 40px) (scale 1.00); sel 1 -> 1; splits 7 -> 7 |
+| V122 | UI: dragging a node (mouse) moves it and the nodes below it by the pointer distance; branch lines follow; no split, no menu, no selection change | PASS | transform translate(150px, 66.6667px) (scale 0.60); sel 1 -> 1; splits 7 -> 7 |
 | V122 | UI: a press that moves less than the threshold is still a click (selects the node) | PASS | 2 |
 | V122 | UI: Reset layout puts every node back and the branches follow | PASS |  |
 | V122 | UI m20 (1280 px): the larger menu shows the whole candidate table with every Custom button, no sideways scroll, no mid-word breaks, one-line action buttons | PASS | menu 980 px wide; broken:  |
@@ -296,7 +301,7 @@ Generated 2026-12-05 09:37 HST by tests/run_all.R.
 | AT22 | every control/metric/chart/header has a glossary tooltip - node menu (v1.2.1) | PASS | 183 elements checked; 0 missing  |
 | V122 | UI: dragging the menu corner resizes it | PASS | 980 -> 820 px |
 | V122 | UI: the menu can be dragged by its header and stays where it was put | PASS | moved (120, 50) |
-| V122 | UI m24: a click that follows a grip resize ending outside the menu does not close it | PASS | open TRUE; click (522, 512); menu (412,527)-(772,727) |
+| V122 | UI m24: a click that follows a grip resize ending outside the menu does not close it | PASS | open TRUE; click (388, 477); menu (412,501)-(772,701) |
 | V122 | UI m31: a click inside the menu still works after a resize (it is not swallowed) | PASS |  |
 | V122 | UI m20 (1024 px): every Custom button is fully visible, no sideways scroll, no mid-word breaks | PASS | menu 980 of 1009 px; broken:  |
 | V122 | UI (1024 px): dragging works and branches follow | PASS | ends TRUE; moved TRUE |
@@ -307,7 +312,7 @@ Generated 2026-12-05 09:37 HST by tests/run_all.R.
 | AT22 | every control/metric/chart/header has a glossary tooltip - Score tab | PASS | 49 elements checked; 0 missing  |
 | AT15 | Tab 6 names the model and the weights statistic | PASS |  |
 | AT13 | (d) weights title shows the total McFadden value | PASS |  |
-| AT14 | UI: changing a factor updates the prediction within 1 s | PASS | attempt 1: updated in 317 ms |
+| AT14 | UI: changing a factor updates the prediction within 1 s | PASS | attempt 1: updated in 261 ms |
 | AT14 | profiler has a draggable (editable) current-value line per cell | PASS |  |
 | AT22 | every control/metric/chart/header has a glossary tooltip - Tree-variables model tab | PASS | 74 elements checked; 0 missing  |
 | AT24 | UI: hierarchical tab shows 'Full data, n = 1,470', 3 steps and a verdict per step | PASS | Step 1: adding JobLevel, OverTime, StockOptionLevel raises McFadden pseudo-R-square by 0.126 and is statistically significant (LR chi-square(3) = 163.46, p < 0. |
@@ -366,10 +371,10 @@ Generated 2026-12-05 09:37 HST by tests/run_all.R.
 | AT22 | every control/metric/chart/header has a glossary tooltip - phone Tree tab (v1.2.1) | PASS | 184 elements checked; 0 missing  |
 | V122 | phone m35: v122_phone_tree is a fresh capture, not a copy of v121_phone_dragged | PASS |  |
 | AT17 | phone: one profiler cell per row | PASS |  |
-| AT22 | every control/metric/chart/header has a glossary tooltip - phone Tab 6 | PASS | 83 elements checked; 0 missing  |
-| AT22 | every control/metric/chart/header has a glossary tooltip - phone Hierarchical tab | PASS | 31 elements checked; 0 missing  |
+| AT22 | every control/metric/chart/header has a glossary tooltip - phone Tab 6 | PASS | 84 elements checked; 0 missing  |
+| AT22 | every control/metric/chart/header has a glossary tooltip - phone Hierarchical tab | PASS | 32 elements checked; 0 missing  |
 | AT25 | phone: EDA charts fit the 390 px screen | PASS |  |
-| AT22 | every control/metric/chart/header has a glossary tooltip - phone EDA tab | PASS | 37 elements checked; 0 missing  |
+| AT22 | every control/metric/chart/header has a glossary tooltip - phone EDA tab | PASS | 38 elements checked; 0 missing  |
 | AT17 | no raw R error text (phone) | PASS |  |
 | AT17 | no browser console errors (phone) | PASS |  |
 | AT26 | server: a bulk type change sets the Assigned type for every selected column that can take it | PASS |  |
@@ -390,7 +395,7 @@ Generated 2026-12-05 09:37 HST by tests/run_all.R.
 | AT27 | server: a new tree action adds its step to the script | PASS |  |
 | AT27 | server: Undo removes the step from the script; Redo puts it back | PASS |  |
 | AT27 | script header names R and each package with its version, and the install line (CRAN only) | PASS | # R >= 4.0 (written on R 4.5.0). Packages: MASS 7.3.65, nnet 7.3.20, relaimpo 2.2.7, stats 4.5.0, utils 4.5.0, graphics 4.5.0, grDevices 4.5.0. |
-| AT27 | script Generated line includes a time zone (or a numeric UTC offset) | PASS | # Generated 2026-12-05 09:33 HST. Every action you took in the app, in order (undone steps left out). |
+| AT27 | script Generated line includes a time zone (or a numeric UTC offset) | PASS | # Generated 2026-12-05 14:17 HST. Every action you took in the app, in order (undone steps left out). |
 | AT27 | script Done line says split/splits and node/nodes, never 'split(s)' or 'node(s)' | PASS |  |
 | AT27 | script parses and uses no R 4.1+ syntax (no /> or \(x)), so it runs on R 4.0 | PASS |  |
 | AT27 | script uses CRAN / recommended packages only, and no Shiny | PASS | nnet,MASS,relaimpo |
@@ -410,7 +415,7 @@ Generated 2026-12-05 09:37 HST by tests/run_all.R.
 | AT27 | reproduction A: the EDA plots are written (decision_tree_pro_eda.pdf) | PASS |  |
 | AT28 | the ordinal order is in the R script (levels_map) and in the model frame used by the tree | PASS |  |
 | AT27 | script B records the Validation partition (60/20/20, seed 7) | PASS |  |
-| AT27 | reproduction B (penguins: 3 classes, Validation set, Split, prune, custom level-group split, Go): the downloaded script runs on its own with Rscript (exit 0, 2s) | PASS | 2    bill_len      1  77.46523 0.20011278 / 1      island      1  57.43321 0.14836488 / 3    bill_dep      1  18.54260 0.04790035 / 5   body_mass      0   0.000 |
+| AT27 | reproduction B (penguins: 3 classes, Validation set, Split, prune, custom level-group split, Go): the downloaded script runs on its own with Rscript (exit 0, 1s) | PASS | 2    bill_len      1  77.46523 0.20011278 / 1      island      1  57.43321 0.14836488 / 3    bill_dep      1  18.54260 0.04790035 / 5   body_mass      0   0.000 |
 | AT27 | reproduction B (penguins: 3 classes, Validation set, Split, prune, custom level-group split, Go): same splits (node, variable, rule) as the app | PASS | 1 flipper_len; 2 island; 3 bill_dep; 4 bill_len |
 | AT27 | reproduction B (penguins: 3 classes, Validation set, Split, prune, custom level-group split, Go): same node n's and node statistics (counts / mean, SD, LogWorth) | PASS | 9 nodes; n = 206,130,76,74,56,71,5,34,40 |
 | AT27 | reproduction B (penguins: 3 classes, Validation set, Split, prune, custom level-group split, Go): same model-report statistics for every set | PASS | Training, Validation, Test |
@@ -481,17 +486,23 @@ Generated 2026-12-05 09:37 HST by tests/run_all.R.
 | AT34 | UI 1440x900: step tabs are large (label at least 16 px, tap target at least 64 px), each with an inline icon and a tooltip | PASS | font 17.0 px; height 76; icons 10; gloss 10; table,layout-split,diagram-3,graph-up,bullseye,bar-chart,layers,search,code-slash,question-circle |
 | AT29 | UI 1920x1080: all 10 steps visible in the step bar without page sideways scroll | PASS | vis TRUE page 1905/1905 |
 | AT34 | UI 1920x1080: step tabs are large (label at least 16 px, tap target at least 64 px), each with an inline icon and a tooltip | PASS | font 18.0 px; height 76; icons 10; gloss 10; table,layout-split,diagram-3,graph-up,bullseye,bar-chart,layers,search,code-slash,question-circle |
-| AT29 | UI 1024x768: Fit shows the whole tree (no nodes cut off) | PASS | scale 0.368; 548.976135253906 px in 549 px box; 0 of 13 nodes outside; right gap 14.6 |
-| AT29 | UI 1024: Fit keeps an 8 px right margin and a 13-node (or larger) tree is not cut off | PASS | 13 nodes; 0 outside; right gap 14.6 px |
-| AT29 | UI 1366x768: Fit shows the whole tree (no nodes cut off) | PASS | scale 0.597; 891.0224609375 px in 891 px box; 0 of 13 nodes outside; right gap 18.7 |
-| AT29 | UI: after a 1920 to 1024 resize the whole tree still fits (no nodes cut off) | PASS | after resize: scale 0.368; 0 of 13 outside; 548.976135253906 in 549 |
-| AT29 | UI: after a 1920 to 1024 resize, pressing Fit also shows the whole tree | PASS | after Fit: scale 0.368; 0 of 13 outside |
-| AT29 | UI: after a 1920 to 1366 resize the tree fills the box sensibly (at least 90 percent of the limiting dimension) with no nodes cut off | PASS | fill 1.000 (W 1.000 H 0.996); scale 0.597; 0 of 13 outside |
+| AT29 | UI: after a 1920 to 1024 resize with Fit off, a 7-node tree is fitted to the current box or fully reachable (no 0.38 over-shrink) | PASS | 7-node default after resize: scale 0.640; 0 of 7 outside; reachable TRUE; 549.034240722656 in 549 |
+| AT29 | UI: after a 1920 to 1024 resize, pressing Fit on a 7-node tree uses the current box and does not over-shrink to 0.38 | PASS | 7-node Fit press: scale 0.640; fill 1.000; 0 of 7 outside |
+| AT29 | UI 1024x768: Fit shows the whole tree, or keeps every node reachable at a readable scale (at least 0.6) | PASS | scale 0.600; 886.809326171875 px in 534 px box; 5 of 13 nodes outside; reachable TRUE; right gap -263.0 |
+| AT29 | UI 1024: a 13-node (or larger) tree either fits with an 8 px right margin or stays reachable at a scale of at least 0.6 | PASS | 13 nodes; 5 outside; right gap -263.0 px; reachable TRUE; scale 0.600 |
+| AT29 | UI 1366x768: Fit shows the whole tree, or keeps every node reachable at a readable scale (at least 0.6) | PASS | scale 0.600; 889.3125 px in 891 px box; 0 of 13 nodes outside; reachable TRUE; right gap 20.5 |
+| AT29 | UI: after a 1920 to 1024 resize the tree stays fitted or every node is reachable at a readable scale | PASS | after resize: scale 0.600; 6 of 13 outside; reachable TRUE; 886.809326171875 in 534 |
+| AT29 | UI: after a 1920 to 1024 resize, pressing Fit uses the current box at a readable scale (no 0.38 over-shrink) | PASS | after Fit: scale 0.600; 6 of 13 outside; reachable TRUE |
+| AT29 | UI: after a 1920 to 1366 resize the tree fills the box sensibly or stays reachable at a readable scale | PASS | fill 1.031 (W 1.012 H 1.031); scale 0.600; 0 of 13 outside; reachable TRUE |
+| AT29 | UI: after a 1920 to 1024 resize with Fit off, a 13-node tree is fitted or fully reachable at a scale of at least 0.6 | PASS | 13-node default after resize: scale 1.000; 12 of 13 outside; reachable TRUE |
+| AT29 | UI: after a 1920 to 1024 resize, pressing Fit on a 13-node tree uses the current box and stays at a readable scale (no 0.38 over-shrink) | PASS | 13-node Fit press: scale 0.600; 5 of 13 outside; reachable TRUE |
+| AT29 | UI 1366x600: a fitted 13-node tree is fully reachable (vertical scroll if it is taller than the box) | PASS | scale 0.600; boxH 389 visualH 445.518798828125; overflowY auto; 4 of 13 outside; reachable TRUE |
 | V12 | UI 1366: the Custom-split modal and backdrop sit above the open node drawer | PASS | modal z 2200 backdrop z 2190 drawer z 2050; drawer open TRUE |
 | V12 | UI 1366: Apply split works with the node drawer open (the split is applied) | PASS | splits 6 -> 7; hit before click ss_apply; drawer was TRUE |
+| AT22 | UI 1366: a help tooltip sits on top of the open node menu, drawer and modal | PASS | tooltip z 2300 modal z 2200 menu z 2100 drawer z 2050; hit tooltip-inner#; layers menu/drawer/modal TRUE/TRUE/TRUE |
 | AT17 | no browser console errors (v1.3 desktop) | PASS |  |
-| AT29 | UI phone 390: before Go the swipe hint is hidden because the tree does not overflow sideways | PASS | hint FALSE; tree 251 in 270 |
-| AT29 | UI phone 360: before Go the swipe hint is hidden because the tree does not overflow sideways | PASS | hint FALSE; tree 223 in 240 |
+| AT29 | UI phone 390: before Go the swipe hint is hidden because the tree does not overflow sideways | PASS | hint FALSE; tree 190 in 270 |
+| AT29 | UI phone 360: before Go the swipe hint is hidden because the tree does not overflow sideways | PASS | hint FALSE; tree 190 in 240 |
 | AT29 | UI phone: the step bar is a full-width swipeable row under the title with the active step in view; no page sideways scroll | PASS | bar 390x72; page 390/390 |
 | AT34 | UI phone: the step bar keeps all 10 icons, stays inside the page (no page sideways scroll) and is a horizontally scrollable icon row when the tabs do not all fit | PASS | 10 icons; bar scroll 752 / 326; page 390/390; h 64 |
 | AT34 | UI phone: step tabs do not overlap and have a real gap between neighbours | PASS | min gap 8.0 px; overlap FALSE |
@@ -505,7 +516,7 @@ Generated 2026-12-05 09:37 HST by tests/run_all.R.
 | AT26 | UI 390: the success toast is present and does not overlap any form control, label, header, navbar, table or the Preview (0 px2) | PASS | overlap 0 px2; hits ; top 116 left 16 |
 | AT26 | UI phone: the sticky top bar returns to its normal height after the toast is gone | PASS | bar before 107.9 after 107.9; rail 0.0; body pad 0.0 |
 | AT26 | UI phone: after a bulk Role change the three checkboxes stay checked and the badge still reads 3 | PASS | checked DailyRate,Department,Education count 3 |
-| AT26 | UI phone: bulk role change, Undo, Select all and Select none all work by touch | PASS | all = 35 |
+| AT26 | UI phone: bulk role change, Undo, Select all and Select none all work by touch | PASS | ok_role TRUE; all 35 of 35; none 0 |
 | AT28 | UI phone: the order editor opens and fits the screen with touch-sized buttons | PASS | min button 36 px |
 | AT28 | UI phone: drag and drop by touch reorders the levels (1 dropped after 3 -> 2 < 3 < 1 < 4 < 5) | PASS | 2,3,1,4,5 |
 | AT28 | UI phone: Reset by touch returns to the natural order | PASS |  |
@@ -514,6 +525,12 @@ Generated 2026-12-05 09:37 HST by tests/run_all.R.
 | AT29 | UI phone: Fit is on by default after Go, at a readable scale (at least 0.6, smallest node text at least 11 px), with sideways pan if the tree is still wider than the box | PASS | scale 0.929; smallest text 11.0 px; 722.839782714844 px in 286 px box; overflow auto canPan TRUE |
 | AT29 | UI phone: the fitted tree box is tall enough for its padding (no leftover vertical scrollbar) | PASS | scrollH 431 / clientH 431 |
 | AT29 | UI phone: a short 'swipe sideways to see more' hint shows when the fitted tree is still wider than its box | PASS | hint TRUE; 722.839782714844 px in 286 px box |
+| AT34 | UI phone: switching programmatically to rcode scrolls the active tab into view | PASS | rcode act TRUE scrollLeft 426.0 left 238.0 in [56.0, 382.0] |
+| AT34 | UI phone: switching programmatically to help scrolls the active tab into view | PASS | help act TRUE scrollLeft 426.0 left 314.0 in [56.0, 382.0] |
+| AT34 | UI phone: switching programmatically to model scrolls the active tab into view | PASS | model act TRUE scrollLeft 304.0 left 132.0 in [56.0, 334.0] |
+| AT26 | UI phone 390: after a bulk edit, a toast does not change page scroll (starts scrolled down more than 800 px) | PASS | scrollY 1497 -> 1497 (delta 0) |
+| AT26 | UI phone: on the Tree tab, a toast does not change page scroll | PASS | Tree scrollY 793 -> 793 (delta 0) |
+| AT29 | UI 844x390 landscape: the readability floor keeps the smallest node text at least 11 px | PASS | effective 12.0 px; scale 1.000; base 12.0; viewport 844x390 |
 | AT27 | UI phone: the R Code tab fits the phone (code scrolls inside its box, no page sideways scroll) and Copy is touch-sized | PASS | page 390/390; copy 44 px |
 | AT17 | no browser console errors (v1.3 phone) | PASS |  |
 | AT19 | tools/leak_check.sh passes on the tree and the history | PASS | docs/leak_check.log |
