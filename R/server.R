@@ -1045,7 +1045,7 @@ app_server <- function(input, output, session) {
          part = rv$part, settings0 = if (length(rv$tlog)) rv$tlog[[1]]$settings else cur_settings(), settings = cur_settings(), tlog = rv$tlog,
          threshold = input$threshold %||% 0.5, tv_vars = if (!is.null(rv$tv) && !inherits(rv$tv, "tv_err")) rv$tv_vars else NULL,
          score = if (!is.null(rv$score)) rv$score_meta else NULL,
-         hier_blocks = if (!is.null(hv$res) && !inherits(hv$res, "hier_err")) hv$fit_blocks else NULL, eda = eda, autodash = rv$ad_code, othermethods = rv$om_code, othermethods_si = rv$om_si_code, othermethods_cmp = rv$om_cmp_code, othermethods_er = rv$om_er_code, othermethods_ex = rv$om_ex_code)
+         hier_blocks = if (!is.null(hv$res) && !inherits(hv$res, "hier_err")) hv$fit_blocks else NULL, eda = eda, indirect = rv$ie_code, autodash = rv$ad_code, othermethods = rv$om_code, othermethods_si = rv$om_si_code, othermethods_cmp = rv$om_cmp_code, othermethods_er = rv$om_er_code, othermethods_ex = rv$om_ex_code)
   })
   rcode_lines <- shiny::reactive(rcode_build(rcode_state()))
   output$rcode_view <- shiny::renderUI({
@@ -1087,7 +1087,7 @@ app_server <- function(input, output, session) {
     done <- c(data = !is.null(rv$raw), eda = isTRUE(rv$visited[["eda"]]), partition = !is.null(rv$raw) && !inherits(prep(), "prep_error"),
               tree = !is.null(rv$tree) && n_splits(rv$tree) > 0, report = !is.null(rv$tree) && n_splits(rv$tree) > 0,
               model = !is.null(rv$tv) && !inherits(rv$tv, "tv_err"), score = !is.null(rv$score),
-              hier = !is.null(hx$hv$res) && !inherits(hx$hv$res, "hier_err"),
+              hier = !is.null(hx$hv$res) && !inherits(hx$hv$res, "hier_err"), indirect = !is.null(ixs$res()),
               othermethods = !is.null(omx$rules()) || !is.null(omx$si()) || !is.null(omx$er()) || !is.null(omx$cmp()), autodash = !is.null(adx$res()),
               rcode = isTRUE(rv$visited[["rcode"]]))
     session$sendCustomMessage("dtp_progress", list(done = as.list(done)))
@@ -1098,6 +1098,7 @@ app_server <- function(input, output, session) {
                           set_sizes = vapply(sets(), length, integer(1)), tv_kind = if (!is.null(rv$tv) && !inherits(rv$tv, "tv_err")) rv$tv$kind else NA)
   hx <- hier_eda_server(input, output, session, rv, prep_ok, shiny::reactive(input$event_level))
   adx <- autodash_server(input, output, session, rv, prep_ok, sets, ctx, shiny::reactive(input$event_level), sn)
+  ixs <- indirect_server(input, output, session, rv, prep_ok, shiny::reactive(input$event_level))
   omx <- othermethods_server(input, output, session, rv, prep_ok, sets, sn, shiny::reactive(input$event_level))
 }
 

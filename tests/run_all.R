@@ -8,7 +8,7 @@ load_avg <- tryCatch(system("cut -d' ' -f1-3 /proc/loadavg", intern = TRUE)[1], 
 cat(sprintf("HEAD=%s\nSTART=%s\nLOAD=%s\n", head_sha, pt_now(), load_avg)); flush.console()
 OUT <- if (upd) "docs" else "test_output"; dir.create(OUT, showWarnings = FALSE)
 Sys.setenv(DTP_TEST_OUT = OUT, DTP_SHOT_DIR = if (upd) "screenshots" else "test_output/screenshots", LEAK_LOG = file.path(OUT, "leak_check.log"))
-CSVS <- c("at_engine_results.csv", "at_single_file_results.csv", "at_ui_results.csv", "at_v13_server_results.csv", "at_v13_ui_results.csv", "at_v14_algos_results.csv", "at_v14_ui_results.csv", "at_v14_explore_results.csv", "at_v14_autodash_results.csv", "at_v14_other_results.csv")
+CSVS <- c("at_engine_results.csv", "at_single_file_results.csv", "at_ui_results.csv", "at_v13_server_results.csv", "at_v13_ui_results.csv", "at_v14_algos_results.csv", "at_v14_ui_results.csv", "at_v14_explore_results.csv", "at_v14_autodash_results.csv", "at_v14_other_results.csv", "at_indirect_results.csv", "at_v15_indirect_ui_results.csv")
 # Remove old result files first, so a script that stops early can never be counted with stale results.
 unlink(file.path(OUT, CSVS))
 at0_expect <- list(
@@ -21,7 +21,9 @@ at0_expect <- list(
   "tests/test_v14_ui.R" = list(csv = "at_v14_ui_results.csv", min = 71L),
   "tests/test_v14_explore.R" = list(csv = "at_v14_explore_results.csv", min = 61L),
   "tests/test_v14_autodash.R" = list(csv = "at_v14_autodash_results.csv", min = 42L),
-  "tests/test_v14_other.R" = list(csv = "at_v14_other_results.csv", min = 74L)
+  "tests/test_v14_other.R" = list(csv = "at_v14_other_results.csv", min = 74L),
+  "tests/test_indirect_effects.R" = list(csv = "at_indirect_results.csv", min = 42L),
+  "tests/test_v15_indirect_ui.R" = list(csv = "at_v15_indirect_ui_results.csv", min = 20L)
 )
 run <- function(f) {
   cat("\n=====", f, "=====\n"); st <- system2("Rscript", f)
@@ -36,7 +38,7 @@ run <- function(f) {
                detail = sprintf("%s: %s rows (min %s)%s", spec$csv, n, spec$min, if (file.exists(fcsv)) "" else "; missing"), stringsAsFactors = FALSE)
   )
 }
-runs <- rbind(run("tests/test_engine_at.R"), run("tests/test_single_file_at.R"), run("tests/test_ui_at.R"), run("tests/test_v13_server.R"), run("tests/test_v13_ui.R"), run("tests/test_v14_algos.R"), run("tests/test_v14_ui.R"), run("tests/test_v14_explore.R"), run("tests/test_v14_autodash.R"), run("tests/test_v14_other.R"))
+runs <- rbind(run("tests/test_engine_at.R"), run("tests/test_single_file_at.R"), run("tests/test_ui_at.R"), run("tests/test_v13_server.R"), run("tests/test_v13_ui.R"), run("tests/test_v14_algos.R"), run("tests/test_v14_ui.R"), run("tests/test_v14_explore.R"), run("tests/test_v14_autodash.R"), run("tests/test_v14_other.R"), run("tests/test_indirect_effects.R"), run("tests/test_v15_indirect_ui.R"))
 lk <- system2("bash", "tools/leak_check.sh", stdout = TRUE); lk_pass <- grepl("PASS", lk[1])
 res <- do.call(rbind, lapply(file.path(OUT, CSVS), function(f) if (file.exists(f)) read.csv(f, stringsAsFactors = FALSE)))
 res <- rbind(runs, res, data.frame(at = "AT19", check = "tools/leak_check.sh passes on the tree and the history", pass = lk_pass, detail = file.path(OUT, "leak_check.log")))
@@ -45,13 +47,13 @@ title <- c(AT0 = "Test scripts complete", AT1 = "Any-Y routing", AT2 = "Type ove
   AT11 = "Scoring", AT12 = "Tree-variables model by Y type", AT13 = "Relative weights", AT14 = "Profiler", AT15 = "Labels and fallbacks", AT16 = "n and warnings",
   AT17 = "Theme and UX", AT18 = "Single file", AT19 = "Public repo and leak check", AT20 = "QA sign-off", AT21 = "Three deliverables", AT22 = "Tooltips + shared glossary", AT24 = "Hierarchical regression tab (v1.1)", AT25 = "Explore data tab (v1.1)", V12 = "Node menu, custom split and lock (v1.2)", V122 = "Manual splits kept by Go, menu and legend fixes (v1.2.2, v1.3 S10)",
   AT26 = "Bulk variable edits (v1.3)", AT27 = "R Code tab and reproduction by Rscript (v1.3)", AT28 = "Ordinal order inside Column roles (v1.3)", AT29 = "Light visual redesign and step navigation (v1.3)", AT34 = "Larger step tabs with local icons (v1.3.1)",
-  AT30 = "Algorithm toggle and labels (v1.4)", AT31 = "Interactivity per algorithm (v1.4)", AT32 = "Switching algorithms keeps each tree (v1.4)", AT33 = "R Code follows the algorithm (v1.4)", AT35 = "Explore correlation views (v1.4)", AT36 = "Other methods: rule mining and SIRUS-style rules (v1.4)", AT37 = "Auto dashboard (v1.4)", AT38 = "Tab and step order follows the workflow (v1.4)")
+  AT30 = "Algorithm toggle and labels (v1.4)", AT31 = "Interactivity per algorithm (v1.4)", AT32 = "Switching algorithms keeps each tree (v1.4)", AT33 = "R Code follows the algorithm (v1.4)", AT35 = "Explore correlation views (v1.4)", AT36 = "Other methods: rule mining and SIRUS-style rules (v1.4)", AT37 = "Auto dashboard (v1.4)", AT38 = "Tab and step order follows the workflow (v1.4)", AT39 = "Indirect effects tab (v1.5)", IE0 = "Indirect effects: packages", IE1 = "Indirect effects: data prep", IE2 = "Indirect effects: Sobel", IE3 = "Indirect effects: causal mediation", IE4 = "Indirect effects: path analysis", IE5 = "Indirect effects: diagram", IE6 = "Indirect effects: chart", IE7 = "Indirect effects: syntax and hygiene")
 partial <- c(AT17 = "Lighthouse accessibility score not measured on the box.",
   AT18 = "Not run on a clean R 4.0.x install (box has R 4.5); syntax/package checks and tests 1/11/13 pass on the single file.",
   AT19 = "Local leak check on the tree and history; v1.3.2 is not pushed (push waits for QA sign-off and the owner).")
 at_notes <- c(AT14 = "Server recompute is checked at 500 ms or less; browser round trip is checked at 1 s or less.")
 pending <- c(AT20 = "v1.3.1 signed off and published at 7bfc76a; v1.3.2 waits for QA review.", AT21 = "v1.3.1 published; v1.3.2 push, tag and deploy wait for QA sign-off.")
-lines <- c("# Acceptance test results (Decision Tree Pro v1.4.0)", "", paste0("Generated ", format(Sys.time(), "%Y-%m-%d %H:%M %Z"), " by tests/run_all.R."), "",
+lines <- c("# Acceptance test results (Decision Tree Pro v1.5.0)", "", paste0("Generated ", format(Sys.time(), "%Y-%m-%d %H:%M %Z"), " by tests/run_all.R."), "",
   "| AT | Test | Status | Checks passed | Notes |", "|---|---|---|---|---|")
 for (a in names(title)) {
   r <- res[res$at == a, ]

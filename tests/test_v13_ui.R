@@ -55,7 +55,7 @@ chk("AT29", "UI desktop: light theme only (light page, white navbar, dark text; 
 nav <- jsj(b, "JSON.stringify((function(){ var ul = document.querySelector('.navbar .navbar-nav'), as = Array.from(ul.querySelectorAll('a.nav-link')), r = ul.getBoundingClientRect();
   return {n: as.length, nums: as.filter(function(a){ return a.querySelector('.step-num'); }).length, fits: ul.scrollWidth <= ul.clientWidth + 1, oneRow: as.every(function(a){ return Math.abs(a.getBoundingClientRect().top - as[0].getBoundingClientRect().top) < 2; }),
     vis: as.every(function(a){ var q = a.getBoundingClientRect(); return q.left >= r.left - 1 && q.right <= r.right + 1; }), prog: document.querySelector('#step-progress .sp-text').textContent, active: (document.querySelector('.navbar a.nav-link.active')||{}).dataset.value}; })())")
-chk("AT29", "UI desktop: clear step navigation: 12 numbered steps on one row, all visible at 1366 px, with a progress meter", nav$n == 12 && nav$nums == 12 && nav$fits && nav$oneRow && nav$vis && grepl("of 11 steps done", nav$prog), sprintf("%d links; %s; active %s", nav$n, nav$prog, nav$active))
+chk("AT29", "UI desktop: clear step navigation: 13 numbered steps on one row, all visible at 1366 px, with a progress meter", nav$n == 13 && nav$nums == 13 && nav$fits && nav$oneRow && nav$vis && grepl("of 12 steps done", nav$prog), sprintf("%d links; %s; active %s", nav$n, nav$prog, nav$active))
 p0 <- as.integer(js(b, "+document.getElementById('step-progress').dataset.done"))
 tab(b, "tree"); click(b, "btn_go"); ui_wait_idle(b, 3)
 for (k in 1:8) click(b, "btn_split"); ui_wait_idle(b, 2)   # grow past Go so the tree has small nodes too
@@ -234,7 +234,7 @@ for (sz in list(c(1280, 720), c(1366, 768), c(1440, 900), c(1920, 1080))) { set_
   vshot(b, sprintf("v131_steps_%d", sz[1]))
   chk("AT29", sprintf("UI %dx%d: all 12 steps visible in the step bar without page sideways scroll", sz[1], sz[2]), isTRUE(nv$vis) && nv$sw <= nv$vw + 1, sprintf("vis %s page %s/%s", nv$vis, nv$sw, nv$vw))
   chk("AT34", sprintf("UI %dx%d: step tabs are large (label at least 16 px, tap target at least 64 px), each with an inline icon and a tooltip", sz[1], sz[2]),
-      isTRUE(nv$n == 12) && isTRUE(nv$minFs >= 15.5) && isTRUE(nv$minH >= 64) && isTRUE(nv$nicon == 12) && isTRUE(nv$ngloss == 12),
+      isTRUE(nv$n == 13) && isTRUE(nv$minFs >= 15.5) && isTRUE(nv$minH >= 64) && isTRUE(nv$nicon == 13) && isTRUE(nv$ngloss == 13),
       sprintf("font %.1f px; height %.0f; icons %s; gloss %s; %s", nv$minFs, nv$minH, nv$nicon, nv$ngloss, nv$icons)) }
 # A later Go on the R Code path rebuilds the default tree; grow it again so Fit can be checked on a wide tree.
 grow_tree <- function(sess, min_nodes = 13L) {
@@ -535,8 +535,8 @@ chk("AT29", "UI phone: the step bar is a full-width swipeable row under the titl
 vshot(m, "v13_phone_nav")
 vshot(m, "v131_steps_phone390")
 vshot(m, "v131_steps_phone390_start")
-chk("AT34", "UI phone: the step bar keeps all 10 icons, stays inside the page (no page sideways scroll) and is a horizontally scrollable icon row when the tabs do not all fit",
-    isTRUE(pn$n == 12) && isTRUE(pn$icons == 12) && isTRUE(pn$sw <= pn$vw + 1) && isTRUE(pn$minH >= 56) && isTRUE(pn$scrollW > pn$clientW + 8),
+chk("AT34", "UI phone: the step bar keeps all 13 icons, stays inside the page (no page sideways scroll) and is a horizontally scrollable icon row when the tabs do not all fit",
+    isTRUE(pn$n == 13) && isTRUE(pn$icons == 13) && isTRUE(pn$sw <= pn$vw + 1) && isTRUE(pn$minH >= 56) && isTRUE(pn$scrollW > pn$clientW + 8),
     sprintf("%d icons; bar scroll %s / %s; page %s/%s; h %.0f", pn$icons, pn$scrollW, pn$clientW, pn$sw, pn$vw, pn$minH))
 chk("AT34", "UI phone: step tabs do not overlap and have a real gap between neighbours", isTRUE(!isTRUE(pn$overlap)) && isTRUE(pn$minGap >= 4), sprintf("min gap %.1f px; overlap %s", pn$minGap, pn$overlap))
 chk("AT34", "UI phone: a visible scroll affordance (chevron, edge fade or a thin scrollbar) shows that there are more steps", isTRUE(pn$afford), sprintf("hint %s fade %s", pn$hintOn, pn$fade))

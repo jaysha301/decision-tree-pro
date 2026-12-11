@@ -1,4 +1,20 @@
 # Changelog
+## 1.5.0 (2026-12-11)
+
+**What is new, in plain words**
+
+- **Indirect effects (new tab)**, placed right after Hierarchical regression (13 tabs in the workflow order). It asks: how much of X's effect on Y travels through one or more mediators? Pick a method:
+  - **Classic regression + Sobel test**: total (c), a, b and direct (c') effects with the Sobel z and p.
+  - **Bootstrap causal mediation** (mediation package): indirect (ACME), direct (ADE), total effect and % mediated with bootstrap 95% intervals; continuous or binary Y and M.
+  - **Path analysis / SEM** (lavaan): several mediators in parallel or in series, control variables, each specific indirect route, total indirect and total effects, with optional bootstrap intervals.
+- **Interactive path diagram** (light theme): variable cards, arrows weighted by standardized effect and colored by sign, a / b / c' / a x b badges with significance stars, hover or tap details with n, and SVG / PNG export. Paired with an **Effect decomposition** chart (direct, indirect, total, with 95% intervals and % mediated).
+- n is shown everywhere with a warning below n = 30. A plain note says statistical mediation does not prove causation.
+- The R Code tab records the chosen method and settings. The single-file export bundles the new tab; mediation and lavaan are optional there (Sobel still runs without them).
+
+**Details**
+
+- New files: R/indirect_effects.R, R/ui_indirect.R, R/server_indirect.R; tests AT39 and IE0-IE7. Step bar, phone icon bar, progress ticks and R Code follow TAB_ORDER.
+
 ## 1.4.0 (2026-12-10)
 
 **What is new, in plain words**

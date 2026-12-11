@@ -18,6 +18,7 @@ asset_tags <- function() {
 # Step-bar icons are Bootstrap Icons v1.11.3 (MIT). Bundled source and the license are in www/icons/.
 # They are inlined here so the single-file build does not need that folder at run time.
 STEP_ICONS <- list(
+  "mediation" = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\" fill=\"currentColor\" class=\"step-icon-svg\" aria-hidden=\"true\" focusable=\"false\"><rect x=\"0.5\" y=\"10\" width=\"4.5\" height=\"4\" rx=\"1.2\"/><rect x=\"11\" y=\"10\" width=\"4.5\" height=\"4\" rx=\"1.2\"/><rect x=\"5.75\" y=\"1.5\" width=\"4.5\" height=\"4\" rx=\"1.2\" fill-opacity=\".55\"/><path d=\"M3.2 9.6 6.6 5.9M9.4 5.9l3.4 3.7M5.6 12h4.8\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.3\" stroke-linecap=\"round\"/></svg>",
   "rules" = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\" fill=\"currentColor\" class=\"step-icon-svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 4.25h6M8 11.75h5\" stroke=\"currentColor\" stroke-width=\"1.2\"/><circle cx=\"3\" cy=\"4.25\" r=\"1.9\"/><circle cx=\"9\" cy=\"4.25\" r=\"1.9\"/><circle cx=\"13\" cy=\"4.25\" r=\"1.9\" fill-opacity=\".3\"/><circle cx=\"3\" cy=\"8\" r=\"1.9\" fill-opacity=\".3\"/><circle cx=\"8\" cy=\"8\" r=\"1.9\"/><circle cx=\"13\" cy=\"8\" r=\"1.9\" fill-opacity=\".3\"/><circle cx=\"3\" cy=\"11.75\" r=\"1.9\" fill-opacity=\".3\"/><circle cx=\"8\" cy=\"11.75\" r=\"1.9\"/><circle cx=\"13\" cy=\"11.75\" r=\"1.9\"/></svg>",
   "table" = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\" fill=\"currentColor\" class=\"step-icon-svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M0 2a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2zm15 2h-4v3h4zm0 4h-4v3h4zm0 4h-4v3h3a1 1 0 0 0 1-1zm-5 3v-3H6v3zm-5 0v-3H1v2a1 1 0 0 0 1 1zm-4-4h4V8H1zm0-4h4V4H1zm5-3v3h4V4zm4 4H6v3h4z\"/></svg>",
   "layout-split" = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\" fill=\"currentColor\" class=\"step-icon-svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M0 3a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2zm8.5-1v12H14a1 1 0 0 0 1-1V3a1 1 0 0 0-1-1zm-1 0H2a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h5.5z\"/></svg>",
@@ -38,7 +39,7 @@ step_icon_html <- function(name) {
 }
 # The workflow order of the tabs (AT38). Step numbers, the step bar, the phone icon bar, the progress meter and the R Code script all follow this one list.
 # "help" is a tab but not a step (no tick). app.js keeps a copy (STEPS) that tests check against this list.
-TAB_ORDER <- c("data", "eda", "partition", "tree", "report", "model", "score", "hier", "othermethods", "autodash", "rcode", "help")
+TAB_ORDER <- c("data", "eda", "partition", "tree", "report", "model", "score", "hier", "indirect", "othermethods", "autodash", "rcode", "help")
 tab_no <- function(id) { i <- match(id, TAB_ORDER); if (is.na(i)) stop("Unknown tab id: ", id); i }
 
 # Step navigation title: icon, numbered label and a tick once the step is done (set by app.js).
@@ -413,7 +414,7 @@ tab_rcode <- function() {
     htmltools::tags$div(class = "rc-head card gcard", `data-gloss` = "rcode_tab",
       htmltools::tags$div(class = "card-body rc-head-body",
         htmltools::tags$div(class = "rc-title", htmltools::tags$h3("Reproducible R script ", info("rcode_tab")),
-          htmltools::tags$p(class = "note", "Every action you take is written here as you go: data, column types and roles, ordinal orders, partition and seed, the tree (Go, manual and custom splits, prunes, locks), the model, scoring, hierarchical blocks and EDA. Run it on the same file to get the same tree and statistics; it needs CRAN packages only."),
+          htmltools::tags$p(class = "note", "Every action you take is written here as you go: data, column types and roles, ordinal orders, partition and seed, the tree (Go, manual and custom splits, prunes, locks), the model, scoring, hierarchical blocks, indirect effects and EDA. Run it on the same file to get the same tree and statistics; it needs CRAN packages only."),
           shiny::uiOutput("rcode_summary")),
         htmltools::tags$div(class = "rc-actions",
           tip(htmltools::tags$button(id = "rc_copy", type = "button", class = "btn btn-primary btn-lg-touch", htmltools::tags$span(class = "bico", `aria-hidden` = "true", "\u2398"), "Copy"), "rcode_copy"),
@@ -438,6 +439,7 @@ tab_help <- function() {
         htmltools::tags$li(htmltools::tags$b("Tree-variables model: "), "a regression on the tree's variables, the relative weights and the prediction profiler."),
         htmltools::tags$li(htmltools::tags$b("Score: "), "upload new rows and download predictions."),
         htmltools::tags$li(htmltools::tags$b("Hierarchical regression: "), "enter variables in blocks (Block 1 starts with the tree's variables; add as many blocks as you need) and see how much each block adds, on the full data."),
+        htmltools::tags$li(htmltools::tags$b("Indirect effects: "), "does X affect Y partly through a mediator M? Three methods: regression steps with the Sobel test, bootstrap causal mediation (mediation package) and path analysis with one or more mediators (lavaan). Shows a path diagram, the direct, indirect and total effects with 95% CIs, n and a plain-language takeaway. Statistical mediation does not prove causation."),
         htmltools::tags$li(htmltools::tags$b("Other methods: "), "groups that stand out from the baseline (rule mining), short stable rules from a random forest, where the model fails, what drives it, and how those rules compare with a single tree. Groups can overlap; small groups are flagged and never highlighted."),
         htmltools::tags$li(htmltools::tags$b("Auto dashboard: "), "builds an interactive dashboard that explains a random forest on your data (which columns matter, why single rows are predicted as they are, how the model performs). Download it as one HTML file."),
         htmltools::tags$li(htmltools::tags$b("R Code: "), "a live R script of every step you took, with Copy, Download .R and Download .Rmd. Running it on the same file reproduces the same tree, node counts and statistics.")),
@@ -468,7 +470,9 @@ tab_help <- function() {
       htmltools::tags$p("These are the same definitions shown in the tooltips throughout the app."),
       glossary_ui(),
       htmltools::tags$h4("Changelog"),
-      htmltools::tags$p(paste0("v", APP_VERSION, " (2026-11-29): first release."))))
+      htmltools::tags$p(paste0("v", APP_VERSION, " (2026-12-11): new Indirect effects tab (mediation and path analysis), right after Hierarchical regression: classic regression with the Sobel test, bootstrap causal mediation (mediation package) and path analysis / SEM (lavaan) with parallel or serial mediators and control variables; an interactive path diagram with hover or tap details and SVG / PNG export; an effect decomposition chart; and R Code support. Statistical mediation does not prove causation.")),
+      htmltools::tags$p("v1.4.0 (2026-12-10): five tree algorithms, Explore data moved up front, Other methods and Auto dashboard tabs."),
+      htmltools::tags$p("v1.0.0 (2026-11-29): first release.")))
 }
 
 app_ui <- function() {
@@ -480,7 +484,7 @@ app_ui <- function() {
     header = htmltools::tagList(plotly_static_deps(), htmltools::tags$head(htmltools::tags$meta(name = "viewport", content = "width=device-width, initial-scale=1"), glossary_script(), asset_tags()),
                                 htmltools::tags$div(class = "badge-row", shiny::uiOutput("type_badge", inline = TRUE), htmltools::tags$div(class = "step-progress gtip", id = "step-progress", tabindex = "0", `data-gloss` = "step_nav", `data-bs-title` = gloss("step_nav"),
                                   htmltools::tags$span(class = "sp-text", paste0("0 of ", length(TAB_ORDER) - 1L, " steps done")), htmltools::tags$span(class = "sp-track", htmltools::tags$span(class = "sp-fill")))))),
-    nav_opts, unname(lapply(TAB_ORDER, function(id) switch(id, data = tab_data(), eda = tab_eda(), partition = tab_partition(), tree = tab_tree(), report = tab_report(), model = tab_model(), score = tab_score(), hier = tab_hier(), othermethods = tab_othermethods(), autodash = tab_autodash(), rcode = tab_rcode(), help = tab_help())))))
+    nav_opts, unname(lapply(TAB_ORDER, function(id) switch(id, data = tab_data(), eda = tab_eda(), partition = tab_partition(), tree = tab_tree(), report = tab_report(), model = tab_model(), score = tab_score(), hier = tab_hier(), indirect = tab_indirect(), othermethods = tab_othermethods(), autodash = tab_autodash(), rcode = tab_rcode(), help = tab_help())))))
 }
 
 # Load plotly's scripts once at startup. Its typedarray polyfill throws in modern

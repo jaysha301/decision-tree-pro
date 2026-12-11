@@ -11,7 +11,7 @@ chk("AT18", "parses; no native pipe |> and no \\(x) lambdas (parser tokens)", !a
 txt <- readLines(sf)
 pk <- unique(gsub("::.*", "", unlist(regmatches(txt, gregexpr("[A-Za-z][A-Za-z0-9.]+::[A-Za-z._]+\\(", txt)))))
 pk <- setdiff(pk, c("base", "stats", "utils", "tools", "grDevices", "graphics", "methods"))
-cran_ok <- c("shiny", "bslib", "DT", "plotly", "htmltools", "magrittr", "jsonlite", "relaimpo", "nnet", "MASS", "htmlwidgets", "rsconnect", "codetools", "partykit", "rpart", "C50", "ggplot2", "ggcorrplot", "qgraph", "circlize", "GGally", "grid", "modelStudio", "DALEX", "ranger", "shapviz", "kernelshap", "ComplexUpset", "patchwork", "nuggets")
+cran_ok <- c("shiny", "bslib", "DT", "plotly", "htmltools", "magrittr", "jsonlite", "relaimpo", "nnet", "MASS", "htmlwidgets", "rsconnect", "codetools", "partykit", "rpart", "C50", "ggplot2", "ggcorrplot", "qgraph", "circlize", "GGally", "grid", "modelStudio", "DALEX", "ranger", "shapviz", "kernelshap", "ComplexUpset", "patchwork", "nuggets", "lavaan", "mediation")
 bioc_optional <- c("ComplexHeatmap", "BiocManager")   # Bioconductor, loaded only when its view is used (guarded by requireNamespace)
 chk("AT18", "uses only CRAN / recommended packages (plus ComplexHeatmap from Bioconductor, optional and guarded)", all(pk %in% c(cran_ok, bioc_optional)) && (!("ComplexHeatmap" %in% pk) || any(grepl("requireNamespace(pk, quietly = TRUE)", txt, fixed = TRUE))), paste(pk, collapse = ","))
 chk("AT18", "no R >= 4.1-only base functions (...names, gregexec, Sys.setLanguage)", !any(grepl("\\.\\.\\.names\\(|\\bgregexec\\(|\\bsimplify2array\\(.*except|\\bSys\\.setLanguage\\(", txt)))

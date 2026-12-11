@@ -1,17 +1,23 @@
 Type: Shiny
 Title: Decision Tree Pro
-Version: 1.4.0
+Version: 1.5.0
 Description: Interactive decision trees (Partition, CART, ctree, CHAID, C5.0-style), Explore data,
     hierarchical regression, Other methods and an Auto dashboard. This file lists the packages the
     app uses; it is not an R package. Deploy only app.R, R/, www/ and data/ (see README).
 License: MIT + file LICENSE
 Depends: R (>= 4.0)
 Imports: shiny, bslib, DT, plotly, htmltools, htmlwidgets, magrittr, jsonlite, relaimpo, nnet, MASS,
-    codetools, partykit, ggplot2, ggcorrplot, qgraph, circlize, GGally, modelStudio, DALEX, ranger,
-    shapviz, kernelshap, ComplexUpset, patchwork
-Suggests: ComplexHeatmap, nuggets, xgboost, C50, rpart, chromote, callr, httpuv
+    codetools, partykit, ggplot2, ggcorrplot, qgraph, circlize, GGally, DALEX, ranger, patchwork
+Suggests: shapviz, kernelshap, modelStudio, ComplexUpset, ComplexHeatmap, nuggets, xgboost, C50, rpart,
+    chromote, callr, httpuv, mediation, lavaan
 Additional_repositories: https://bioconductor.org/packages/release/bioc
 Notes: ComplexHeatmap is on Bioconductor (optional; Explore shows an install note without it).
     nuggets is optional and needs R (>= 4.4); without it the app uses its built-in rule search.
-    shapviz imports xgboost; if xgboost cannot load, the SHAP view falls back to DALEX.
+    shapviz and kernelshap are optional; if they are missing or xgboost cannot load, the SHAP view falls
+    back to DALEX permutation importance.
+    modelStudio is optional; without it the Auto dashboard shows an install note.
+    ComplexUpset is optional; without it the rule overlap view shows an install note.
     C50, rpart, chromote, callr and httpuv are used by the tests only.
+    mediation and lavaan are optional (Indirect Effects tab, v1.5): without them that tab shows an install note.
+    mediation needs lme4 (compiled; nloptr needs cmake to build from source). shinyapps.io normally installs
+    binaries, so check the deploy log for both packages before publishing.

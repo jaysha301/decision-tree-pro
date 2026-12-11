@@ -44,7 +44,7 @@ Deployment credentials are never stored in this repository (`rsconnect/`, `.dcf`
 - **shapviz pulls in xgboost.** shapviz imports xgboost, so when shapviz is in the library you publish from, the server has to install (and usually compile) xgboost. If that fails or takes too long, remove shapviz from the publishing library: the "What drives the model" view then falls back to DALEX permutation importance and keeps working.
 - **ComplexHeatmap needs the Bioconductor repository.** It is not on CRAN. Before `deployApp()`, run `options(repos = c(CRAN = "https://cloud.r-project.org", BiocManager::repositories()))` so the server can find it. Without it, leave ComplexHeatmap out of the library: the Explore clustered heatmap shows an install note and the other four views work.
 - **nuggets needs R 4.4 or later on the server.** It is optional. If the server runs an older R, publish from a library without nuggets and the app uses its built-in rule search (same results).
-- `DESCRIPTION` lists every package the app uses (Imports), the optional ones (Suggests) and the Bioconductor repository. The single-file version uses CRAN packages only and runs on R 4.0 or later.
+- `DESCRIPTION` lists the packages the app needs (Imports), the optional ones (Suggests: shapviz, kernelshap, modelStudio, ComplexUpset, ComplexHeatmap, nuggets, mediation and lavaan, each with a fallback or an install note when missing). `mediation` and `lavaan` are optional and used by the Indirect Effects tab; `mediation` brings in `lme4` and `nloptr`, which the server installs on deploy, and the Bioconductor repository. The single-file version uses CRAN packages only and runs on R 4.0 or later.
 
 ## Tests
 ```sh

@@ -20,6 +20,7 @@ out <- c(
   "# 1. Install the CRAN packages once (R >= 4.0):",
   '#    install.packages(c("shiny", "bslib", "DT", "plotly", "htmltools", "magrittr", "jsonlite", "relaimpo", "partykit", "ggplot2", "ggcorrplot", "qgraph", "circlize", "GGally", "modelStudio", "DALEX", "ranger", "shapviz", "kernelshap", "ComplexUpset", "patchwork"))',
   '#    Optional (Other methods rule search, R >= 4.4): install.packages("nuggets"); without it the same search runs in R.',
+  '#    Optional (Indirect effects tab): install.packages(c("mediation", "lavaan")); without them the Sobel method still runs.',
   '#    Optional (Explore clustered heatmap, Bioconductor): BiocManager::install("ComplexHeatmap")',
   "#    (nnet and MASS ship with R.)",
   "# 2. Save this file as app.R in its own folder, open it in RStudio and click Run App,",

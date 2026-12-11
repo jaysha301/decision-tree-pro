@@ -23,12 +23,12 @@ prep_for <- function(file, y, types = list(), levels = list()) {
 write_results <- function(file) { dir.create(dirname(file), showWarnings = FALSE, recursive = TRUE); utils::write.csv(AT$res, file, row.names = FALSE) }
 
 # ---- AT38: the workflow order of the tabs, written out here on purpose as an independent oracle ----
-TAB_ORDER_EXPECTED <- c("data", "eda", "partition", "tree", "report", "model", "score", "hier", "othermethods", "autodash", "rcode", "help")
+TAB_ORDER_EXPECTED <- c("data", "eda", "partition", "tree", "report", "model", "score", "hier", "indirect", "othermethods", "autodash", "rcode", "help")
 # Maps each "# Step n. title" line of an R Code script to the tab it belongs to; "rcode" is the closing comparison record.
 rc_step_tabs <- function(L) {
   t <- sub("^# Step [0-9]+\\. ", "", grep("^# Step [0-9]+\\. ", L, value = TRUE))
   pat <- c(data = "^(Load the data|Column types|Outcome \\(Y\\))", eda = "^Explore data", partition = "^Partition", tree = "^Tree: ", report = "^Model report", model = "^Tree-variables model",
-           score = "^Score a new file", hier = "^Hierarchical", othermethods = "^Other methods", autodash = "^Auto dashboard", rcode = "^Comparison record")
+           score = "^Score a new file", hier = "^Hierarchical", indirect = "^Indirect effects", othermethods = "^Other methods", autodash = "^Auto dashboard", rcode = "^Comparison record")
   vapply(t, function(x) { h <- names(pat)[vapply(pat, grepl, logical(1), x = x)]; if (length(h) == 1L) h else NA_character_ }, "", USE.NAMES = FALSE)
 }
 # TRUE when the script's steps follow the workflow order (tabs may be missing, never out of order)

@@ -588,3 +588,50 @@ table.dataTable.display tbody tr.odd > .sorting_1, table.dataTable tbody tr > td
 }
 /* v1.4: on a short screen (e.g. a phone on its side) the sticky run button would cover the next input */
 @media (max-height: 520px) { .ad-go { position: static; } }
+
+/* ---- v1.5 Indirect effects (AT39) ---- */
+.ie-results { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.ie-results > .card, .ie-results > .shiny-html-output > .card { margin-bottom: 0; }
+.ie-takeaway .card-header { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.ie-nbadges { margin-left: auto; display: inline-flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.ie-headline { font-size: 1.15rem; font-weight: 700; color: #1F2937; margin: 0 0 6px; line-height: 1.35; }
+.ie-summary { color: #374151; margin-bottom: 10px; }
+.ie-small-n { font-weight: 500; }
+.ie-keep { background: #F8FAFC; border-left: 4px solid #94A3B8; border-radius: 8px; padding: 10px 14px; color: #475569; font-size: .92rem; }
+.ie-keep-title { font-weight: 700; color: #1F2937; margin-bottom: 4px; display: flex; align-items: center; gap: 6px; }
+.ie-keep ul { margin: 0; padding-left: 18px; } .ie-keep li { margin: 2px 0; }
+.ie-card-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.ie-dl-btns { margin-left: auto; display: inline-flex; gap: 6px; }
+.ie-dl-btns .btn { min-width: 52px; min-height: 34px; font-weight: 600; }
+.ie-svg-wrap { width: 100%; overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch; outline: none; }
+.ie-svg-wrap svg.ie-svg { display: block; width: 100%; min-width: 560px; height: auto; }
+.ie-svg-wrap.ie-wide svg.ie-svg { min-width: 760px; }
+.ie-svg-wrap [data-tooltip] { cursor: pointer; outline: none; }
+.ie-svg-wrap .ie-edge:hover path, .ie-svg-wrap .ie-edge.ie-active path, .ie-svg-wrap .ie-edge:focus path { filter: drop-shadow(0 0 2px rgba(27, 54, 93, .45)); }
+.ie-svg-wrap .ie-node:hover rect, .ie-svg-wrap .ie-node.ie-active rect, .ie-svg-wrap .ie-node:focus rect { stroke-width: 3; }
+.ie-hint-tap { margin: 6px 0 0; font-size: .85rem; }
+.ie-tip { position: fixed; z-index: 2000; display: none; max-width: min(340px, calc(100vw - 16px)); background: #FFFFFF; color: #1F2937; border: 1px solid #CBD5E1; border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, .14); padding: 8px 12px; font-size: 13px; line-height: 1.45; pointer-events: none; font-variant-numeric: tabular-nums; }
+.ie-tip .ie-tip-title { font-weight: 700; margin-bottom: 2px; }
+.ie-table-wrap { width: 100%; overflow-x: auto; margin-bottom: 12px; }
+.ie-table { font-size: .9rem; font-variant-numeric: tabular-nums; margin-bottom: 0; }
+.ie-table th { color: #475569; font-weight: 600; white-space: nowrap; border-bottom: 2px solid #E2E8F0; }
+.ie-table td { white-space: nowrap; color: #1F2937; }
+.ie-table td:first-child { white-space: normal; min-width: 160px; }
+.ie-sub { font-size: 1rem; font-weight: 700; color: #1F2937; margin: 6px 0 8px; display: flex; align-items: center; gap: 8px; }
+.ie-fit-strip { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.ie-fit-item { background: #F1F5F9; border-radius: 8px; padding: 4px 10px; display: inline-flex; gap: 6px; align-items: baseline; }
+.ie-fit-k { color: #64748B; font-size: .85rem; }
+.ie-sat-badge { display: inline-block; background: #F1F5F9; border: 1px solid #CBD5E1; color: #1F2937; border-radius: 999px; padding: 2px 10px; font-weight: 600; }
+.ie-hint { margin-top: 10px; }
+.ie-events .shiny-input-container { margin-bottom: 8px; }
+#ie_decomp_plot img { max-width: 100%; height: auto; }
+@media (max-width: 576px) {
+  .ie-headline { font-size: 1.05rem; }
+  .ie-svg-wrap svg.ie-svg { min-width: 520px; }
+  .ie-svg-wrap.ie-wide svg.ie-svg { min-width: 680px; }
+  .ie-dl-btns .btn { min-height: 40px; }
+}
+
+/* v1.5: 13 tabs at 1200-1299 px leave about 91 px per tab, so the labels are set a little tighter there (size unchanged at 16 px) */
+@media (min-width: 1200px) and (max-width: 1299.98px) { .step .lbl-short { letter-spacing: -0.5px; } }

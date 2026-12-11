@@ -610,7 +610,7 @@
   });
 
   // ---- v1.3 (AT29) step navigation progress: a tick on each finished step and a progress bar ----
-  var STEPS = ["data", "eda", "partition", "tree", "report", "model", "score", "hier", "othermethods", "autodash", "rcode"];   // workflow order (AT38); the same order as TAB_ORDER in R/ui_main.R, minus "help"; a test compares them
+  var STEPS = ["data", "eda", "partition", "tree", "report", "model", "score", "hier", "indirect", "othermethods", "autodash", "rcode"];   // workflow order (AT38); the same order as TAB_ORDER in R/ui_main.R, minus "help"; a test compares them
   window.DTP_STEPS = STEPS;
   function setProgress(done) {
     var k = 0;
@@ -961,3 +961,66 @@
   document.addEventListener("DOMContentLoaded", function () { ensureTopWrap(); armToastWatch(); });
   if (document.readyState !== "loading") { ensureTopWrap(); armToastWatch(); }
 })();
+
+/* v1.5 Indirect Effects (AT39): path-diagram tooltips (hover, focus and tap) and SVG/PNG export. */
+(function () {
+  var tipEl = null, pinned = null;
+  function tipBox() {
+    if (!tipEl) { tipEl = document.createElement("div"); tipEl.className = "ie-tip"; tipEl.id = "ie-tip"; tipEl.setAttribute("role", "tooltip"); document.body.appendChild(tipEl); }
+    return tipEl;
+  }
+  function target(e) { var t = e.target; return t && t.closest ? t.closest(".ie-svg-wrap [data-tooltip]") : null; }
+  function place(el, x, y) {
+    var t = tipBox(), lines = (el.getAttribute("data-tooltip") || "").split("\n");
+    t.innerHTML = ""; lines.forEach(function (s, i) { var d = document.createElement("div"); d.textContent = s; if (i === 0) d.className = "ie-tip-title"; t.appendChild(d); });
+    t.style.display = "block"; t.style.left = "0px"; t.style.top = "0px";
+    var vw = document.documentElement.clientWidth, vh = window.innerHeight, w = t.offsetWidth, h = t.offsetHeight, pad = 8;
+    if (x == null) { var r = el.getBoundingClientRect(); x = r.left + r.width / 2; y = r.top; }
+    var left = Math.min(Math.max(pad, x - w / 2), vw - w - pad), top = y - h - 12;
+    if (top < pad) top = Math.min(vh - h - pad, y + 18);
+    t.style.left = Math.round(left) + "px"; t.style.top = Math.round(Math.max(pad, top)) + "px";
+    Array.prototype.forEach.call(document.querySelectorAll(".ie-svg-wrap .ie-active"), function (n) { n.classList.remove("ie-active"); });
+    el.classList.add("ie-active");
+  }
+  function hide() { if (tipEl) tipEl.style.display = "none"; pinned = null; Array.prototype.forEach.call(document.querySelectorAll(".ie-svg-wrap .ie-active"), function (n) { n.classList.remove("ie-active"); }); }
+  document.addEventListener("mouseover", function (e) { if (pinned) return; var el = target(e); if (el) place(el, e.clientX, e.clientY); });
+  document.addEventListener("mousemove", function (e) { if (pinned) return; var el = target(e); if (el) place(el, e.clientX, e.clientY); });
+  document.addEventListener("mouseout", function (e) { if (pinned) return; var el = target(e); if (el && !(e.relatedTarget && el.contains(e.relatedTarget))) hide(); });
+  document.addEventListener("focusin", function (e) { var el = target(e); if (el) place(el); });
+  document.addEventListener("focusout", function (e) { if (target(e) && !pinned) hide(); });
+  document.addEventListener("click", function (e) {
+    var el = target(e);
+    if (el) { if (pinned === el) { hide(); return; } pinned = el; place(el, e.clientX || null, e.clientY || null); return; }
+    if (pinned && !(e.target.closest && e.target.closest("#ie-tip"))) hide();
+  });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") hide(); });
+  window.addEventListener("scroll", function () { if (tipEl && tipEl.style.display === "block") hide(); }, true);
+
+  function liveSvg() { return document.querySelector("#ie_svg_wrap svg.ie-svg"); }
+  function svgText(svg) {
+    var c = svg.cloneNode(true), vb = (svg.getAttribute("viewBox") || "0 0 800 400").split(/\s+/).map(Number);
+    c.setAttribute("xmlns", "http://www.w3.org/2000/svg"); c.setAttribute("width", vb[2]); c.setAttribute("height", vb[3]); c.removeAttribute("style");
+    Array.prototype.forEach.call(c.querySelectorAll(".ie-active"), function (n) { n.classList.remove("ie-active"); });
+    return { text: '<?xml version="1.0" encoding="UTF-8"?>\n' + new XMLSerializer().serializeToString(c), w: vb[2], h: vb[3] };
+  }
+  function save(href, name) { var a = document.createElement("a"); a.href = href; a.download = name; document.body.appendChild(a); a.click(); setTimeout(function () { document.body.removeChild(a); }, 0); }
+  window.DTP_IE_EXPORT = { svg: svgText, last: null };
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest ? e.target.closest(".ie-dl") : null; if (!b) return;
+    var svg = liveSvg(); if (!svg) { b.blur(); return; }
+    var s = svgText(svg), fmt = b.getAttribute("data-fmt");
+    if (fmt === "svg") {
+      var url = URL.createObjectURL(new Blob([s.text], { type: "image/svg+xml;charset=utf-8" }));
+      window.DTP_IE_EXPORT.last = { fmt: "svg", bytes: s.text.length }; save(url, "indirect_effects_diagram.svg"); setTimeout(function () { URL.revokeObjectURL(url); }, 4000); return;
+    }
+    var img = new Image(), scale = 2;
+    img.onload = function () {
+      var cv = document.createElement("canvas"); cv.width = s.w * scale; cv.height = s.h * scale;
+      var ctx = cv.getContext("2d"); ctx.fillStyle = "#FFFFFF"; ctx.fillRect(0, 0, cv.width, cv.height); ctx.drawImage(img, 0, 0, cv.width, cv.height);
+      var data = cv.toDataURL("image/png"); window.DTP_IE_EXPORT.last = { fmt: "png", bytes: data.length, w: cv.width, h: cv.height }; save(data, "indirect_effects_diagram.png");
+    };
+    img.onerror = function () { window.DTP_IE_EXPORT.last = { fmt: "png", error: true }; };
+    img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(s.text);
+  });
+})();
+

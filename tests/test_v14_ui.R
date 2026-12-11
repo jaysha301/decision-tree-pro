@@ -142,8 +142,8 @@ for (cfg in list(list("desktop 1366", 1366, 768, FALSE), list("phone 390", 390, 
       icons: as.map(function(a){ return !!a.querySelector('.step-icon-svg'); }), asc: lefts.every(function(v, i){ return i === 0 || v > lefts[i - 1]; }),
       steps: window.DTP_STEPS || [], prog: document.querySelector('#step-progress .sp-text').textContent, first: as[0].classList.contains('active')}; })())"))
   chk("AT38", sprintf("%s: the step bar lists the tabs in workflow order (Data, Explore, Partition, Tree, Report, Model, Score, Hierarchical, Other methods, Auto dashboard, R Code, Help), numbered 1 to 12, left to right", tag),
-      identical(nv$ids, TAB_ORDER_EXPECTED) && identical(as.integer(nv$nums), 1:12) && isTRUE(nv$asc) && all(nv$icons), paste(nv$ids, collapse = ">"))
-  chk("AT38", sprintf("%s: Data is first and open at the start, Explore data is second, and the progress meter counts 11 steps (%s)", tag, nv$prog), isTRUE(nv$first) && nv$ids[2] == "eda" && grepl("of 11 steps done", nv$prog), nv$prog)
+      identical(nv$ids, TAB_ORDER_EXPECTED) && identical(as.integer(nv$nums), 1:13) && isTRUE(nv$asc) && all(nv$icons), paste(nv$ids, collapse = ">"))
+  chk("AT38", sprintf("%s: Data is first and open at the start, Explore data is second, and the progress meter counts 12 steps (%s)", tag, nv$prog), isTRUE(nv$first) && nv$ids[2] == "eda" && grepl("of 12 steps done", nv$prog), nv$prog)
   chk("AT38", sprintf("%s: the step list that draws the ticks (app.js) is the same order as the bar, without Help", tag), identical(as.character(nv$steps), setdiff(TAB_ORDER_EXPECTED, "help")), paste(nv$steps, collapse = ">"))
   ok <- TRUE; bad <- character(0)
   for (id in TAB_ORDER_EXPECTED) {
@@ -177,7 +177,7 @@ for (cfg in list(list("landscape 932x430", 932, 430, TRUE), list("desktop 1024",
   b <- ui_open(url, cfg[[2]], cfg[[3]], cfg[[4]]); load_sample(b, "ibm"); ui_wait_idle(b, 1.5)
   r <- steps_ok(b)
   chk("AT38", sprintf("%s: step-bar labels never collide or get cut (%d labels shown; clipped %d, overlapping %d, cut tabs %d)", cfg[[1]], r$shown, r$clip, r$overlap, r$cut),
-      r$clip == 0 && r$overlap == 0 && r$cut == 0 && (cfg[[2]] < 1200 || r$shown == 12) && r$sw <= r$vw + 1, jsonlite::toJSON(r, auto_unbox = TRUE))
+      r$clip == 0 && r$overlap == 0 && r$cut == 0 && (cfg[[2]] < 1200 || r$shown == 13) && r$sw <= r$vw + 1, jsonlite::toJSON(r, auto_unbox = TRUE))
   b$close()
 }
 write_results(file.path(OUT, "at_v14_ui_results.csv"))

@@ -319,6 +319,37 @@ one_se|1-SE rule (CART)|Tree|When Go picks the tree size by cross-validation, ch
 multi_cuts|Cut points (multiway)|Tree|Type the cut points in increasing order, separated by commas. Each branch holds the rows between two neighbouring cuts, so 3 cuts make 4 branches.
 multi_branches|Number of branches|Tree|How many branches this split has (2 to 12). Then give every category a branch number below.
 branch_group|Branch for this category|Tree|Pick the branch this category goes to. Categories with the same number are merged into one branch.
+tab_indirect|Indirect effects|Navigation|Test whether a predictor affects an outcome partly through a mediator (mediation and path analysis).
+ie_controls|Indirect-effects model|Indirect effects|Choose the method, the predictor (X), the mediator(s) (M), the outcome (Y) and any controls, then run.
+ie_method|Method|Indirect effects|Classic: three regressions (c, a, b, c\') and the Sobel test. Bootstrap causal mediation: ACME (indirect), ADE (direct) and total effects with bootstrap CIs (mediation package). Path analysis: one model with one or more mediators and controls (lavaan).
+ie_x|Predictor (X)|Indirect effects|The cause you are studying, such as overtime or years of experience. A number or a two-level column.
+ie_m|Mediator (M)|Indirect effects|The in-between variable X may act through, such as job satisfaction. A number or a two-level column.
+ie_ms|Mediators (M)|Indirect effects|One or more in-between variables (up to 4). With 2 or more, choose whether they act side by side (parallel) or in a chain (serial).
+ie_mode|Mediator structure|Indirect effects|Parallel: each mediator carries its own route from X to Y. Serial: the mediators form a chain (X to M1 to M2 to Y), so routes through several mediators are also estimated.
+ie_y|Outcome (Y)|Indirect effects|The result you want to explain. A number (linear models) or a two-level column (logistic models in the classic and bootstrap methods).
+ie_covs|Control variables|Indirect effects|Optional columns held constant in every equation, such as age or department. Categories are dummy-coded.
+ie_event|Event level|Indirect effects|For a two-level column, the value coded 1 (for example Yes = left). Effects are about this value.
+ie_sims|Bootstrap sims|Indirect effects|How many bootstrap resamples the mediation package draws for the confidence intervals (50 to 2000). More is steadier but slower; 500 is a good default.
+ie_seed|Seed|Indirect effects|Fixes the random resampling, so the same seed always gives the same bootstrap intervals.
+ie_ci|CI method|Indirect effects|Standard: normal-theory standard errors (fast). Bootstrap: resample the rows to get intervals that do not assume a normal indirect effect (slower, more robust).
+ie_boot|Bootstrap sims (lavaan)|Indirect effects|How many bootstrap resamples lavaan draws (50 to 1000). 200 is a fast default.
+ie_run|Run indirect effects|Indirect effects|Fit the models with these settings on every complete row and show the diagram, the effects and the tables.
+ie_takeaway|Takeaway|Indirect effects|The finding in plain words, with n. A clear indirect effect means part of the link from X to Y runs through the mediator(s).
+ie_keep|Keep in mind|Indirect effects|Mediation is a statistical pattern that fits a causal story. It does not prove that X causes M or that M causes Y, especially with data collected at one point in time.
+ie_diagram|Path diagram|Indirect effects|Boxes are the variables; arrows are the paths. Thicker arrows are larger standardized effects; blue is positive, orange is negative, dashed grey is not significant (p 0.05 or more). Hover or tap for full statistics.
+ie_dl_svg|Download SVG|Indirect effects|Save the path diagram as a sharp, editable SVG image.
+ie_dl_png|Download PNG|Indirect effects|Save the path diagram as a high-resolution PNG picture with a white background.
+ie_decomp|Effect decomposition|Indirect effects|The total effect of X on Y split into the direct effect and the indirect effect (through the mediators), each with its 95% confidence interval.
+ie_tables|Tables and fit|Indirect effects|Every effect and path with its estimate, standardized beta, SE, p-value and 95% CI, plus model fit for path analysis.
+ie_effect|Effect|Indirect effects|Direct = X on Y holding the mediators fixed. Indirect = the part that runs through the mediator(s). Total = direct plus indirect.
+ie_std|Std. beta|Indirect effects|The effect in standard deviations, so effects on different scales can be compared. Not shown when it is not defined (for example a two-level Y in logistic models).
+ie_ci95|95% CI|Indirect effects|The range that likely holds the true effect. An interval that does not include 0 means a clear effect.
+ie_pct|% mediated|Indirect effects|The share of the total effect that runs through the mediator(s). Not reported when the direct and indirect effects have opposite signs.
+ie_path|Path|Indirect effects|The name of an arrow in the diagram: a (X to M), b (M to Y), c\' (direct, X to Y with M held fixed) and c (total, X to Y alone).
+ie_route|Route|Indirect effects|Which variable the arrow starts from and which it points to.
+ie_eq|Equation|Indirect effects|The regression fitted at this step. The classic method fits three: Y on X (total c), M on X (a), and Y on X and M (b and direct c\').
+ie_model|Model|Indirect effects|Linear (lm) for a numeric outcome, logistic (glm) for a two-level outcome.
+ie_fit|Model fit|Indirect effects|How well the path model reproduces the data: CFI and TLI near 1 (0.95 or more is good), RMSEA and SRMR near 0 (0.06 and 0.08 or less). A saturated model (df = 0) fits perfectly by construction, so these are not informative.
 ')
 
 stopifnot(!anyDuplicated(GLOSSARY$key))

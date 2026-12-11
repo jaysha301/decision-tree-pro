@@ -109,7 +109,7 @@ testServer(app_server, {
   pd <- utils::getParseData(parse(text = txt, keep.source = TRUE))
   chk("AT27", "script parses and uses no R 4.1+ syntax (no |> or \\(x)), so it runs on R 4.0", !any(pd$token %in% c("PIPE", "PIPEBIND", "'\\\\'")))
   pk <- setdiff(unique(gsub("::.*", "", unlist(regmatches(L, gregexpr("[A-Za-z][A-Za-z0-9.]+::[A-Za-z._]+", L))))), c("base", "stats", "utils", "graphics", "grDevices", "methods", "tools"))
-  chk("AT27", "script uses CRAN / recommended packages only (ComplexHeatmap, optional and from Bioconductor, is the one exception), and no Shiny", all(pk %in% c("relaimpo", "nnet", "MASS", "magrittr", "jsonlite", "partykit", "rpart", "C50", "ggplot2", "ggcorrplot", "qgraph", "circlize", "GGally", "ComplexHeatmap", "BiocManager", "grid", "modelStudio", "DALEX", "ranger", "htmltools", "htmlwidgets", "ComplexUpset", "patchwork", "nuggets", "kernelshap", "shapviz")) && !any(grepl("shiny::", L)) && !any(grepl("htmltools::", L[!grepl("^\\s*(page|tmp|f|h|rd|js|cs) <-|htmltools::tags|htmltools::save_html|htmltools::as.tags|htmltools::tagList|htmltools::HTML|prependContent", L)])), paste(pk, collapse = ","))
+  chk("AT27", "script uses CRAN / recommended packages only (ComplexHeatmap, optional and from Bioconductor, is the one exception), and no Shiny", all(pk %in% c("relaimpo", "nnet", "MASS", "magrittr", "jsonlite", "partykit", "rpart", "C50", "ggplot2", "ggcorrplot", "qgraph", "circlize", "GGally", "ComplexHeatmap", "BiocManager", "grid", "modelStudio", "DALEX", "ranger", "htmltools", "htmlwidgets", "ComplexUpset", "patchwork", "nuggets", "kernelshap", "shapviz", "lavaan", "mediation")) && !any(grepl("shiny::", L)) && !any(grepl("htmltools::", L[!grepl("^\\s*(page|tmp|f|h|rd|js|cs) <-|htmltools::tags|htmltools::save_html|htmltools::as.tags|htmltools::tagList|htmltools::HTML|prependContent", L)])), paste(pk, collapse = ","))
   need <- c(load = "df <- clean_columns(read_data_file(DATA_FILE))", type = "spec <- spec_set_type(spec, \"StockOptionLevel\", \"Ordinal\"", bulk = "spec <- spec_bulk(spec, c(\"JobLevel\", \"Education\", \"Attrition\", \"EmployeeCount\"), \"type\", \"Nominal\"",
             undo = "spec <- spec_restore(spec, assigned = list(", role_bulk = "\"role\", \"Ignore\"", order = "levels_map[[\"Education\"]] <- c(\"2\", \"1\", \"3\", \"4\", \"5\")", reset = "levels_map[[\"Education\"]] <- NULL",
             exclusions = "spec_check(spec, assigned = c(", partition = "part <- make_partition(prep$data[[prep$y]], prep$tree_type, train = 1 - 30 / 100 - 0 / 100, valid = 0 / 100, test = 30 / 100, seed = 1, stratify = TRUE)",
@@ -183,10 +183,10 @@ ui <- as.character(app_ui())
   nums <- as.integer(sub('.*class="step-num"[^>]*>([0-9]+)<.*', "\\1", regmatches(ui, gregexpr('class="step-num"[^>]*>[0-9]+<', ui))[[1]]))
   js_steps <- regmatches(paste(readLines("www/app.js"), collapse = "\n"), regexpr('var STEPS = \\[[^]]*\\]', paste(readLines("www/app.js"), collapse = "\n")))
   js_steps <- strsplit(gsub('[^a-z,]', "", sub('.*= ', "", js_steps)), ",")[[1]]
-  chk("AT38", "tab order: TAB_ORDER, the rendered nav links and the step numbers all follow the workflow order (Data, Explore, Partition, Tree, Report, Model, Score, Hierarchical, Other methods, Auto dashboard, R Code, Help)", identical(TAB_ORDER, TAB_ORDER_EXPECTED) && identical(dv, TAB_ORDER_EXPECTED) && identical(nums, 1:12), paste(dv, collapse = ">"))
+  chk("AT38", "tab order: TAB_ORDER, the rendered nav links and the step numbers all follow the workflow order (Data, Explore, Partition, Tree, Report, Model, Score, Hierarchical, Indirect effects, Other methods, Auto dashboard, R Code, Help)", identical(TAB_ORDER, TAB_ORDER_EXPECTED) && identical(dv, TAB_ORDER_EXPECTED) && identical(nums, 1:13), paste(dv, collapse = ">"))
   chk("AT38", "tab order: the step list in app.js (progress ticks and meter) is the same order, without Help", identical(js_steps, setdiff(TAB_ORDER_EXPECTED, "help")), paste(js_steps, collapse = ">"))
-  chk("AT38", "tab order: the progress meter starts at 0 of 11 steps, matching the 11 steps in app.js", grepl("0 of 11 steps done", ui, fixed = TRUE)) }
-chk("AT29", "step navigation: twelve numbered steps (Data ... Other methods, Auto dashboard, R Code, Help) and a progress meter", length(gregexpr('class="step-num"', ui)[[1]]) == 12 && grepl('id="step-progress"', ui, fixed = TRUE) &&
+  chk("AT38", "tab order: the progress meter starts at 0 of 12 steps, matching the 12 steps in app.js", grepl("0 of 12 steps done", ui, fixed = TRUE)) }
+chk("AT29", "step navigation: thirteen numbered steps (Data ... Hierarchical, Indirect effects, Other methods, Auto dashboard, R Code, Help) and a progress meter", length(gregexpr('class="step-num"', ui)[[1]]) == 13 && grepl('id="step-progress"', ui, fixed = TRUE) &&
     all(vapply(c("data", "partition", "tree", "report", "score", "model", "hier", "eda", "autodash", "rcode", "help"), function(v) grepl(sprintf('data-value="%s"', v), ui, fixed = TRUE), logical(1))))
   want_icons <- c(data = "table", partition = "layout-split", tree = "diagram-3", report = "graph-up", score = "bullseye",
                   model = "bar-chart", hier = "layers", eda = "search", othermethods = "rules", autodash = "speedometer2", rcode = "code-slash", help = "question-circle")
@@ -204,7 +204,7 @@ chk("AT29", "step navigation: twelve numbered steps (Data ... Other methods, Aut
 keys <- unique(unlist(regmatches(ui, gregexpr('data-gloss="[a-z_0-9]+"', ui)))); keys <- gsub('data-gloss="|"', "", keys)
 chk("AT29", "every tooltip key on the page exists in the shared glossary (new v1.3 controls included)", all(keys %in% GLOSSARY$key), paste(setdiff(keys, GLOSSARY$key), collapse = ","))
 chk("AT28", "the separate, disconnected Ordinal level order panel is gone (the order lives in the Column roles row)", !grepl('id="order_col"', ui, fixed = TRUE))
-chk("AT29", "version is 1.4.0", identical(APP_VERSION, "1.4.0"))
+chk("AT29", "version is 1.5.0", identical(APP_VERSION, "1.5.0"))
 
 write_results(file.path(OUT, "at_v13_server_results.csv"))
 cat(sprintf("\nv1.3 server checks: %d pass, %d fail\n", sum(AT$res$pass), sum(!AT$res$pass)))
