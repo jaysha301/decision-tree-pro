@@ -46,17 +46,12 @@ dt_opts <- function(df, page = 10, ..., data_cols = character(0)) {
 app_server <- function(input, output, session) {
   rv <- shiny::reactiveValues(raw = NULL, spec = NULL, name = NULL, notes = character(0), levels = list(), preset_y = NULL,
                               part = list(mode = "random", test = 30, valid = 0, seed = 1, strat = TRUE, col = NULL, k = 5),
-                              tree = NULL, undo = list(), redo = list(), sel = "1", go = NULL, tv = NULL, prof = NULL,
+                              tree = NULL, algo = "partition", algo_states = list(), undo = list(), redo = list(), sel = "1", go = NULL, tv = NULL, prof = NULL,
                               scen = NULL, score = NULL, test_reads = 0L,
                               src = NULL, dlog = list(), tlog = list(), bulk_undo = NULL, spec_rev = 0L, order_open = NULL, score_meta = NULL, tv_vars = NULL)
 
   notify_err <- function(e) shiny::showNotification(friendly_msg(e), type = "error", duration = 6)
-  toast_secs <- function(default) {
-    # Hold is test-only: an env var or option, not a public URL parameter.
-    hold <- identical(Sys.getenv("DTP_HOLD_TOASTS"), "1") || isTRUE(getOption("dtp.holdToasts", FALSE))
-    test_mode <- identical(Sys.getenv("DTP_TEST_MODE"), "1") || isTRUE(getOption("dtp.testMode", FALSE))
-    if (isTRUE(hold) || (isTRUE(test_mode) && isTRUE(input$dtp_hold_toasts))) NULL else default
-  }
+  toast_secs <- function(default) default   # toasts always time out (a test-only hold lives in tests/test_hooks.R, not in the app)
 
   # ---------- data loading ----------
   load_df <- function(df, name, preset = NULL) {
@@ -92,7 +87,7 @@ app_server <- function(input, output, session) {
 
   output$data_notes <- shiny::renderUI({
     shiny::req(rv$raw)
-    htmltools::tags$div(class = "notes", htmltools::tags$p(htmltools::tags$b(rv$name), ": ", fmt_n(nrow(rv$raw)), " rows, ", ncol(rv$raw), " columns ", n_badge(nrow(rv$raw))),
+    htmltools::tags$div(class = "notes", htmltools::tags$p(htmltools::tags$b(rv$name), ": ", fmt_n(nrow(rv$raw)), " rows, ", ncol(rv$raw), " columns ", n_badge(nrow(rv$raw), sn())),
       if (nrow(rv$raw) > 2e5 || ncol(rv$raw) > 100) htmltools::tags$p(class = "warn", "Large file: over 200k rows or 100 columns may be slow."),
       lapply(rv$notes, function(x) htmltools::tags$p(class = "note", x)))
   })
@@ -289,14 +284,14 @@ app_server <- function(input, output, session) {
       body <- if (p$tree_type == "classification") {
         tab <- table(factor(yy, levels = levels(y)))
         htmltools::tags$table(class = "table table-sm mini", htmltools::tags$tbody(lapply(names(tab), function(k) htmltools::tags$tr(htmltools::tags$td(k),
-          htmltools::tags$td(sprintf("%s (%.1f%%)", fmt_n(tab[[k]]), 100 * tab[[k]] / max(1, length(yy)))), htmltools::tags$td(if (tab[[k]] < 30) htmltools::tags$span(class = "badge-small gtip", `data-gloss` = "small_n", `data-bs-title` = gloss("small_n"), tabindex = "0", "n<30"))))))
+          htmltools::tags$td(sprintf("%s (%.1f%%)", fmt_n(tab[[k]]), 100 * tab[[k]] / max(1, length(yy)))), htmltools::tags$td(if (tab[[k]] < sn()) htmltools::tags$span(class = "badge-small gtip", `data-gloss` = "small_n", `data-bs-title` = gloss("small_n"), tabindex = "0", paste0("n<", sn())))))))
       } else {
         q <- stats::quantile(yy, c(.25, .5, .75), names = FALSE)
         htmltools::tags$p(sprintf("Mean %s, SD %s", fmt_num(mean(yy)), fmt_num(stats::sd(yy))), htmltools::tags$br(), sprintf("Quartiles %s / %s / %s", fmt_num(q[1]), fmt_num(q[2]), fmt_num(q[3])))
       }
       key <- tolower(s)
       htmltools::tags$div(class = "card gcard set-card", `data-gloss` = key, htmltools::tags$div(class = "card-header", htmltools::tags$span(class = "card-title-text", s), info(key)),
-        htmltools::tags$div(class = "card-body", htmltools::tags$div(class = "big-n", n_badge(length(yy))), body))
+        htmltools::tags$div(class = "card-body", htmltools::tags$div(class = "big-n", n_badge(length(yy), sn())), body))
     })
     htmltools::tagList(banner, htmltools::tags$div(class = "set-cards", id = "set-cards", `data-nsets` = length(cards), cards))
   })
@@ -314,8 +309,8 @@ app_server <- function(input, output, session) {
       } else {
         for (l in utils::head(levels(x), 12)) {
           r <- data.frame(Variable = v, Level = l, stringsAsFactors = FALSE); small <- FALSE
-          for (s in names(ss)) { k <- sum(x[ss[[s]]] == l, na.rm = TRUE); small <- small || k < 30; r[[s]] <- sprintf("%.1f%% (n=%d)", 100 * k / length(ss[[s]]), k) }
-          r$Flag <- if (small) "n<30" else ""
+          for (s in names(ss)) { k <- sum(x[ss[[s]]] == l, na.rm = TRUE); small <- small || k < sn(); r[[s]] <- sprintf("%.1f%% (n=%d)", 100 * k / length(ss[[s]]), k) }
+          r$Flag <- if (small) paste0("n<", sn()) else ""
           rows[[length(rows) + 1]] <- r
         }
       }
@@ -335,24 +330,55 @@ app_server <- function(input, output, session) {
   output$dl_test <- mk_dl("Test", "Test.csv"); output$dl_all <- mk_dl("All", "All_rows_with_Set.csv")
 
   # ---------- tree ----------
+  # Settings of one tree algorithm (AT30). Each algorithm keeps its own tree in rv$algo_states.
+  algo_settings <- function(a = rv$algo) {
+    s <- list(algorithm = a)
+    num <- function(x, d) if (is.numeric(x) && is.finite(x)) x else d
+    if (a == "cart") { s$cp <- num(input$cp, 0.01); s$one_se <- isTRUE(input$one_se) }
+    if (a == "ctree") s$alpha <- num(input$alpha, 0.05)
+    if (a == "chaid") { s$chaid_alpha_split <- num(input$chaid_alpha_split, 0.05); s$chaid_alpha_merge <- num(input$chaid_alpha_merge, 0.05); s$chaid_bins <- max(3L, as.integer(num(input$chaid_bins, 10))) }
+    s
+  }
+  sn <- function() { z <- input$small_n; if (is.numeric(z) && length(z) == 1L && is.finite(z)) max(2L, as.integer(round(z))) else SMALL_N_DEFAULT }   # small-group flag (Tree settings)
+  base_settings <- function() list(small_n = sn(), criterion = if (rv$algo == "partition") (input$criterion %||% "logworth") else "logworth", min_size = max(1, round(input$min_size %||% 5)),
+                     max_depth = min(14, max(1, round(input$max_depth %||% 6))), min_logworth = input$min_logworth %||% 2)
   ctx <- shiny::reactive({
     p <- prep_ok()
-    make_ctx(p, list(criterion = input$criterion %||% "logworth", min_size = max(1, round(input$min_size %||% 5)),
-                     max_depth = max(1, round(input$max_depth %||% 6)), min_logworth = input$min_logworth %||% 2))
+    make_ctx(p, c(base_settings(), algo_settings()))
   })
   event_idx <- shiny::reactive({ c0 <- ctx(); if (c0$tree_type == "classification" && c0$K == 2) { i <- match(input$event_level, c0$ylev); if (is.na(i)) 2L else i } else NULL })
 
   shiny::observe({
     s <- sets(); p <- prep_ok()
     shiny::isolate({
-      rv$tree <- new_tree(make_ctx(p), s$Training); rv$undo <- list(); rv$redo <- list(); rv$sel <- "1"; rv$go <- NULL; rv$tv <- NULL; rv$scen <- NULL; rv$score <- NULL
+      rv$algo_states <- list()
+      if (identical(rv$algo, "c50") && p$tree_type == "regression") { rv$algo <- "partition"; shiny::updateRadioButtons(session, "algorithm", selected = "partition") }
+      rv$tree <- new_tree(make_ctx(p, c(base_settings(), algo_settings())), s$Training); rv$undo <- list(); rv$redo <- list(); rv$sel <- "1"; rv$go <- NULL; rv$tv <- NULL; rv$scen <- NULL; rv$score <- NULL
       rv$tlog <- list(); rv$score_meta <- NULL; rv$tv_vars <- NULL
     })
   })
 
   # Every tree change records its step for the R Code tab (AT27); Undo/Redo restore the steps with the tree.
-  cur_settings <- function() list(criterion = input$criterion %||% "logworth", min_size = max(1, round(input$min_size %||% 5)),
-                                  max_depth = max(1, round(input$max_depth %||% 6)), min_logworth = input$min_logworth %||% 2)
+  cur_settings <- function() c(base_settings(), algo_settings())
+
+  # Switching algorithms keeps each algorithm's tree, Undo/Redo history, Go result, step log and selection (AT32).
+  shiny::observeEvent(input$algorithm, {
+    new <- input$algorithm; old <- rv$algo
+    if (is.null(new) || identical(new, old) || is.null(ALGOS[[new]])) return()
+    p <- prep_ok(); s <- sets()
+    if (new == "c50" && p$tree_type == "regression") {
+      shiny::showNotification("C5.0 is a classification method, so it needs a categorical Y. Pick another algorithm for a numeric Y.", type = "warning")
+      shiny::updateRadioButtons(session, "algorithm", selected = old); return()
+    }
+    rv$algo_states[[old]] <- list(tree = rv$tree, undo = rv$undo, redo = rv$redo, go = rv$go, tlog = rv$tlog, sel = rv$sel)
+    st <- rv$algo_states[[new]]
+    rv$algo <- new
+    if (is.null(st)) {
+      rv$tree <- new_tree(make_ctx(p, c(base_settings(), algo_settings(new))), s$Training); rv$undo <- list(); rv$redo <- list(); rv$go <- NULL; rv$tlog <- list(); rv$sel <- "1"
+    } else { rv$tree <- st$tree; rv$undo <- st$undo; rv$redo <- st$redo; rv$go <- st$go; rv$tlog <- st$tlog; rv$sel <- st$sel }
+    rv$menu_node <- NULL; rv$tv <- NULL; rv$tv_vars <- NULL
+    shiny::showNotification(sprintf("Switched to %s. %s", algo_label(new), if (is.null(st)) "Starting from one node." else "Restored its tree."), type = "message", duration = 3)
+  }, ignoreInit = TRUE)
   tstep <- function(title, code) list(title = title, code = code, settings = cur_settings())
   set_tree <- function(t, keep_go = FALSE, step = NULL) {
     rv$undo <- c(utils::tail(rv$undo, 29), list(list(tree = rv$tree, go = rv$go, tlog = rv$tlog))); rv$redo <- list()
@@ -422,7 +448,7 @@ app_server <- function(input, output, session) {
     id <- menu_node(); t <- rv$tree; c0 <- ctx(); nd <- t$nodes[[id]]; s <- nd$summary
     mc <- menu_candidates(c0, nd$rows); frozen <- node_frozen(t, id); stn <- if (c0$tree_type == "regression") "SS" else "G^2"
     th <- function(txt, key) htmltools::tags$th(class = "gtip", `data-gloss` = key, `data-bs-title` = gloss(key), txt)
-    nflag <- function(n) htmltools::tagList(fmt_n(n), if (n < 30) htmltools::tags$span(class = "badge-small gtip", `data-gloss` = "small_n", `data-bs-title` = gloss("small_n"), "n<30"))
+    nflag <- function(n) htmltools::tagList(fmt_n(n), if (n < sn()) htmltools::tags$span(class = "badge-small gtip", `data-gloss` = "small_n", `data-bs-title` = gloss("small_n"), paste0("n<", sn())))
     mbtn <- function(label, act, key, extra = NULL) htmltools::tags$button(type = "button", class = paste("btn btn-outline-primary btn-sm menu-act gtip", extra), `data-act` = act, `data-gloss` = key, `data-bs-title` = gloss(key), label)
     rows <- if (is.null(mc$table)) htmltools::tags$tr(htmltools::tags$td(colspan = 6, "No eligible split at this node (check the minimum size split).")) else
       lapply(seq_len(nrow(mc$table)), function(i) { r <- mc$table[i, ]
@@ -431,17 +457,17 @@ app_server <- function(input, output, session) {
           htmltools::tags$td(class = "var-cell", htmltools::tags$div(class = "var-wrap",
             htmltools::tags$button(type = "button", class = "btn btn-link menu-split gtip", `data-var` = r$Variable, `data-gloss` = "menu_split", `data-bs-title` = gloss("menu_split"), disabled = if (frozen) "disabled", r$Variable),
             htmltools::tags$button(type = "button", class = "btn btn-outline-primary btn-sm menu-custom gtip", `data-var` = r$Variable, `data-gloss` = "split_specific", `data-bs-title` = gloss("split_specific"), `aria-label` = paste("Custom split on", r$Variable), disabled = if (frozen) "disabled", "Custom\u2026"))),
-          htmltools::tags$td(class = "col-type", r$Type), htmltools::tags$td(class = "rule-cell", title = rule, htmltools::tags$span(class = "rule-clamp", htmltools::HTML(gsub("([_,])", "\\1<wbr>", htmltools::htmlEscape(cond))))), htmltools::tags$td(class = "num", sprintf("%.2f", r$LogWorth)), htmltools::tags$td(class = "col-stat num", fmt_num(r[[stn]])),
-          htmltools::tags$td(class = "num ncell", htmltools::tags$span(class = "nl", nflag(r$n_left)), htmltools::tags$span(class = "nsep", " / "), htmltools::tags$span(class = "nr", nflag(r$n_right)))) })
+          htmltools::tags$td(class = "col-type", r$Type), htmltools::tags$td(class = "rule-cell", title = rule, htmltools::tags$span(class = "rule-clamp", htmltools::HTML(gsub("([_,])", "\\1<wbr>", htmltools::htmlEscape(cond))))), htmltools::tags$td(class = "num", fmt_crit(c0, r$LogWorth)), htmltools::tags$td(class = "col-stat num", fmt_num(r[[stn]])),
+          htmltools::tags$td(class = "num ncell", if (nchar(r$n_text) > 0 && grepl("/ .* /", r$n_text)) htmltools::tagList(r$n_text, if (r$n_min < sn()) htmltools::tags$span(class = "badge-small gtip", `data-gloss` = "small_n", `data-bs-title` = gloss("small_n"), paste0("n<", sn()))) else htmltools::tagList(htmltools::tags$span(class = "nl", nflag(r$n_left)), htmltools::tags$span(class = "nsep", " / "), htmltools::tags$span(class = "nr", nflag(r$n_right))))) })
     htmltools::tags$div(class = "menu-inner", `data-node` = id,
-      htmltools::tags$div(class = "menu-head", htmltools::tags$b(paste0(if (is.null(nd$split)) "Leaf " else "Node ", id)), " ", n_badge(s$n),
+      htmltools::tags$div(class = "menu-head", htmltools::tags$b(paste0(if (is.null(nd$split)) "Leaf " else "Node ", id)), " ", n_badge(s$n, sn()),
         if (frozen) htmltools::tags$span(class = "lockico gtip", `data-gloss` = "lock", `data-bs-title` = gloss("lock"), lock_svg(), " locked"),
         htmltools::tags$button(type = "button", class = "btn btn-outline-primary btn-sm menu-close gtip", `aria-label` = "Close the menu", `data-gloss` = "node_menu", `data-bs-title` = gloss("node_menu"), "\u00d7")),
       htmltools::tags$div(class = "menu-acts", mbtn("Prune below", "prune_below", "prune_below"), mbtn(if (isTRUE(nd$locked)) "Unlock" else "Lock", "lock", "lock"),
         mbtn("Show node details", "details", "show_details")),
-      htmltools::tags$p(class = "menu-sub", tip(htmltools::tags$span(sprintf("Candidates, most to least significant by %s. Click a variable to split on its best split.", "LogWorth")), "menu_candidates")),
+      htmltools::tags$p(class = "menu-sub", tip(htmltools::tags$span(sprintf("Candidates, sorted by %s (%s). Click a variable to split on its best split.", crit_col_name(c0), algo_label(c0$settings$algorithm))), "menu_candidates")),
       htmltools::tags$div(class = "menu-scroll", htmltools::tags$table(class = "menu-cands",
-        htmltools::tags$thead(htmltools::tags$tr(th("Variable", "x_vars"), htmltools::tags$th(class = "col-type gtip", `data-gloss` = "modeling_type", `data-bs-title` = gloss("modeling_type"), "Type"), th("Best split (left)", "rule"), th("LogWorth", "logworth"),
+        htmltools::tags$thead(htmltools::tags$tr(th("Variable", "x_vars"), htmltools::tags$th(class = "col-type gtip", `data-gloss` = "modeling_type", `data-bs-title` = gloss("modeling_type"), "Type"), th(if (c0$settings$algorithm == "partition") "Best split (left)" else "Best split", "rule"), th(attr(mc$table, "crit_name"), crit_gloss_key(c0)),
           htmltools::tags$th(class = "col-stat gtip", `data-gloss` = if (stn == "SS") "ss" else "g2", `data-bs-title` = gloss(if (stn == "SS") "ss" else "g2"), stn),
           th(htmltools::tagList(htmltools::tags$span(class = "lbl-long", "n left / right"), htmltools::tags$span(class = "lbl-short", "n L/R")), "n"))), htmltools::tags$tbody(rows))))
   })
@@ -476,6 +502,21 @@ app_server <- function(input, output, session) {
   output$ss_controls <- shiny::renderUI({
     c0 <- ctx(); v <- input$ss_var; shiny::req(v, v %in% c0$x_vars)
     rows <- shiny::isolate(rv$tree$nodes[[rv$sel]]$rows); xt <- c0$xtypes[[v]]; best <- best_split_var(c0, rows, v); x <- c0$X[[v]][rows]
+    if (isTRUE(ALGOS[[c0$settings$algorithm]]$multiway)) {   # CHAID / C5.0: any number of branches (2 to 12)
+      if (xt %in% c("Continuous", "Ordinal")) {
+        init <- if (!is.null(best) && length(best$cuts)) best$cuts else if (!is.null(best) && xt == "Ordinal" && length(best$groups) >= 2L)
+          vapply(best$groups[-length(best$groups)], function(g) max(match(g, c0$levels[[v]])) + 0.5, 0) else unique(stats::quantile(as.numeric(x), c(1/3, 2/3), na.rm = TRUE, names = FALSE))
+        rg <- range(as.numeric(x), na.rm = TRUE)
+        return(htmltools::tagList(
+          tinput(shiny::textInput("ss_cuts", lab("Cut points, in increasing order, separated by commas", "multi_cuts"), value = paste(signif(init, 6), collapse = ", ")), "multi_cuts"),
+          htmltools::tags$p(class = "note", sprintf("Values run from %s to %s. The first branch is below the first cut, the last is at or above the last cut. Up to 11 cuts (12 branches).", fmt_num(rg[1]), fmt_num(rg[2])),
+            if (xt == "Ordinal") paste0(" Levels in order: ", paste(seq_along(c0$levels[[v]]), c0$levels[[v]], sep = " = ", collapse = ", "), ". Cut between two levels, e.g. 2.5."))))
+      }
+      lv <- levels(droplevels(factor(x))); kdef <- if (!is.null(best) && length(best$groups) >= 2L) length(best$groups) else min(3L, length(lv))
+      return(htmltools::tagList(
+        tinput(shiny::numericInput("ss_k", lab("Number of branches", "multi_branches"), kdef, min = 2, max = max(2L, min(MULTIWAY_B, length(lv))), step = 1), "multi_branches"),
+        shiny::uiOutput("ss_assign")))
+    }
     if (xt %in% c("Continuous", "Ordinal")) {
       rg <- range(as.numeric(x), na.rm = TRUE)
       if (xt == "Ordinal") { lv <- c0$levels[[v]]; k0 <- if (!is.null(best)) floor(best$cut) else 1L
@@ -492,6 +533,16 @@ app_server <- function(input, output, session) {
     } else {
       shiny::uiOutput("ss_groups")
     }
+  })
+  # Multiway (CHAID / C5.0) categorical custom split: one branch number per category.
+  output$ss_assign <- shiny::renderUI({
+    c0 <- ctx(); v <- input$ss_var; shiny::req(v, c0$xtypes[[v]] %in% c("Nominal", "Binary"))
+    rows <- shiny::isolate(rv$tree$nodes[[rv$sel]]$rows); x <- c0$X[[v]][rows]; lv <- levels(droplevels(factor(x))); best <- best_split_var(c0, rows, v)
+    k <- as.integer(input$ss_k %||% min(3L, length(lv))); k <- max(2L, min(k, MULTIWAY_B, length(lv)))
+    cnt <- table(factor(as.character(x), levels = lv))
+    dflt <- if (!is.null(best) && length(best$groups) == k) vapply(lv, function(l) { w <- which(vapply(best$groups, function(g) l %in% g, TRUE)); if (length(w)) w[1] else 1L }, 1L) else ((seq_along(lv) - 1L) %% k) + 1L
+    htmltools::tags$div(class = "ss-assign",
+      lapply(seq_along(lv), function(i) tinput(shiny::selectInput(paste0("ss_g_", i), paste0(lv[i], " (n = ", fmt_n(cnt[[lv[i]]]), if (cnt[[lv[i]]] < sn()) paste0(", n<", sn()), ")"), choices = seq_len(k), selected = dflt[i], selectize = FALSE, width = "100%"), "branch_group")))
   })
   output$ss_groups <- shiny::renderUI({
     c0 <- ctx(); v <- input$ss_var; shiny::req(v, c0$xtypes[[v]] %in% c("Nominal", "Binary"))
@@ -520,6 +571,21 @@ app_server <- function(input, output, session) {
       if (!isTRUE(all.equal(input$ss_cut, z))) shiny::updateNumericInput(session, "ss_cut", value = z) } })
   ss_split <- shiny::reactive({
     c0 <- ctx(); v <- input$ss_var; shiny::req(v); rows <- rv$tree$nodes[[rv$sel]]$rows; xt <- c0$xtypes[[v]]
+    if (isTRUE(ALGOS[[c0$settings$algorithm]]$multiway)) {
+      return(tryCatch({
+        if (xt %in% c("Continuous", "Ordinal")) {
+          cuts <- suppressWarnings(as.numeric(trimws(strsplit(input$ss_cuts %||% "", "[,;]")[[1]]))); cuts <- cuts[is.finite(cuts)]
+          if (!length(cuts)) stop("Type at least one cut point.")
+          specific_multi(c0, rows, v, cuts = cuts)
+        } else {
+          shiny::req(input$ss_k); lv <- levels(droplevels(factor(c0$X[[v]][rows]))); k <- as.integer(input$ss_k)
+          g <- vapply(seq_along(lv), function(i) as.integer(input[[paste0("ss_g_", i)]] %||% 1L), 1L)
+          grp <- Filter(length, lapply(seq_len(k), function(j) lv[g == j]))
+          if (length(grp) < 2L) stop("Use at least two different branch numbers.")
+          specific_multi(c0, rows, v, groups = grp)
+        }
+      }, error = function(e) structure(list(msg = friendly_msg(e)), class = "ss_err")))
+    }
     tryCatch(if (xt %in% c("Continuous", "Ordinal")) specific_split(c0, rows, v, cut = rv$ss_cut %||% ss_default()$cut)
              else specific_split(c0, rows, v, left_levels = rv$ss_left %||% ss_default()$left), error = function(e) structure(list(msg = friendly_msg(e)), class = "ss_err"))
   })
@@ -532,8 +598,10 @@ app_server <- function(input, output, session) {
       htmltools::tags$table(class = "menu-cands ss-prev", htmltools::tags$thead(htmltools::tags$tr(th("Child", "child_preview"), th("Rule", "rule"), th("n", "n"),
         lapply(vcols, function(k) th(k, if (startsWith(k, "Rate")) "rate" else if (k == "Mean") "mean" else "sd")))),
         htmltools::tags$tbody(lapply(seq_len(nrow(pv)), function(i) htmltools::tags$tr(htmltools::tags$td(pv$Child[i]), htmltools::tags$td(class = "rule-cell", pv$Rule[i]),
-          htmltools::tags$td(class = "prev-n", fmt_n(pv$n[i]), if (pv$n[i] < 30) htmltools::tags$span(class = "badge-small gtip", `data-gloss` = "small_n", `data-bs-title` = gloss("small_n"), "n<30")),
+          htmltools::tags$td(class = "prev-n", fmt_n(pv$n[i]), if (pv$n[i] < sn()) htmltools::tags$span(class = "badge-small gtip", `data-gloss` = "small_n", `data-bs-title` = gloss("small_n"), paste0("n<", sn()))),
           lapply(vcols, function(k) htmltools::tags$td(if (startsWith(k, "Rate")) sprintf("%.1f%%", 100 * pv[[k]][i]) else fmt_num(pv[[k]][i]))))))),
+      if (identical(sp$kind, "multi")) htmltools::tags$p(id = "ss_lw", htmltools::tags$span(class = "lw-unadj gtip", `data-gloss` = "logworth_unadj", `data-bs-title` = gloss("logworth_unadj"),
+        sprintf("%d branches; LogWorth %.2f unadjusted (this exact split); %s %s", length(sp$child_n), sp$logworth, if (c0$tree_type == "regression") "SS" else "G^2", fmt_num(sp$stat)))) else
       htmltools::tags$p(id = "ss_lw", htmltools::tags$span("LogWorth ", info("logworth")),
         htmltools::tags$span(class = "lw-unadj gtip", `data-gloss` = "logworth_unadj", `data-bs-title` = gloss("logworth_unadj"), sprintf(" %.2f unadjusted (this exact split)", sp$logworth)), "; ",
         htmltools::tags$span(class = "lw-adj gtip", `data-gloss` = "logworth_adj", `data-bs-title` = gloss("logworth_adj"),
@@ -555,7 +623,7 @@ app_server <- function(input, output, session) {
       lf <- as.numeric(route(t, lapply(c0$X, function(x) x[ss[[s]]]))$leaf)
       cnt <- table(lf); ids <- as.numeric(names(cnt)); vals <- as.numeric(cnt)
       acc <- numeric(0)
-      for (k in seq_along(ids)) { a <- ids[k]; while (a >= 1) { key <- format(a, scientific = FALSE, trim = TRUE); acc[key] <- (if (is.na(acc[key])) 0 else acc[key]) + vals[k]; a <- floor(a / 2) } }
+      for (k in seq_along(ids)) { a <- ids[k]; while (a >= 1) { key <- format(a, scientific = FALSE, trim = TRUE); acc[key] <- (if (is.na(acc[key])) 0 else acc[key]) + vals[k]; a <- floor(a / tree_B(rv$tree)) } }
       out[[s]] <- acc
     }
     out
@@ -564,12 +632,12 @@ app_server <- function(input, output, session) {
   output$tree_html <- shiny::renderUI({
     t <- rv$tree; shiny::req(t); c0 <- ctx(); nc <- node_counts(); fk <- match(focus_level(), c0$ylev)
     q <- tolower(trimws(input$search_var %||% ""))
-    path <- c(); a <- as.numeric(rv$sel); while (a >= 1) { path <- c(path, format(a, scientific = FALSE, trim = TRUE)); a <- floor(a / 2) }
+    path <- c(); a <- as.numeric(rv$sel); while (a >= 1) { path <- c(path, format(a, scientific = FALSE, trim = TRUE)); a <- floor(a / tree_B(t)) }
     render_node <- function(id) {
       nd <- t$nodes[[id]]; s <- nd$summary
-      edge <- if (id == "1") "All Training rows" else { par <- format(floor(as.numeric(id) / 2), scientific = FALSE, trim = TRUE); r <- split_rules(t$nodes[[par]]$split); if (as.numeric(id) %% 2 == 0) r$left else r$right }
+      edge <- if (id == "1") "All Training rows" else { B <- tree_B(t); pn <- floor(as.numeric(id) / B); child_rule(t$nodes[[format(pn, scientific = FALSE, trim = TRUE)]]$split, as.numeric(id) - B * pn + 1) }
       others <- vapply(names(nc), function(sn) { v <- nc[[sn]][id]; if (is.na(v)) 0 else v }, numeric(1))
-      lab <- small_set_label(c(Training = s$n, others)); small <- !is.null(lab)
+      lab <- small_set_label(c(Training = s$n, others), sn()); small <- !is.null(lab)
       body <- if (c0$tree_type == "regression") htmltools::tags$div(class = "nstat", htmltools::tags$span(class = "nmean focus-val gtip", `data-gloss` = "focus_class", `data-bs-title` = gloss("focus_class"), paste("Mean", fmt_num(s$mean))), " \u00b7 ",
                                                                      htmltools::tags$span(class = "gtip", `data-gloss` = "sd", `data-bs-title` = gloss("sd"), paste("SD", fmt_num(s$sd))))
               else { pr <- leaf_prob(t, id)
@@ -587,7 +655,7 @@ app_server <- function(input, output, session) {
           if (isTRUE(nd$locked)) htmltools::tags$span(class = "lockico gtip", `data-gloss` = "lock", `data-bs-title` = gloss("lock"), lock_svg()),
           if (isTRUE(nd$split$user)) htmltools::tags$span(class = "manual-tag gtip", `data-gloss` = "manual_split", `data-bs-title` = gloss("manual_split"), "manual")),
         body)
-      kids <- if (!is.null(nd$split)) { n <- as.numeric(id); htmltools::tags$div(class = "tkids", render_node(format(2 * n, scientific = FALSE, trim = TRUE)), render_node(format(2 * n + 1, scientific = FALSE, trim = TRUE))) }
+      kids <- if (!is.null(nd$split)) htmltools::tags$div(class = paste("tkids", if (split_k(nd$split) > 2) "tkids-multi"), lapply(kid_ids(t, id), render_node))
       htmltools::tags$div(class = "tnode", box, kids)
     }
     htmltools::tags$div(class = "tree-root", `data-splits` = n_splits(t), render_node("1"))
@@ -613,13 +681,14 @@ app_server <- function(input, output, session) {
     rule <- node_path(t, rv$sel)
     txt <- if (c0$tree_type == "regression") sprintf("%s: %s rows, mean %s %s.", rule, fmt_n(s$n), c0$y_name, fmt_num(s$mean))
            else sprintf("%s: %s rows. %s", rule, fmt_n(s$n), paste(sprintf("%s of those (%.1f%%) are %s", fmt_n(s$counts), 100 * s$counts / max(1, s$n), c0$ylev), collapse = "; "))
-    htmltools::tags$div(htmltools::tags$p(class = "readout", txt), n_badge(s$n), if (isTRUE(nd$locked)) htmltools::tags$p(class = "note", "Locked: Go and Split will not split this node."))
+    htmltools::tags$div(htmltools::tags$p(class = "readout", txt), n_badge(s$n, sn()), if (isTRUE(nd$locked)) htmltools::tags$p(class = "note", "Locked: Go and Split will not split this node."))
   })
 
   cand <- shiny::reactive({ t <- rv$tree; shiny::req(t, rv$sel %in% names(t$nodes)); candidates_table(ctx(), t$nodes[[rv$sel]]$rows) })
   output$cand_table <- DT::renderDT({
-    df <- cand()
-    dt_opts(df, 8) %>% DT::formatStyle("LogWorth", background = DT::styleColorBar(c(0, max(df$LogWorth, 1, na.rm = TRUE)), "#C9D3E0"), backgroundSize = "98% 70%", backgroundRepeat = "no-repeat", backgroundPosition = "center")
+    df <- cand(); cn <- attr(df, "crit_name") %||% "LogWorth"; names(df)[names(df) == "LogWorth"] <- cn
+    d0 <- dt_opts(df, 8)
+    if (cn %in% c("LogWorth", "Gini improvement", "SS improvement", "Gain ratio")) d0 %>% DT::formatStyle(cn, background = DT::styleColorBar(c(0, max(df[[cn]], 1e-9, na.rm = TRUE)), "#C9D3E0"), backgroundSize = "98% 70%", backgroundRepeat = "no-repeat", backgroundPosition = "center") else d0
   })
   # the menu and drawer start hidden; keep them rendered so they open with content at once
   for (o in c("node_menu_ui", "node_readout", "cand_table")) shiny::outputOptions(output, o, suspendWhenHidden = FALSE)
@@ -732,7 +801,7 @@ app_server <- function(input, output, session) {
     r2 <- df[[hold]][df$Metric == "RSquare"]; n <- df[[hold]][df$Metric == "N"]
     txt <- if (c0$tree_type == "regression") sprintf("The tree explains %.0f%% of the variance in %s on %s data (n = %s).", 100 * r2, c0$y_name, hold, fmt_n(n))
            else sprintf("On %s data (n = %s) the tree misclassifies %.1f%% of rows; AUC %.2f; entropy R-square %.2f.", hold, fmt_n(n), 100 * df[[hold]][df$Metric == "Misclassification"], df[[hold]][df$Metric == "AUC"], r2)
-    cav <- c(if (hold == "Training") "These are in-sample numbers: they flatter the tree.", if (n < 30) "Fewer than 30 rows: treat this with caution.",
+    cav <- c(if (hold == "Training") "These are in-sample numbers: they flatter the tree.", if (n < sn()) sprintf("Fewer than %d rows: treat this with caution.", sn()),
              if (hold != "Training" && is.finite(df$Training[df$Metric == "RSquare"]) && df$Training[df$Metric == "RSquare"] - r2 > 0.1) "Training R-square is much higher than on held-out rows: the tree may be overfitting; try Go.")
     htmltools::tags$div(class = "card gcard summary", `data-gloss` = "summary_card", htmltools::tags$div(class = "card-body", htmltools::tags$p(class = "headline", txt, info("summary_card")), lapply(cav, function(x) htmltools::tags$p(class = "note", x))))
   })
@@ -754,7 +823,7 @@ app_server <- function(input, output, session) {
     c0 <- ctx(); ss <- shown_sets()
     htmltools::tags$div(class = "conf-row", lapply(names(ss), function(s) {
       tab <- confusion(rv$tree, c0, ss[[s]], event_idx(), input$threshold %||% 0.5)
-      htmltools::tags$div(class = "conf", htmltools::tags$h6(s, " ", n_badge(length(ss[[s]]))),
+      htmltools::tags$div(class = "conf", htmltools::tags$h6(s, " ", n_badge(length(ss[[s]]), sn())),
         htmltools::tags$table(class = "table table-sm conf-table", htmltools::tags$tr(htmltools::tags$th(class = "gtip", `data-gloss` = "confusion", `data-bs-title` = gloss("confusion"), "Actual \\ Predicted"),
           lapply(colnames(tab), function(k) htmltools::tags$th(class = "gtip", `data-gloss` = "predicted", `data-bs-title` = gloss("predicted"), k))),
           lapply(rownames(tab), function(r) htmltools::tags$tr(htmltools::tags$th(class = "gtip", `data-gloss` = "y_var", `data-bs-title` = gloss("y_var"), r), lapply(colnames(tab), function(k) htmltools::tags$td(class = if (r == k) "diag", tab[r, k]))))))
@@ -796,7 +865,7 @@ app_server <- function(input, output, session) {
       text = ~sprintf("%.1f%% (%d split%s)", 100 * Portion, Splits, ifelse(Splits == 1, "", "s")), textposition = "outside", hoverinfo = "text") %>%
       sl_layout(xaxis = axis_sl("Share of total", tickformat = ".0%", range = c(0, 1.15)), yaxis = axis_sl(""))
   })
-  output$leaf_table <- DT::renderDT({ lr <- leaf_report(rv$tree, ctx()); lr$Flag <- ifelse(lr$small, "n<30", ""); lr$small <- NULL; for (k in names(lr)) if (is.numeric(lr[[k]]) && k != "n") lr[[k]] <- round(lr[[k]], 4); dt_opts(lr, 8) })
+  output$leaf_table <- DT::renderDT({ lr <- leaf_report(rv$tree, ctx()); lr$Flag <- ifelse(lr$small, paste0("n<", sn()), ""); lr$small <- NULL; for (k in names(lr)) if (is.numeric(lr[[k]]) && k != "n") lr[[k]] <- round(lr[[k]], 4); dt_opts(lr, 8) })
 
   pred_frame <- function() {
     c0 <- ctx(); p <- prep_ok(); pt <- part(); all <- seq_len(nrow(p$data)); pr <- predict_tree(rv$tree, c0, all)
@@ -838,7 +907,7 @@ app_server <- function(input, output, session) {
     dist <- if (c0$tree_type == "regression") sprintf("Predicted %s: mean %s, range %s to %s.", c0$y_name, fmt_num(mean(o$Predicted)), fmt_num(min(o$Predicted)), fmt_num(max(o$Predicted)))
             else paste0("Predicted classes: ", paste(sprintf("%s %s (%.1f%%)", names(table(o$Predicted)), table(o$Predicted), 100 * as.numeric(table(o$Predicted)) / nrow(o)), collapse = ", "), ".")
     htmltools::tags$div(class = "card gcard summary", `data-gloss` = "score_upload", htmltools::tags$div(class = "card-body",
-      htmltools::tags$p(class = "headline", sprintf("Scored %s rows. ", fmt_n(nrow(o))), n_badge(nrow(o))), htmltools::tags$p(dist),
+      htmltools::tags$p(class = "headline", sprintf("Scored %s rows. ", fmt_n(nrow(o))), n_badge(nrow(o), sn())), htmltools::tags$p(dist),
       htmltools::tags$p(htmltools::tags$span(sprintf("%d row(s) with an unseen level", sum(o$Unseen_level)), info("unseen_level")), " \u00b7 ", htmltools::tags$span(sprintf("%d row(s) used the missing rule", sum(o$Missing_X)), info("missing_flag"))),
       if (!is.null(s$met)) htmltools::tags$p("The file has Y: ", paste(sprintf("%s %s", names(s$met), vapply(s$met, function(v) formatC(v, digits = 4, format = "fg"), "")), collapse = " \u00b7 "))))
   })
@@ -950,7 +1019,7 @@ app_server <- function(input, output, session) {
            else if (tv$kind == "Logistic") sprintf("Prob[%s] = %.3f (95%% CI %.3f to %.3f)", tv$levels[2], pp$fit, pp$ci_lo, pp$ci_hi)
            else paste0(paste(sprintf("Prob[%s] = %.3f", names(pp), as.numeric(pp[1, ])), collapse = " \u00b7 "), " (no bands for this model in v1.0)")
     htmltools::tags$div(class = "prof-pred", id = "prof-pred", `data-pred` = paste(signif(as.numeric(pp[1, if (tv$kind %in% c("OLS", "Logistic")) 1 else seq_len(ncol(pp))]), 12), collapse = ","),
-      htmltools::tags$span(class = "gtip", `data-gloss` = "predicted", `data-bs-title` = gloss("predicted"), tabindex = "0", txt), " ", n_badge(tv$fit$N),
+      htmltools::tags$span(class = "gtip", `data-gloss` = "predicted", `data-bs-title` = gloss("predicted"), tabindex = "0", txt), " ", n_badge(tv$fit$N, sn()),
       if (!is.null(lev) && lev$warn) htmltools::tags$span(class = "badge-small gtip", `data-gloss` = "extrapolation", `data-bs-title` = gloss("extrapolation"), tabindex = "0", sprintf("Possible extrapolation (leverage %.3f > %.3f)", lev$h, lev$limit)))
   })
   shiny::observeEvent(input$prof_remember, { tv <- tv_ok(); pp <- prof_pred()
@@ -970,13 +1039,13 @@ app_server <- function(input, output, session) {
       list(vars = input$eda_vars, filter_var = fv, range = if (nzchar(fv) && is.numeric(p$data[[fv]])) input$eda_filter_range else NULL,
            levels = if (nzchar(fv) && !is.numeric(p$data[[fv]])) (input$eda_filter_levels %||% character(0)) else NULL,
            cor_method = input$eda_cor_method %||% "pearson", cor_order = input$eda_cor_order %||% "sorted", dist_var = input$eda_dist_var %||% p$y,
-           dist_type = input$eda_dist_type %||% "hist", pair_x = input$eda_pair_x %||% p$y, pair_y = input$eda_pair_y %||% p$y) }
+           dist_type = input$eda_dist_type %||% "hist", pair_x = input$eda_pair_x %||% p$y, pair_y = input$eda_pair_y %||% p$y, plots = rv$eda_plots) }
     list(src = rv$src, dlog = rv$dlog, final = list(assigned = stats::setNames(sp$assigned, sp$column), role = stats::setNames(sp$role, sp$column)),
          y_var = input$y_var, event_level = if (p$tree_type == "classification") input$event_level else NULL, lump = isTRUE(input$lump),
          part = rv$part, settings0 = if (length(rv$tlog)) rv$tlog[[1]]$settings else cur_settings(), settings = cur_settings(), tlog = rv$tlog,
          threshold = input$threshold %||% 0.5, tv_vars = if (!is.null(rv$tv) && !inherits(rv$tv, "tv_err")) rv$tv_vars else NULL,
          score = if (!is.null(rv$score)) rv$score_meta else NULL,
-         hier_blocks = if (!is.null(hv$res) && !inherits(hv$res, "hier_err")) hv$fit_blocks else NULL, eda = eda)
+         hier_blocks = if (!is.null(hv$res) && !inherits(hv$res, "hier_err")) hv$fit_blocks else NULL, eda = eda, autodash = rv$ad_code, othermethods = rv$om_code, othermethods_si = rv$om_si_code, othermethods_cmp = rv$om_cmp_code, othermethods_er = rv$om_er_code, othermethods_ex = rv$om_ex_code)
   })
   rcode_lines <- shiny::reactive(rcode_build(rcode_state()))
   output$rcode_view <- shiny::renderUI({
@@ -1015,9 +1084,12 @@ app_server <- function(input, output, session) {
   # ---------- v1.3 step navigation progress (AT29) ----------
   shiny::observeEvent(input$tabs, { v <- rv$visited %||% list(); v[[input$tabs]] <- TRUE; rv$visited <- v })
   shiny::observe({
-    done <- c(data = !is.null(rv$raw), partition = !is.null(rv$raw) && !inherits(prep(), "prep_error"), tree = !is.null(rv$tree) && n_splits(rv$tree) > 0,
-              report = !is.null(rv$tree) && n_splits(rv$tree) > 0, score = !is.null(rv$score), model = !is.null(rv$tv) && !inherits(rv$tv, "tv_err"),
-              hier = !is.null(hx$hv$res) && !inherits(hx$hv$res, "hier_err"), eda = isTRUE(rv$visited[["eda"]]), rcode = isTRUE(rv$visited[["rcode"]]))
+    done <- c(data = !is.null(rv$raw), eda = isTRUE(rv$visited[["eda"]]), partition = !is.null(rv$raw) && !inherits(prep(), "prep_error"),
+              tree = !is.null(rv$tree) && n_splits(rv$tree) > 0, report = !is.null(rv$tree) && n_splits(rv$tree) > 0,
+              model = !is.null(rv$tv) && !inherits(rv$tv, "tv_err"), score = !is.null(rv$score),
+              hier = !is.null(hx$hv$res) && !inherits(hx$hv$res, "hier_err"),
+              othermethods = !is.null(omx$rules()) || !is.null(omx$si()) || !is.null(omx$er()) || !is.null(omx$cmp()), autodash = !is.null(adx$res()),
+              rcode = isTRUE(rv$visited[["rcode"]]))
     session$sendCustomMessage("dtp_progress", list(done = as.list(done)))
   })
 
@@ -1025,6 +1097,8 @@ app_server <- function(input, output, session) {
   shiny::exportTestValues(n_splits = n_splits(rv$tree), tree_type = ctx()$tree_type, sel = rv$sel,
                           set_sizes = vapply(sets(), length, integer(1)), tv_kind = if (!is.null(rv$tv) && !inherits(rv$tv, "tv_err")) rv$tv$kind else NA)
   hx <- hier_eda_server(input, output, session, rv, prep_ok, shiny::reactive(input$event_level))
+  adx <- autodash_server(input, output, session, rv, prep_ok, sets, ctx, shiny::reactive(input$event_level), sn)
+  omx <- othermethods_server(input, output, session, rv, prep_ok, sets, sn, shiny::reactive(input$event_level))
 }
 
 # One profiler cell (plotly). Continuous X: curve with bands; nominal X: points with error bars.

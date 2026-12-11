@@ -69,8 +69,8 @@ missing_y_line <- function(dropped, n_kept, y) {
   sprintf("%s row(s) with a missing Y (%s) are not included (the file has %s rows), so %s shows 0 missing here.", fmt_n(dropped), y, fmt_n(n_kept + dropped), y)
 }
 # S1: groups with fewer than 30 rows in a category view.
-small_groups <- function(x) { tab <- table(as.character(x[!is.na(x)])); tab[tab < 30] }
-small_line <- function(sm) if (!length(sm)) NULL else sprintf("Groups with fewer than 30 rows: %s.", paste(sprintf("%s (n = %s)", names(sm), fmt_n(as.numeric(sm))), collapse = ", "))
+small_groups <- function(x, cut = 30L) { tab <- table(as.character(x[!is.na(x)])); tab[tab < cut] }
+small_line <- function(sm, cut = 30L) if (!length(sm)) NULL else sprintf("Groups with fewer than %d rows: %s.", as.integer(cut), paste(sprintf("%s (n = %s)", names(sm), fmt_n(as.numeric(sm))), collapse = ", "))
 
 # Heatmap cell label: 2 decimals, and a tiny negative r is shown as 0.00, never -0.00.
 heat_label <- function(r) sprintf("%.2f", ifelse(abs(r) < 0.005, 0, r))

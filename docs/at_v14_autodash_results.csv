@@ -1,0 +1,63 @@
+"at","check","pass","detail"
+"AT37","the three packages are installed (modelStudio, DALEX, ranger) and autodash_missing() is NULL",TRUE,""
+"AT37","a missing package gives a plain note that names it and says how to install it (no error)",TRUE,"The Auto dashboard needs the notARealPackage123 package. Install once with install.packages(c(""notARealPackage123"")), then restart the app."
+"AT37","categorical Y: the forest explains the probability of the chosen class; the sample is capped at 300 of the 1,000 Training rows and says so",TRUE,"n = 300 Training rows used to fit the forest (a random sample of 1,000, seed 1); 8 predictors; 100 trees."
+"AT37","Training only: no sampled row comes from the Test rows (1001-1470), and a picked Test row (1200) is left out and counted",TRUE,"dropped 3"
+"AT37","observation limit: 8 rows picked, at most 5 explained, always inside the sample",TRUE,""
+"AT37","the explainer's y is the 0/1 indicator of the chosen class and the predictions are probabilities in [0, 1]",TRUE,""
+"AT37","the note reports n first, the out-of-bag AUC with its event count, and the class explained",TRUE,"n = 300 Training rows used to fit the forest (a random sample of 1,000, seed 1); 8 predictors; 100 trees. | Explaining 5 observations (row 3, row 50, row 7, row 9, row 11). 3 picked row(s) were left out (not complete Training rows, or over the limit of 5). | Explained: the predicted probability of Attrition = Yes. Out-of-bag AUC 0.77 (42 Yes rows in the sample). | Top driver: MonthlyIncome (the column the forest splits on most usefully; impurity importance)."
+"AT37","same seed and settings give the same sample and the same forest predictions (reproducible)",TRUE,""
+"AT37","numeric Y: the forest predicts the value; out-of-bag R-squared is reported and plausible",TRUE,"n = 200 Training rows used to fit the forest (a random sample of 1,000, seed 2); 4 predictors; 100 trees. | Explaining 2 observations (row 5, row 6). | Explained: the predicted value of MonthlyIncome. Out-of-bag R-squared 0.79. | Top driver: TotalWorkingYears (the column the forest splits on most usefully; impurity importance)."
+"AT37","random sample of node rows: k rows, reproducible, sorted, all inside the node, and the caller's random stream is untouched",TRUE,""
+"AT37","too few complete Training rows gives a plain error",TRUE,""
+"AT37","a dashboard builds (modelStudio widget, 1 s) with the app's colours: the package purple is gone from its script and style",TRUE,""
+"AT37","the HTML file is self-contained (no external script or style links, no pandoc), light (white page), and carries the title and n",TRUE,"593 KB"
+"AT37","the HTML file has no telemetry call and no local path or address inside",TRUE,""
+"AT37","all three packages are in install.R and the single-file header",TRUE,""
+"AT37","desktop: the Auto dashboard tab exists, opens, and shows the Training n and an empty state that says what Generate does",TRUE,""
+"AT37","desktop: every control on the tab (16 checked) sits inside a glossary tooltip",TRUE,""
+"AT37","desktop: a categorical Y shows the class to explain, set to the event level",TRUE,""
+"AT37","desktop: the node picker lists the tree's nodes (with n) and says how many rows will be drawn",TRUE,"n = 1,029 rows in this node; 3 will be drawn at random (seed 1)."
+"AT37","desktop: Generate builds the dashboard and embeds it in the page (16 s, a real plot is drawn inside the frame)",TRUE,"16 s"
+"AT37","desktop: light theme: the frame's page is white, with a takeaway title inside it and the n note above it",TRUE,"rgb(255, 255, 255) | One minus AUC
+0.000
+0.002
+0.004
+0.006
+OverTime
+EducationField
+MonthlyRate
+MonthlyIncome
+JobInvolvement
+NumCompaniesWorke"
+"AT37","desktop: the dashboard fits the screen width (frame 1304 of 1366 px, page scroll width 1351) and has a usable height",TRUE,"h 702"
+"AT37","desktop: Download HTML returns one self-contained light page (1.2 MB, no external links)",TRUE,""
+"AT37","desktop: the actions row has Download HTML and Open full page, each with a tooltip, and the page link points at the dashboard file",TRUE,""
+"AT37","desktop: no browser errors",TRUE,""
+"AT37","phone: the Auto dashboard tab exists, opens, and shows the Training n and an empty state that says what Generate does",TRUE,""
+"AT37","phone: every control on the tab (14 checked) sits inside a glossary tooltip",TRUE,""
+"AT37","phone: Generate builds the dashboard and embeds it in the page (13 s, a real plot is drawn inside the frame)",TRUE,"13 s"
+"AT37","phone: light theme: the frame's page is white, with a takeaway title inside it and the n note above it",TRUE,"rgb(255, 255, 255) | Root mean square error (RMSE)
+1,000
+1,500
+2,000
+2,500
+3,000
+3,500
+JobLevel
+TotalW..gYears
+YearsAtCompany
+JobRole
+Age
+Yea"
+"AT37","phone: the dashboard fits the screen width (frame 363 of 481 px, page scroll width 481) and has a usable height",TRUE,"h 608"
+"AT37","phone: Download HTML returns one self-contained light page (1.2 MB, no external links)",TRUE,""
+"AT37","phone: the actions row has Download HTML and Open full page, each with a tooltip, and the page link points at the dashboard file",TRUE,""
+"AT37","phone: no browser errors",TRUE,""
+"AT37","server: nothing is recorded in R Code before the first Generate",TRUE,""
+"AT37","server: Generate records the settings for R Code (rows, class, cap, seed, trees, detail, columns) and the page shows the dashboard frame",TRUE,"obs_rows,class,cap,seed,trees,N,B,max_features"
+"AT37","R Code: an Auto dashboard step with the rows, class, cap, seed, trees, detail and the HTML file name",TRUE,""
+"AT37","R Code with the dashboard parses and uses no R 4.1+ syntax; the three packages are optional (checked where used) and never installed by the script",TRUE,""
+"AT38","R Code: every step follows the tab order (see rc_step_tabs)",TRUE,""
+"AT37","R Code order: the Auto dashboard step comes after the Explore data step (when it was visited) and before the comparison record",TRUE,""
+"AT37","R Code reproduction: the script runs with Rscript (exit 0, 18 s) and writes the self-contained dashboard HTML",TRUE,"[3] ""Explained: the predicted probability of Attrition = Yes. Out-of-bag AUC 0.59 (27 Yes rows in the sample).""  / [4] ""Top driver: HourlyRate (the column the forest splits on most usefully; impurity importance).""               / Done: 3 splits, 7 nodes."

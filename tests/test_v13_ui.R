@@ -6,8 +6,8 @@ source("tests/at_lib.R"); source("tests/ui_helpers_chromote.R"); source("R/gloss
 port_free <- function(p) tryCatch({ close(serverSocket(p)); TRUE }, error = function(e) FALSE)
 port <- 8860 + sample(0:30, 1); while (!port_free(port)) port <- 8860 + sample(0:30, 1)
 log <- tempfile(fileext = ".log")
-Sys.setenv(DTP_TEST_MODE = "1")  # lets tests hold toasts via input; not a public URL param
-system2("Rscript", c("-e", shQuote(sprintf("shiny::runApp('%s', port=%d, launch.browser=FALSE)", app_dir, port))), wait = FALSE, stdout = log, stderr = log)
+hooks <- normalizePath("tests/test_hooks.R")  # test-only: lets a test hold toasts (the app itself has no such switch)
+system2("Rscript", c("-e", shQuote(sprintf("source('%s'); shiny::runApp('%s', port=%d, launch.browser=FALSE)", hooks, app_dir, port))), wait = FALSE, stdout = log, stderr = log)
 url <- sprintf("http://localhost:%d", port)
 for (i in 1:60) { ok <- tryCatch({ suppressWarnings(readLines(url, n = 1)); TRUE }, error = function(e) FALSE); if (ok) break; Sys.sleep(0.5) }
 stop_server <- function(...) system(sprintf("pkill -f 'port=%d,'", port)); srv_guard <- new.env(); reg.finalizer(srv_guard, stop_server, onexit = TRUE)
@@ -55,7 +55,7 @@ chk("AT29", "UI desktop: light theme only (light page, white navbar, dark text; 
 nav <- jsj(b, "JSON.stringify((function(){ var ul = document.querySelector('.navbar .navbar-nav'), as = Array.from(ul.querySelectorAll('a.nav-link')), r = ul.getBoundingClientRect();
   return {n: as.length, nums: as.filter(function(a){ return a.querySelector('.step-num'); }).length, fits: ul.scrollWidth <= ul.clientWidth + 1, oneRow: as.every(function(a){ return Math.abs(a.getBoundingClientRect().top - as[0].getBoundingClientRect().top) < 2; }),
     vis: as.every(function(a){ var q = a.getBoundingClientRect(); return q.left >= r.left - 1 && q.right <= r.right + 1; }), prog: document.querySelector('#step-progress .sp-text').textContent, active: (document.querySelector('.navbar a.nav-link.active')||{}).dataset.value}; })())")
-chk("AT29", "UI desktop: clear step navigation: 10 numbered steps on one row, all visible at 1366 px, with a progress meter", nav$n == 10 && nav$nums == 10 && nav$fits && nav$oneRow && nav$vis && grepl("of 9 steps done", nav$prog), sprintf("%d links; %s; active %s", nav$n, nav$prog, nav$active))
+chk("AT29", "UI desktop: clear step navigation: 12 numbered steps on one row, all visible at 1366 px, with a progress meter", nav$n == 12 && nav$nums == 12 && nav$fits && nav$oneRow && nav$vis && grepl("of 11 steps done", nav$prog), sprintf("%d links; %s; active %s", nav$n, nav$prog, nav$active))
 p0 <- as.integer(js(b, "+document.getElementById('step-progress').dataset.done"))
 tab(b, "tree"); click(b, "btn_go"); ui_wait_idle(b, 3)
 for (k in 1:8) click(b, "btn_split"); ui_wait_idle(b, 2)   # grow past Go so the tree has small nodes too
@@ -232,9 +232,9 @@ for (sz in list(c(1280, 720), c(1366, 768), c(1440, 900), c(1920, 1080))) { set_
   nv <- jsj(b, STEP_JS)
   js(b, "window.scrollTo(0, 0); 1"); Sys.sleep(0.2)
   vshot(b, sprintf("v131_steps_%d", sz[1]))
-  chk("AT29", sprintf("UI %dx%d: all 10 steps visible in the step bar without page sideways scroll", sz[1], sz[2]), isTRUE(nv$vis) && nv$sw <= nv$vw + 1, sprintf("vis %s page %s/%s", nv$vis, nv$sw, nv$vw))
+  chk("AT29", sprintf("UI %dx%d: all 12 steps visible in the step bar without page sideways scroll", sz[1], sz[2]), isTRUE(nv$vis) && nv$sw <= nv$vw + 1, sprintf("vis %s page %s/%s", nv$vis, nv$sw, nv$vw))
   chk("AT34", sprintf("UI %dx%d: step tabs are large (label at least 16 px, tap target at least 64 px), each with an inline icon and a tooltip", sz[1], sz[2]),
-      isTRUE(nv$n == 10) && isTRUE(nv$minFs >= 15.5) && isTRUE(nv$minH >= 64) && isTRUE(nv$nicon == 10) && isTRUE(nv$ngloss == 10),
+      isTRUE(nv$n == 12) && isTRUE(nv$minFs >= 15.5) && isTRUE(nv$minH >= 64) && isTRUE(nv$nicon == 12) && isTRUE(nv$ngloss == 12),
       sprintf("font %.1f px; height %.0f; icons %s; gloss %s; %s", nv$minFs, nv$minH, nv$nicon, nv$ngloss, nv$icons)) }
 # A later Go on the R Code path rebuilds the default tree; grow it again so Fit can be checked on a wide tree.
 grow_tree <- function(sess, min_nodes = 13L) {
@@ -281,6 +281,7 @@ ensure_fit_off <- function(sess) {
     js(sess, "document.getElementById('btn_fit_tree').click(); 1"); Sys.sleep(0.4)
   }
 }
+HINT_JS <- "JSON.stringify((function(){ var h = document.getElementById('tree-pan-hint'); if (!h) return {exists: false, visible: false, text: ''}; var r = h.getBoundingClientRect(); return {exists: true, visible: !h.hasAttribute('hidden') && r.height > 4 && getComputedStyle(h).display !== 'none', text: h.textContent}; })())"
 # 7-node tree, default Fit (auto / off): 1920 -> 1024 must auto-refit or stay reachable; Fit press must use the current box (no 0.38 over-shrink)
 tab(b, "tree"); ui_wait_idle(b, 1)
 click(b, "btn_reset"); ui_wait_idle(b, 1)
@@ -304,6 +305,9 @@ vshot(b, "v132_fit_1920to1024_7node_fitpress")
 chk("AT29", "UI: after a 1920 to 1024 resize, pressing Fit on a 7-node tree uses the current box and does not over-shrink to 0.38",
     isTRUE(f7b$n >= 5) && isTRUE(f7b$k >= 0.55) && isTRUE(f7b$k < 0.99) && (isTRUE(f7b$nout == 0) && isTRUE(f7b$fill >= 0.85) || isTRUE(f7b$reachable)),
     sprintf("7-node Fit press: scale %.3f; fill %.3f; %s of %s outside", f7b$k, f7b$fill, f7b$nout, f7b$n))
+h7 <- jsj(b, HINT_JS)
+chk("AT29", "UI 1024: a 7-node tree fits whole (HARD check: no node outside the box, tree no wider than the box) at the scale it is fitted to, and shows no scroll cue", isTRUE(f7b$n >= 5) && isTRUE(f7b$n <= 9) && isTRUE(f7b$nout == 0) && isTRUE(f7b$w <= f7b$haveW + 2) && isTRUE(f7b$k >= 0.6 - 1e-3) && !isTRUE(h7$visible),
+    sprintf("%s nodes; observed scale %.3f; tree %.0f px in a %.0f px box; %s outside; cue visible %s", f7b$n, f7b$k, f7b$w, f7b$haveW, f7b$nout, h7$visible))
 invisible(grow_tree(b, 13L))
 tab(b, "tree"); ui_wait_idle(b, 1)
 for (sz in list(c(1024, 768), c(1366, 768))) {
@@ -318,6 +322,9 @@ for (sz in list(c(1024, 768), c(1366, 768))) {
   chk("AT29", sprintf("UI %dx%d: Fit shows the whole tree, or keeps every node reachable at a readable scale (at least 0.6)", sz[1], sz[2]),
       isTRUE(fd$n >= 3) && isTRUE(fd$k >= 0.6 - 1e-3) && ((isTRUE(fd$nout == 0) && isTRUE(fd$w <= fd$haveW + 2)) || isTRUE(fd$reachable)) && (identical(fd$pressed, "true") || isTRUE(abs(fd$k - 1) < 1e-6)),
       sprintf("scale %.3f; %s px in %s px box; %s of %s nodes outside; reachable %s; right gap %.1f", fd$k, fd$w, fd$haveW, fd$nout, fd$n, fd$reachable, fd$rightGap))
+  hd <- jsj(b, HINT_JS); overflow <- isTRUE(fd$w > fd$haveW + 2)
+  chk("AT29", sprintf("UI %dx%d: the desktop scroll cue shows exactly when the fitted tree is still wider than its box (observed scale %.3f, tree %.0f px, box %.0f px, cue %s)", sz[1], sz[2], fd$k, fd$w, fd$haveW, hd$visible),
+      identical(isTRUE(hd$visible), overflow) && (!overflow || (grepl("scroll sideways", hd$text, fixed = TRUE) && isTRUE(fd$k <= 0.6 + 1e-3))), hd$text)
   if (identical(as.integer(sz[1]), 1024L) || identical(sz[1], 1024)) {
     fully <- isTRUE(fd$nout == 0) && isTRUE(fd$w <= fd$haveW + 2)
     chk("AT29", "UI 1024: a 13-node (or larger) tree either fits with an 8 px right margin or stays reachable at a scale of at least 0.6",
@@ -529,7 +536,7 @@ vshot(m, "v13_phone_nav")
 vshot(m, "v131_steps_phone390")
 vshot(m, "v131_steps_phone390_start")
 chk("AT34", "UI phone: the step bar keeps all 10 icons, stays inside the page (no page sideways scroll) and is a horizontally scrollable icon row when the tabs do not all fit",
-    isTRUE(pn$n == 10) && isTRUE(pn$icons == 10) && isTRUE(pn$sw <= pn$vw + 1) && isTRUE(pn$minH >= 56) && isTRUE(pn$scrollW > pn$clientW + 8),
+    isTRUE(pn$n == 12) && isTRUE(pn$icons == 12) && isTRUE(pn$sw <= pn$vw + 1) && isTRUE(pn$minH >= 56) && isTRUE(pn$scrollW > pn$clientW + 8),
     sprintf("%d icons; bar scroll %s / %s; page %s/%s; h %.0f", pn$icons, pn$scrollW, pn$clientW, pn$sw, pn$vw, pn$minH))
 chk("AT34", "UI phone: step tabs do not overlap and have a real gap between neighbours", isTRUE(!isTRUE(pn$overlap)) && isTRUE(pn$minGap >= 4), sprintf("min gap %.1f px; overlap %s", pn$minGap, pn$overlap))
 chk("AT34", "UI phone: a visible scroll affordance (chevron, edge fade or a thin scrollbar) shows that there are more steps", isTRUE(pn$afford), sprintf("hint %s fade %s", pn$hintOn, pn$fade))
@@ -698,6 +705,8 @@ yt0 <- as.numeric(js(m, "window.scrollY || window.pageYOffset || 0"))
 fire_toast(m); Sys.sleep(0.3)
 yt1 <- as.numeric(js(m, "window.scrollY || window.pageYOffset || 0"))
 vshot(m, "v132_toast_scroll_tree390")
+sb <- js(m, "getComputedStyle(document.documentElement).scrollBehavior")
+chk("AT26", "UI phone: page scrolling is instant (no smooth gliding that a toast or a test could catch mid-flight)", identical(sb, "auto"), paste("scroll-behavior:", sb))
 chk("AT26", "UI phone: on the Tree tab, a toast does not change page scroll",
     isTRUE(yt0 >= 200) && isTRUE(abs(yt1 - yt0) <= 2),
     sprintf("Tree scrollY %s -> %s (delta %s)", yt0, yt1, yt1 - yt0))
@@ -727,3 +736,4 @@ m$close()
 write_results(file.path(Sys.getenv("DTP_TEST_OUT", "test_output"), "at_v13_ui_results.csv"))
 cat(sprintf("\nv1.3 UI checks: %d pass, %d fail\n", sum(AT$res$pass), sum(!AT$res$pass)))
 stop_server()
+if (any(!AT$res$pass)) quit(status = 1)   # a failed check makes the script exit nonzero on its own (the suite also counts the CSV rows)

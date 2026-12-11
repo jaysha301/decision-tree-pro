@@ -2,7 +2,7 @@
 "AT18","single file is byte-identical to a fresh build-script run (no drift)",TRUE,""
 "AT18",".R and .txt are identical",TRUE,""
 "AT18","parses; no native pipe |> and no \(x) lambdas (parser tokens)",TRUE,""
-"AT18","uses only CRAN / recommended packages",TRUE,"shiny,rsconnect,htmltools,jsonlite,nnet,MASS,relaimpo,codetools,bslib,DT,plotly,htmlwidgets"
+"AT18","uses only CRAN / recommended packages (plus ComplexHeatmap from Bioconductor, optional and guarded)",TRUE,"BiocManager,shiny,rsconnect,htmltools,jsonlite,partykit,nnet,MASS,relaimpo,ggcorrplot,ggplot2,grid,ComplexHeatmap,qgraph,circlize,GGally,ranger,DALEX,modelStudio,htmlwidgets,nuggets,ComplexUpset,patchwork,kernelshap,shapviz,rpart,codetools,bslib,DT,plotly"
 "AT18","no R >= 4.1-only base functions (...names, gregexec, Sys.setLanguage)",TRUE,""
 "AT18","single file builds a Shiny app object",TRUE,""
 "AT18","test 1 in the single file: IBM Attrition -> classification tree",TRUE,""

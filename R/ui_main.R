@@ -18,6 +18,7 @@ asset_tags <- function() {
 # Step-bar icons are Bootstrap Icons v1.11.3 (MIT). Bundled source and the license are in www/icons/.
 # They are inlined here so the single-file build does not need that folder at run time.
 STEP_ICONS <- list(
+  "rules" = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\" fill=\"currentColor\" class=\"step-icon-svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 4.25h6M8 11.75h5\" stroke=\"currentColor\" stroke-width=\"1.2\"/><circle cx=\"3\" cy=\"4.25\" r=\"1.9\"/><circle cx=\"9\" cy=\"4.25\" r=\"1.9\"/><circle cx=\"13\" cy=\"4.25\" r=\"1.9\" fill-opacity=\".3\"/><circle cx=\"3\" cy=\"8\" r=\"1.9\" fill-opacity=\".3\"/><circle cx=\"8\" cy=\"8\" r=\"1.9\"/><circle cx=\"13\" cy=\"8\" r=\"1.9\" fill-opacity=\".3\"/><circle cx=\"3\" cy=\"11.75\" r=\"1.9\" fill-opacity=\".3\"/><circle cx=\"8\" cy=\"11.75\" r=\"1.9\"/><circle cx=\"13\" cy=\"11.75\" r=\"1.9\"/></svg>",
   "table" = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\" fill=\"currentColor\" class=\"step-icon-svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M0 2a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2zm15 2h-4v3h4zm0 4h-4v3h4zm0 4h-4v3h3a1 1 0 0 0 1-1zm-5 3v-3H6v3zm-5 0v-3H1v2a1 1 0 0 0 1 1zm-4-4h4V8H1zm0-4h4V4H1zm5-3v3h4V4zm4 4H6v3h4z\"/></svg>",
   "layout-split" = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\" fill=\"currentColor\" class=\"step-icon-svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M0 3a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2zm8.5-1v12H14a1 1 0 0 0 1-1V3a1 1 0 0 0-1-1zm-1 0H2a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h5.5z\"/></svg>",
   "diagram-3" = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\" fill=\"currentColor\" class=\"step-icon-svg\" aria-hidden=\"true\" focusable=\"false\"><path fill-rule=\"evenodd\" d=\"M6 3.5A1.5 1.5 0 0 1 7.5 2h1A1.5 1.5 0 0 1 10 3.5v1A1.5 1.5 0 0 1 8.5 6v1H14a.5.5 0 0 1 .5.5v1a.5.5 0 0 1-1 0V8h-5v.5a.5.5 0 0 1-1 0V8h-5v.5a.5.5 0 0 1-1 0v-1A.5.5 0 0 1 2 7h5.5V6A1.5 1.5 0 0 1 6 4.5zM8.5 5a.5.5 0 0 0 .5-.5v-1a.5.5 0 0 0-.5-.5h-1a.5.5 0 0 0-.5.5v1a.5.5 0 0 0 .5.5zM0 11.5A1.5 1.5 0 0 1 1.5 10h1A1.5 1.5 0 0 1 4 11.5v1A1.5 1.5 0 0 1 2.5 14h-1A1.5 1.5 0 0 1 0 12.5zm1.5-.5a.5.5 0 0 0-.5.5v1a.5.5 0 0 0 .5.5h1a.5.5 0 0 0 .5-.5v-1a.5.5 0 0 0-.5-.5zm4.5.5A1.5 1.5 0 0 1 7.5 10h1a1.5 1.5 0 0 1 1.5 1.5v1A1.5 1.5 0 0 1 8.5 14h-1A1.5 1.5 0 0 1 6 12.5zm1.5-.5a.5.5 0 0 0-.5.5v1a.5.5 0 0 0 .5.5h1a.5.5 0 0 0 .5-.5v-1a.5.5 0 0 0-.5-.5zm4.5.5a1.5 1.5 0 0 1 1.5-1.5h1a1.5 1.5 0 0 1 1.5 1.5v1a1.5 1.5 0 0 1-1.5 1.5h-1a1.5 1.5 0 0 1-1.5-1.5zm1.5-.5a.5.5 0 0 0-.5.5v1a.5.5 0 0 0 .5.5h1a.5.5 0 0 0 .5-.5v-1a.5.5 0 0 0-.5-.5z\"/></svg>",
@@ -26,6 +27,7 @@ STEP_ICONS <- list(
   "bar-chart" = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\" fill=\"currentColor\" class=\"step-icon-svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M4 11H2v3h2zm5-4H7v7h2zm5-5v12h-2V2zm-2-1a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h2a1 1 0 0 0 1-1V2a1 1 0 0 0-1-1zM6 7a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1zm-5 4a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1z\"/></svg>",
   "layers" = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\" fill=\"currentColor\" class=\"step-icon-svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M8.235 1.559a.5.5 0 0 0-.47 0l-7.5 4a.5.5 0 0 0 0 .882L3.188 8 .264 9.559a.5.5 0 0 0 0 .882l7.5 4a.5.5 0 0 0 .47 0l7.5-4a.5.5 0 0 0 0-.882L12.813 8l2.922-1.559a.5.5 0 0 0 0-.882zm3.515 7.008L14.438 10 8 13.433 1.562 10 4.25 8.567l3.515 1.874a.5.5 0 0 0 .47 0zM8 9.433 1.562 6 8 2.567 14.438 6z\"/></svg>",
   "search" = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\" fill=\"currentColor\" class=\"step-icon-svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M11.742 10.344a6.5 6.5 0 1 0-1.397 1.398h-.001q.044.06.098.115l3.85 3.85a1 1 0 0 0 1.415-1.414l-3.85-3.85a1 1 0 0 0-.115-.1zM12 6.5a5.5 5.5 0 1 1-11 0 5.5 5.5 0 0 1 11 0\"/></svg>",
+  "speedometer2" = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\" fill=\"currentColor\" class=\"step-icon-svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M8 4a.5.5 0 0 1 .5.5V6a.5.5 0 0 1-1 0V4.5A.5.5 0 0 1 8 4M3.732 5.732a.5.5 0 0 1 .707 0l.915.914a.5.5 0 1 1-.708.708l-.914-.915a.5.5 0 0 1 0-.707M2 10a.5.5 0 0 1 .5-.5h1.586a.5.5 0 0 1 0 1H2.5A.5.5 0 0 1 2 10m9.5 0a.5.5 0 0 1 .5-.5h1.5a.5.5 0 0 1 0 1H12a.5.5 0 0 1-.5-.5m.754-4.246a.39.39 0 0 0-.527-.02L7.547 9.31a.91.91 0 1 0 1.302 1.258l3.434-4.297a.39.39 0 0 0-.029-.518z\"/><path fill-rule=\"evenodd\" d=\"M0 10a8 8 0 1 1 15.547 2.661c-.442 1.253-1.845 1.602-2.932 1.25C11.309 13.488 9.475 13 8 13c-1.474 0-3.31.488-4.615.911-1.087.352-2.49.003-2.932-1.25A8 8 0 0 1 0 10m8-7a7 7 0 0 0-6.603 9.329c.203.575.923.876 1.68.63C4.397 12.533 6.358 12 8 12s3.604.532 4.923.96c.757.245 1.477-.056 1.68-.631A7 7 0 0 0 8 3\"/></svg>",
   "code-slash" = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\" fill=\"currentColor\" class=\"step-icon-svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M10.478 1.647a.5.5 0 1 0-.956-.294l-4 13a.5.5 0 0 0 .956.294zM4.854 4.146a.5.5 0 0 1 0 .708L1.707 8l3.147 3.146a.5.5 0 0 1-.708.708l-3.5-3.5a.5.5 0 0 1 0-.708l3.5-3.5a.5.5 0 0 1 .708 0m6.292 0a.5.5 0 0 0 0 .708L14.293 8l-3.147 3.146a.5.5 0 0 0 .708.708l3.5-3.5a.5.5 0 0 0 0-.708l-3.5-3.5a.5.5 0 0 0-.708 0\"/></svg>",
   "question-circle" = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\" fill=\"currentColor\" class=\"step-icon-svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14m0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16\"/><path d=\"M5.255 5.786a.237.237 0 0 0 .241.247h.825c.138 0 .248-.113.266-.25.09-.656.54-1.134 1.342-1.134.686 0 1.314.343 1.314 1.168 0 .635-.374.927-.965 1.371-.673.489-1.206 1.06-1.168 1.987l.003.217a.25.25 0 0 0 .25.246h.811a.25.25 0 0 0 .25-.25v-.105c0-.718.273-.927 1.01-1.486.609-.463 1.244-.977 1.244-2.056 0-1.511-1.276-2.241-2.673-2.241-1.267 0-2.655.59-2.75 2.286m1.557 5.763c0 .533.425.927 1.01.927.609 0 1.028-.394 1.028-.927 0-.552-.42-.94-1.029-.94-.584 0-1.009.388-1.009.94\"/></svg>"
 )
@@ -34,6 +36,11 @@ step_icon_html <- function(name) {
   if (is.null(svg)) stop("Unknown step icon: ", name)
   htmltools::HTML(svg)
 }
+# The workflow order of the tabs (AT38). Step numbers, the step bar, the phone icon bar, the progress meter and the R Code script all follow this one list.
+# "help" is a tab but not a step (no tick). app.js keeps a copy (STEPS) that tests check against this list.
+TAB_ORDER <- c("data", "eda", "partition", "tree", "report", "model", "score", "hier", "othermethods", "autodash", "rcode", "help")
+tab_no <- function(id) { i <- match(id, TAB_ORDER); if (is.na(i)) stop("Unknown tab id: ", id); i }
+
 # Step navigation title: icon, numbered label and a tick once the step is done (set by app.js).
 step_title <- function(n, label, short = label, icon, gloss_key) htmltools::tags$span(
   class = "step gtip", `data-step` = n, `data-icon` = icon, `data-gloss` = gloss_key, `data-bs-title` = gloss(gloss_key),
@@ -59,7 +66,7 @@ bulk_bar <- function() {
 }
 
 tab_data <- function() {
-  bslib::nav_panel(step_title(1, "Data", icon = "table", gloss_key = "tab_data"), value = "data",
+  bslib::nav_panel(step_title(tab_no("data"), "Data", icon = "table", gloss_key = "tab_data"), value = "data",
     bslib::layout_columns(col_widths = c(4, 8),
       htmltools::tags$div(
         gcard("Load data", "upload",
@@ -79,7 +86,7 @@ tab_data <- function() {
 }
 
 tab_partition <- function() {
-  bslib::nav_panel(step_title(2, "Partition", icon = "layout-split", gloss_key = "tab_partition"), value = "partition",
+  bslib::nav_panel(step_title(tab_no("partition"), "Partition", icon = "layout-split", gloss_key = "tab_partition"), value = "partition",
     bslib::layout_columns(col_widths = c(4, 8),
       gcard("Partition settings", "partition",
         tinput(shiny::radioButtons("part_mode", lab("Method", "partition_mode"), c("Random split" = "random", "Use a column in my file" = "column", "No partition (in-sample only)" = "off")), "partition_mode"),
@@ -106,15 +113,48 @@ tab_partition <- function() {
           DT::DTOutput("set_rows")))))
 }
 
+# Put a glossary tooltip on each choice of a radio group (the whole choice label, so the radio input itself
+# sits inside the tooltip host). keys is a named character vector: choice value -> glossary key.
+radio_choice_tips <- function(tag, keys) {
+  if (!inherits(tag, "shiny.tag")) { if (is.list(tag)) return(lapply(tag, radio_choice_tips, keys = keys)); return(tag) }
+  if (identical(tag$name, "label") && any(grepl("radio", tag$attribs$class))) {
+    inp <- Filter(function(ch) inherits(ch, "shiny.tag") && identical(ch$name, "input"), tag$children)
+    val <- if (length(inp)) inp[[1]]$attribs$value else NULL
+    if (!is.null(val) && val %in% names(keys)) return(tip(tag, keys[[val]]))
+  }
+  tag$children <- lapply(tag$children, radio_choice_tips, keys = keys); tag
+}
+
+# Prominent segmented control: one choice per tree algorithm, each with its own tooltip (AT30).
+algo_toggle_ui <- function() {
+  keys <- c(partition = "algo_partition", cart = "algo_cart", ctree = "algo_ctree", chaid = "algo_chaid", c50 = "algo_c50")
+  htmltools::tags$div(class = "algo-toggle", role = "group", `aria-label` = "Tree algorithm",
+    htmltools::tags$div(class = "algo-title", lab("Tree algorithm", "algo_toggle")),
+    radio_choice_tips(shiny::radioButtons("algorithm", NULL, selected = "partition", inline = TRUE, choiceValues = names(ALGOS),
+      choiceNames = lapply(names(ALGOS), function(a) htmltools::tags$span(class = "algo-name", ALGOS[[a]]$short))), keys))
+}
+
 tab_tree <- function() {
-  bslib::nav_panel(step_title(3, "Tree", icon = "diagram-3", gloss_key = "tab_tree"), value = "tree",
+  bslib::nav_panel(step_title(tab_no("tree"), "Tree", icon = "diagram-3", gloss_key = "tab_tree"), value = "tree",
     bslib::layout_sidebar(
       sidebar = bslib::sidebar(width = 300, open = "desktop", title = "Tree settings",
-        tinput(shiny::selectInput("criterion", lab("Split criterion", "criterion"), c("LogWorth" = "logworth")), "criterion"),
+        shiny::conditionalPanel("input.algorithm == 'partition'", tinput(shiny::selectInput("criterion", lab("Split criterion", "criterion"), c("LogWorth" = "logworth")), "criterion")),
         tinput(shiny::numericInput("min_size", lab("Minimum size split", "min_size"), 5, min = 1, step = 1), "min_size"),
-        tinput(shiny::numericInput("max_depth", lab("Maximum depth", "max_depth"), 6, min = 1, max = 15, step = 1), "max_depth"),
-        tinput(shiny::numericInput("min_logworth", lab("Minimum LogWorth", "min_logworth"), 2, min = 0, step = 0.5), "min_logworth"),
+        tinput(shiny::numericInput("max_depth", lab("Maximum depth", "max_depth"), 6, min = 1, max = 14, step = 1), "max_depth"),
+        tinput(shiny::numericInput("small_n", lab("Small-group flag: n below", "small_n_setting"), 30, min = 2, max = 1000, step = 1), "small_n_setting"),
+        shiny::conditionalPanel("input.algorithm == 'partition'", tinput(shiny::numericInput("min_logworth", lab("Minimum LogWorth", "min_logworth"), 2, min = 0, step = 0.5), "min_logworth")),
+        htmltools::tags$details(class = "algo-settings", id = "algo-settings", htmltools::tags$summary(lab("Algorithm settings", "algo_settings")),
+          shiny::conditionalPanel("input.algorithm == 'partition'", htmltools::tags$p(class = "small text-muted", "Partition uses the settings above.")),
+          shiny::conditionalPanel("input.algorithm == 'cart'", tinput(shiny::numericInput("cp", lab("Complexity parameter (cp)", "cp"), 0.01, min = 0, max = 1, step = 0.005), "cp"),
+            tinput(shiny::checkboxInput("one_se", lab("1-SE rule when Go picks the size", "one_se"), FALSE), "one_se")),
+          shiny::conditionalPanel("input.algorithm == 'ctree'", tinput(shiny::numericInput("alpha", lab("Significance level (alpha)", "alpha"), 0.05, min = 0.0001, max = 1, step = 0.01), "alpha")),
+          shiny::conditionalPanel("input.algorithm == 'chaid'",
+            tinput(shiny::numericInput("chaid_alpha_split", lab("Split level", "chaid_alpha_split"), 0.05, min = 0.0001, max = 1, step = 0.01), "chaid_alpha_split"),
+            tinput(shiny::numericInput("chaid_alpha_merge", lab("Merge level", "chaid_alpha_merge"), 0.05, min = 0.0001, max = 1, step = 0.01), "chaid_alpha_merge"),
+            tinput(shiny::numericInput("chaid_bins", lab("Bins for numbers", "chaid_bins"), 10, min = 3, max = 20, step = 1), "chaid_bins")),
+          shiny::conditionalPanel("input.algorithm == 'c50'", htmltools::tags$p(class = "small text-muted", "C5.0 uses Minimum size split as its minimum cases per branch. It needs a categorical Y."))),
         tinput(shiny::textInput("search_var", lab("Find a variable", "search"), placeholder = "e.g. age"), "search")),
+      algo_toggle_ui(),
       htmltools::tags$div(class = "action-bar",
         pbtn("btn_split", "Split", "split", split_svg()), pbtn("btn_prune", "Prune", "prune", "\u2702"),
         pbtn("btn_go", "Go", "go", "\u25b6"),
@@ -151,7 +191,7 @@ tab_tree <- function() {
 }
 
 tab_report <- function() {
-  bslib::nav_panel(step_title(4, "Model report", "Report", icon = "graph-up", gloss_key = "tab_report"), value = "report",
+  bslib::nav_panel(step_title(tab_no("report"), "Model report", "Report", icon = "graph-up", gloss_key = "tab_report"), value = "report",
     shiny::uiOutput("summary_card"),
     bslib::layout_columns(col_widths = c(6, 6),
       gcard("Fit by set (in-sample next to held-out)", "metric", DT::DTOutput("metrics_table")),
@@ -169,7 +209,7 @@ tab_report <- function() {
 }
 
 tab_score <- function() {
-  bslib::nav_panel(step_title(5, "Score", icon = "bullseye", gloss_key = "tab_score"), value = "score",
+  bslib::nav_panel(step_title(tab_no("score"), "Score", icon = "bullseye", gloss_key = "tab_score"), value = "score",
     bslib::layout_columns(col_widths = c(4, 8),
       gcard("Score a new file", "score_upload",
         tinput(shiny::fileInput("score_file", lab("Upload rows to score", "score_upload"), accept = c(".csv", ".txt"), buttonLabel = "Upload CSV"), "score_upload"),
@@ -183,7 +223,7 @@ tab_score <- function() {
 }
 
 tab_model <- function() {
-  bslib::nav_panel(step_title(6, "Tree-variables model", "Model", icon = "bar-chart", gloss_key = "tab_model"), value = "model",
+  bslib::nav_panel(step_title(tab_no("model"), "Tree-variables model", "Model", icon = "bar-chart", gloss_key = "tab_model"), value = "model",
     bslib::layout_columns(col_widths = c(3, 9),
       gcard("Model variables", "tv_vars",
         tinput(shiny::checkboxGroupInput("tv_vars", lab("Variables (default: the tree's split variables)", "tv_vars"), choices = NULL), "tv_vars"),
@@ -215,7 +255,7 @@ tab_model <- function() {
 }
 
 tab_hier <- function() {
-  bslib::nav_panel(step_title(7, "Hierarchical", "Hier", icon = "layers", gloss_key = "tab_hier"), value = "hier",
+  bslib::nav_panel(step_title(tab_no("hier"), "Hierarchical", "Hier", icon = "layers", gloss_key = "tab_hier"), value = "hier",
     htmltools::tags$div(class = "full-data-label", shiny::uiOutput("hier_n_label", inline = TRUE)),
     bslib::layout_columns(col_widths = c(4, 8),
       gcard("Blocks", "hier_blocks",
@@ -233,19 +273,42 @@ tab_hier <- function() {
       DT::DTOutput("hier_coef_table"), shiny::uiOutput("hier_coef_note")))
 }
 
+# Segmented control for the Explore correlation views (AT35): one tooltip per view.
+explore_toggle_ui <- function() {
+  keys <- stats::setNames(vapply(EXPLORE_KINDS, function(k) k$key, ""), names(EXPLORE_KINDS))
+  htmltools::tags$div(class = "algo-toggle explore-toggle", role = "group", `aria-label` = "Correlation view",
+    htmltools::tags$div(class = "algo-title", lab("View", "explore_view")),
+    radio_choice_tips(shiny::radioButtons("eda_plot_kind", NULL, selected = "heatmap", inline = TRUE, choiceValues = unname(names(EXPLORE_KINDS)),
+      choiceNames = unname(lapply(EXPLORE_KINDS, function(k) htmltools::tags$span(class = "algo-name", k$short)))), keys))
+}
+
 tab_eda <- function() {
-  bslib::nav_panel(step_title(8, "Explore data", "Explore", icon = "search", gloss_key = "tab_eda"), value = "eda",
+  bslib::nav_panel(step_title(tab_no("eda"), "Explore data", "Explore", icon = "search", gloss_key = "tab_eda"), value = "eda",
     htmltools::tags$div(class = "full-data-label", shiny::uiOutput("eda_n_label", inline = TRUE)),
     bslib::layout_columns(col_widths = c(4, 8),
       gcard("Variables and filter", "eda_vars",
         tinput(shiny::selectizeInput("eda_vars", lab("Variables", "eda_vars"), choices = NULL, multiple = TRUE, width = "100%"), "eda_vars"),
         tinput(shiny::selectInput("eda_filter_var", lab("Filter rows by", "eda_filter"), choices = c("(no filter)" = ""), width = "100%"), "eda_filter"),
         shiny::uiOutput("eda_filter_ui")),
-      gcard("Correlation heatmap", "corr_heatmap",
+      gcard("Correlation views", "corr_heatmap",
+        explore_toggle_ui(),
         htmltools::tags$div(class = "inline-ctrls",
-          tinput(shiny::radioButtons("eda_cor_method", lab("Method", "cor_method"), c("Pearson" = "pearson", "Spearman" = "spearman"), inline = TRUE), "cor_method"),
-          tinput(shiny::radioButtons("eda_cor_order", lab("Order", "cor_order"), c("Sorted" = "sorted", "Clustered" = "clustered"), inline = TRUE), "cor_order")),
-        plotly::plotlyOutput("eda_cor_plot", height = "380px"))),
+          shiny::conditionalPanel("input.eda_plot_kind != 'ggpairs'", tinput(shiny::radioButtons("eda_cor_method", lab("Method", "cor_method"), c("Pearson" = "pearson", "Spearman" = "spearman"), inline = TRUE), "cor_method")),
+          shiny::conditionalPanel("input.eda_plot_kind == 'heatmap' || input.eda_plot_kind == 'ggcorrplot'", tinput(shiny::radioButtons("eda_cor_order", lab("Order", "cor_order"), c("Sorted" = "sorted", "Clustered" = "clustered"), inline = TRUE), "cor_order")),
+          shiny::conditionalPanel("input.eda_plot_kind == 'ggcorrplot'",
+            tinput(shiny::radioButtons("eda_gg_shape", lab("Cell shape", "explore_shape"), c("Square" = "square", "Circle" = "circle"), inline = TRUE), "explore_shape"),
+            tinput(shiny::radioButtons("eda_gg_type", lab("Show", "explore_type"), c("Lower triangle" = "lower", "Full grid" = "full"), inline = TRUE), "explore_type"),
+            tinput(shiny::checkboxInput("eda_gg_coef", lab("Show numbers", "explore_coef"), FALSE), "explore_coef"),
+            tinput(shiny::checkboxInput("eda_gg_sig", lab("Cross out chance pairs", "explore_sig"), FALSE), "explore_sig")),
+          shiny::conditionalPanel("input.eda_plot_kind == 'qgraph' || input.eda_plot_kind == 'circlize'",
+            tinput(shiny::sliderInput("eda_thr", lab("Show links from r of", "explore_threshold"), min = 0.1, max = 0.9, value = 0.3, step = 0.05, width = "240px"), "explore_threshold")),
+          shiny::conditionalPanel("input.eda_plot_kind == 'qgraph'", tinput(shiny::radioButtons("eda_qg_layout", lab("Layout", "explore_layout"), c("Spring" = "spring", "Circle" = "circle"), inline = TRUE), "explore_layout"))),
+        shiny::conditionalPanel("input.eda_plot_kind == 'heatmap'", plotly::plotlyOutput("eda_cor_plot", height = "380px")),
+        shiny::conditionalPanel("input.eda_plot_kind != 'heatmap'",
+          shiny::uiOutput("eda_static_title"),
+          shiny::plotOutput("eda_static_plot", height = "auto"),
+          shiny::uiOutput("eda_static_note"),
+          tip(shiny::downloadButton("dl_eda_png", "Download PNG", class = "btn-outline-primary btn-sm"), "explore_png")))),
     bslib::layout_columns(col_widths = c(6, 6),
       gcard("Distribution", "distribution",
         htmltools::tags$div(class = "inline-ctrls",
@@ -263,8 +326,90 @@ tab_eda <- function() {
       gcard("Cramer's V (category pairs)", "cramers_v", DT::DTOutput("eda_cramers_table"))))
 }
 
+tab_othermethods <- function() {
+  bslib::nav_panel(step_title(tab_no("othermethods"), "Other methods", "Methods", icon = "rules", gloss_key = "tab_othermethods"), value = "othermethods",
+    htmltools::tags$div(class = "full-data-label", shiny::uiOutput("om_n_label", inline = TRUE)),
+    htmltools::tags$p(class = "note not-causal", id = "om_not_causal", "Model-based patterns, not causes: these methods show where the data and the model differ, not what would change the outcome."),
+    gcard("Rule mining: groups that stand out", "om_rules",
+      htmltools::tags$div(class = "ad-grid",
+        htmltools::tags$div(class = "ad-col", shiny::uiOutput("om_focus_ui"),
+          tinput(shiny::numericInput("om_min_n", lab("Minimum group size (rows)", "om_min_n"), 30, min = 5, step = 5, width = "100%"), "om_min_n")),
+        htmltools::tags$div(class = "ad-col",
+          tinput(shiny::radioButtons("om_max_len", lab("Conditions per group (at most)", "om_max_len"), c("1" = 1, "2" = 2, "3" = 3), selected = 2, inline = TRUE), "om_max_len"),
+          tinput(shiny::selectInput("om_sort", lab("Sort groups by", "om_sort"), c("Highest lift / difference" = "lift_high", "Lowest lift / difference" = "lift_low", "Largest n" = "n", "Smallest adjusted p" = "p"), width = "100%"), "om_sort"),
+          tinput(shiny::numericInput("om_top", lab("Groups in the chart", "om_top"), 8, min = 3, max = 15, step = 1, width = "100%"), "om_top")),
+        htmltools::tags$div(class = "ad-col ad-go", pbtn("om_run", "Find groups", "om_run", "\u25b6"), shiny::uiOutput("om_status"))),
+      shiny::uiOutput("om_head"),
+      htmltools::tags$div(class = "om-anatomy", `data-gloss` = "om_anatomy", shiny::plotOutput("om_anatomy", height = "auto")),
+      htmltools::tags$div(class = "ad-actions",
+        tip(shiny::downloadButton("dl_om_png", "Download PNG", class = "btn-outline-primary btn-sm"), "om_png"),
+        tip(shiny::downloadButton("dl_om_csv", "Download table (CSV)", class = "btn-outline-primary btn-sm"), "om_csv"))),
+    gcard("How the groups overlap", "om_upset", shiny::plotOutput("om_upset", height = "auto")),
+    gcard("All groups (sortable)", "om_table", DT::DTOutput("om_table"), shiny::uiOutput("om_detail")),
+    gcard("SIRUS-style rules (in-app): stable rules from a random forest", "om_sirus",
+      htmltools::tags$div(class = "ad-grid",
+        htmltools::tags$div(class = "ad-col ad-trio",
+          tinput(shiny::numericInput("om_si_trees", lab("Trees", "om_si_trees"), 300, min = 100, max = 1000, step = 100, width = "100%"), "om_si_trees"),
+          tinput(shiny::selectInput("om_si_p0", lab("Stability", "om_si_p0"), c("2%" = 0.02, "4%" = 0.04, "8%" = 0.08), selected = 0.04, width = "100%"), "om_si_p0"),
+          tinput(shiny::numericInput("om_si_seed", lab("Seed", "om_si_seed"), 1, min = 1, step = 1, width = "100%"), "om_si_seed")),
+        htmltools::tags$div(class = "ad-col ad-go", pbtn("om_si_run", "Find stable rules", "om_si_run", "\u25b6"))),
+      shiny::uiOutput("om_si_head"), DT::DTOutput("om_si_table")),
+    gcard("Rules against a single tree (cross-validated)", "om_cmp",
+      htmltools::tags$p(class = "note", "Is a short rule list as good as a tree? Both are refitted inside every fold on the Training rows and scored on the rows they did not see. Uses the Trees, Stability and Seed settings above."),
+      htmltools::tags$div(class = "ad-actions", pbtn("om_cmp_run", "Compare with cross-validation", "om_cmp_run", "\u25b6")),
+      shiny::uiOutput("om_cmp_head"), DT::DTOutput("om_cmp_table")),
+    gcard("Where the model fails: error slicing", "om_errors",
+      htmltools::tags$div(class = "ad-grid",
+        htmltools::tags$div(class = "ad-col ad-trio",
+          tinput(shiny::selectInput("om_er_folds", lab("Folds", "om_er_folds"), c("3" = 3, "5" = 5, "10" = 10), selected = 5, width = "100%"), "om_er_folds"),
+          tinput(shiny::numericInput("om_er_trees", lab("Trees", "om_er_trees"), 200, min = 50, max = 1000, step = 50, width = "100%"), "om_er_trees"),
+          tinput(shiny::numericInput("om_er_seed", lab("Seed", "om_er_seed"), 1, min = 1, step = 1, width = "100%"), "om_er_seed")),
+        htmltools::tags$div(class = "ad-col", shiny::uiOutput("om_er_thr_ui")),
+        htmltools::tags$div(class = "ad-col ad-go", pbtn("om_er_run", "Find model errors", "om_er_run", "\u25b6"))),
+      shiny::uiOutput("om_er_head"),
+      htmltools::tags$div(class = "om-exc", `data-gloss` = "om_exc", shiny::plotOutput("om_exc", height = "auto")),
+      shiny::uiOutput("om_er_rows_head"), DT::DTOutput("om_er_rows"),
+      shiny::uiOutput("om_er_groups_head"), DT::DTOutput("om_er_groups"),
+      htmltools::tags$div(class = "ad-actions", tip(shiny::downloadButton("dl_om_er_csv", "Download rows with predictions (CSV)", class = "btn-outline-primary btn-sm"), "om_er_csv"))),
+    gcard("What drives the model: SHAP and permutation importance", "om_explain",
+      htmltools::tags$p(class = "note", "Uses the rows and settings of the error slicing above. SHAP values are computed for a random sample of at most 100 rows to keep it quick."),
+      htmltools::tags$div(class = "ad-actions", pbtn("om_ex_run", "Explain the model", "om_ex_run", "\u25b6")),
+      shiny::uiOutput("om_ex_head"),
+      htmltools::tags$div(`data-gloss` = "om_dalex", shiny::plotOutput("om_dalex", height = "auto")),
+      htmltools::tags$div(`data-gloss` = "om_shap", shiny::plotOutput("om_shap", height = "auto"))))
+}
+
+tab_autodash <- function() {
+  bslib::nav_panel(step_title(tab_no("autodash"), "Auto dashboard", "Dashboard", icon = "speedometer2", gloss_key = "tab_autodash"), value = "autodash",
+    htmltools::tags$div(class = "full-data-label", shiny::uiOutput("ad_n_label", inline = TRUE)),
+    htmltools::tags$p(class = "note not-causal", id = "ad_not_causal", "Model-based patterns, not causes: the dashboard shows what the forest uses to predict, not what would change the outcome."),
+    gcard("Model and observations", "ad_settings",
+      htmltools::tags$p(class = "note", "A random forest (ranger) is fitted on a sample of the Training rows, then explained with modelStudio. Test rows are never used."),
+      htmltools::tags$div(class = "ad-grid",
+        htmltools::tags$div(class = "ad-col",
+          shiny::uiOutput("ad_class_ui"),
+          tinput(shiny::radioButtons("ad_mode", lab("Explain", "ad_mode"), c("Rows I pick" = "rows", "Rows from a tree node" = "node"), inline = TRUE), "ad_mode"),
+          shiny::conditionalPanel("input.ad_mode != 'node'",
+            tinput(shiny::selectizeInput("ad_rows", lab("Training rows to explain", "ad_rows"), choices = NULL, multiple = TRUE, width = "100%", options = list(maxItems = AD_OBS_MAX, placeholder = "Search a row number")), "ad_rows")),
+          shiny::conditionalPanel("input.ad_mode == 'node'",
+            tinput(shiny::selectInput("ad_node", lab("Tree node", "ad_node"), choices = NULL, width = "100%"), "ad_node"),
+            shiny::uiOutput("ad_node_note")),
+          tinput(shiny::numericInput("ad_obs_n", lab(sprintf("How many rows to explain (at most %d)", AD_OBS_MAX), "ad_obs_n"), AD_OBS_DEFAULT, min = 1, max = AD_OBS_MAX, step = 1, width = "100%"), "ad_obs_n")),
+        htmltools::tags$div(class = "ad-col",
+          htmltools::tags$div(class = "ad-trio",
+            tinput(shiny::selectInput("ad_cap", lab("Row sample cap", "ad_cap"), choices = stats::setNames(AD_CAPS, format(AD_CAPS, big.mark = ",")), selected = AD_CAP_DEFAULT, width = "100%"), "ad_cap"),
+            tinput(shiny::numericInput("ad_trees", lab("Trees", "ad_trees"), 200, min = 50, max = 500, step = 50, width = "100%"), "ad_trees"),
+            tinput(shiny::numericInput("ad_seed", lab("Seed", "ad_seed"), 1, min = 1, step = 1, width = "100%"), "ad_seed")),
+          tinput(shiny::radioButtons("ad_detail", lab("Detail", "ad_detail"), stats::setNames(names(AD_DETAIL), vapply(AD_DETAIL, function(z) z$label, "")), selected = "standard"), "ad_detail"),
+          tinput(shiny::numericInput("ad_features", lab("Columns shown per plot", "ad_features"), 8, min = 3, max = 15, step = 1, width = "100%"), "ad_features")),
+        htmltools::tags$div(class = "ad-col ad-go",
+          pbtn("ad_generate", "Generate dashboard", "ad_generate", "\u25b6"),
+          shiny::uiOutput("ad_status")))),
+    gcard("Dashboard", "ad_dashboard", shiny::uiOutput("ad_frame")))
+}
+
 tab_rcode <- function() {
-  bslib::nav_panel(step_title(9, "R Code", "Code", icon = "code-slash", gloss_key = "tab_rcode"), value = "rcode",
+  bslib::nav_panel(step_title(tab_no("rcode"), "R Code", "Code", icon = "code-slash", gloss_key = "tab_rcode"), value = "rcode",
     htmltools::tags$div(class = "rc-head card gcard", `data-gloss` = "rcode_tab",
       htmltools::tags$div(class = "card-body rc-head-body",
         htmltools::tags$div(class = "rc-title", htmltools::tags$h3("Reproducible R script ", info("rcode_tab")),
@@ -279,23 +424,26 @@ tab_rcode <- function() {
 }
 
 tab_help <- function() {
-  bslib::nav_panel(step_title(10, "Help", icon = "question-circle", gloss_key = "tab_help"), value = "help",
+  bslib::nav_panel(step_title(tab_no("help"), "Help", icon = "question-circle", gloss_key = "tab_help"), value = "help",
     htmltools::tags$div(class = "help-wrap",
       htmltools::tags$h3("Decision Tree Pro ", htmltools::tags$small(paste0("v", APP_VERSION))),
       htmltools::tags$p("Grow JMP-style classification and regression trees on any CSV, check them honestly on held-out rows, score new files, and see the tree's variables in a regression with relative weights and a prediction profiler."),
       htmltools::tags$h4("How to use each tab"),
       htmltools::tags$ol(
         htmltools::tags$li(htmltools::tags$b("Data: "), "upload a CSV or load a sample, choose Y, and check each column's modeling type. Your type choice decides the tree: Continuous Y gives a regression tree, any other type a classification tree. Tick rows (shift-click for a range) to set the role or type of many columns at once, with Undo; an Ordinal column has a Set order button in its row (drag the levels or use the arrows)."),
+        htmltools::tags$li(htmltools::tags$b("Explore data: "), "correlations, distributions, pairwise views and missing values on the full data, with an optional filter."),
         htmltools::tags$li(htmltools::tags$b("Partition: "), "by default 70% Training and 30% Test, stratified, seed 1. Add a Validation set if you want Go to use it."),
         htmltools::tags$li(htmltools::tags$b("Tree: "), "Split, Prune and Go. Right-click a node (long-press on a phone) for its menu: candidate splits from most to least significant (click any to split on it), a custom split with a live preview, Prune below, Lock and node details. Go keeps your manual splits (tagged manual) fixed and grows below them. Pick a Focus class to highlight it in every node; drag nodes to rearrange the picture (Reset layout restores it); branch widths show n. The Node panel button opens the selected node details and candidate table (a bottom sheet on a phone). Each node shows n for Training and, in grey, the other sets."),
         htmltools::tags$li(htmltools::tags$b("Model report: "), "every metric for Training next to Validation/Test, with n."),
-        htmltools::tags$li(htmltools::tags$b("Score: "), "upload new rows and download predictions."),
         htmltools::tags$li(htmltools::tags$b("Tree-variables model: "), "a regression on the tree's variables, the relative weights and the prediction profiler."),
+        htmltools::tags$li(htmltools::tags$b("Score: "), "upload new rows and download predictions."),
         htmltools::tags$li(htmltools::tags$b("Hierarchical regression: "), "enter variables in blocks (Block 1 starts with the tree's variables; add as many blocks as you need) and see how much each block adds, on the full data."),
-        htmltools::tags$li(htmltools::tags$b("Explore data: "), "correlations, distributions, pairwise views and missing values on the full data, with an optional filter."),
+        htmltools::tags$li(htmltools::tags$b("Other methods: "), "groups that stand out from the baseline (rule mining), short stable rules from a random forest, where the model fails, what drives it, and how those rules compare with a single tree. Groups can overlap; small groups are flagged and never highlighted."),
+        htmltools::tags$li(htmltools::tags$b("Auto dashboard: "), "builds an interactive dashboard that explains a random forest on your data (which columns matter, why single rows are predicted as they are, how the model performs). Download it as one HTML file."),
         htmltools::tags$li(htmltools::tags$b("R Code: "), "a live R script of every step you took, with Copy, Download .R and Download .Rmd. Running it on the same file reproduces the same tree, node counts and statistics.")),
       htmltools::tags$h4("Method notes"),
       htmltools::tags$ul(
+        htmltools::tags$li("Tree algorithms (Tree tab): Partition (the default) ranks variables by LogWorth and splits in two. CART ranks by Gini improvement (or squared error for a numeric Y), splits in two and prunes by the complexity parameter cp, like rpart. Conditional inference ranks by a test p-value adjusted across variables (Bonferroni) and stops at alpha, like partykit::ctree. CHAID merges similar categories, bins numbers into ordered groups, splits into several branches and ranks by a Bonferroni-adjusted chi-square (F for a numeric Y) p-value; it is built into this app because the CHAID package is not on CRAN. C5.0 splits a category into one branch per level and ranks by gain ratio (information gain divided by the split information); it needs a categorical Y. Missing X goes to the larger branch in CHAID and C5.0. Each algorithm keeps its own tree when you switch."),
         htmltools::tags$li("LogWorth = -log10(m x p), where p is the F-test (regression) or chi-square G^2 test (classification) p-value of the split and m is the number of cuts or level groupings possible for that variable at that node. For a category variable with L levels m = 2^(L-1) - 1, also above 12 levels where only the L-1 cuts of the outcome-ordered levels are scored, so noise in many-level columns is not reported as significant. This is JMP-like, not identical to JMP."),
         htmltools::tags$li("Missing predictor values go to the child that gives the better split, shown as (or missing, n = k). Unseen categories when scoring go down the larger branch and are flagged."),
         htmltools::tags$li("Go grows the tree on Training, then picks the number of splits with the best Validation R-square, or the best mean 5-fold cross-validated R-square on Training when there is no Validation set. The Test set is never used to choose anything."),
@@ -331,8 +479,8 @@ app_ui <- function() {
     id = "tabs", theme = app_theme(), fillable = FALSE, lang = "en", window_title = "Decision Tree Pro",
     header = htmltools::tagList(plotly_static_deps(), htmltools::tags$head(htmltools::tags$meta(name = "viewport", content = "width=device-width, initial-scale=1"), glossary_script(), asset_tags()),
                                 htmltools::tags$div(class = "badge-row", shiny::uiOutput("type_badge", inline = TRUE), htmltools::tags$div(class = "step-progress gtip", id = "step-progress", tabindex = "0", `data-gloss` = "step_nav", `data-bs-title` = gloss("step_nav"),
-                                  htmltools::tags$span(class = "sp-text", "0 of 9 steps done"), htmltools::tags$span(class = "sp-track", htmltools::tags$span(class = "sp-fill")))))),
-    nav_opts, list(tab_data(), tab_partition(), tab_tree(), tab_report(), tab_score(), tab_model(), tab_hier(), tab_eda(), tab_rcode(), tab_help())))
+                                  htmltools::tags$span(class = "sp-text", paste0("0 of ", length(TAB_ORDER) - 1L, " steps done")), htmltools::tags$span(class = "sp-track", htmltools::tags$span(class = "sp-fill")))))),
+    nav_opts, unname(lapply(TAB_ORDER, function(id) switch(id, data = tab_data(), eda = tab_eda(), partition = tab_partition(), tree = tab_tree(), report = tab_report(), model = tab_model(), score = tab_score(), hier = tab_hier(), othermethods = tab_othermethods(), autodash = tab_autodash(), rcode = tab_rcode(), help = tab_help())))))
 }
 
 # Load plotly's scripts once at startup. Its typedarray polyfill throws in modern

@@ -1,13 +1,13 @@
 # Decision Tree Pro: small UI helpers (cards, badges, n labels).
 
-APP_VERSION <- "1.3.2"
+APP_VERSION <- "1.4.0"
 
 fmt_n <- function(n) format(n, big.mark = ",", trim = TRUE)
 
-n_badge <- function(n) {
+n_badge <- function(n, cut = 30L) {
   if (is.null(n) || is.na(n)) return(NULL)
   htmltools::tagList(htmltools::tags$span(class = "nlab gtip", `data-gloss` = "n", `data-bs-title` = gloss("n"), tabindex = "0", paste0("n = ", fmt_n(n))),
-    if (n < 30) htmltools::tags$span(class = "badge-small gtip", `data-gloss` = "small_n", `data-bs-title` = gloss("small_n"), tabindex = "0", "n<30"))
+    if (n < cut) htmltools::tags$span(class = "badge-small gtip", `data-gloss` = "small_n", `data-bs-title` = gloss("small_n"), tabindex = "0", paste0("n<", cut)))
 }
 
 # A card holding a chart or table, with a title and an (i) glossary icon.

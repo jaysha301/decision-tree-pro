@@ -109,7 +109,7 @@ testServer(app_server, {
   pd <- utils::getParseData(parse(text = txt, keep.source = TRUE))
   chk("AT27", "script parses and uses no R 4.1+ syntax (no |> or \\(x)), so it runs on R 4.0", !any(pd$token %in% c("PIPE", "PIPEBIND", "'\\\\'")))
   pk <- setdiff(unique(gsub("::.*", "", unlist(regmatches(L, gregexpr("[A-Za-z][A-Za-z0-9.]+::[A-Za-z._]+", L))))), c("base", "stats", "utils", "graphics", "grDevices", "methods", "tools"))
-  chk("AT27", "script uses CRAN / recommended packages only, and no Shiny", all(pk %in% c("relaimpo", "nnet", "MASS", "magrittr", "jsonlite")) && !any(grepl("shiny::|htmltools::", L)), paste(pk, collapse = ","))
+  chk("AT27", "script uses CRAN / recommended packages only (ComplexHeatmap, optional and from Bioconductor, is the one exception), and no Shiny", all(pk %in% c("relaimpo", "nnet", "MASS", "magrittr", "jsonlite", "partykit", "rpart", "C50", "ggplot2", "ggcorrplot", "qgraph", "circlize", "GGally", "ComplexHeatmap", "BiocManager", "grid", "modelStudio", "DALEX", "ranger", "htmltools", "htmlwidgets", "ComplexUpset", "patchwork", "nuggets", "kernelshap", "shapviz")) && !any(grepl("shiny::", L)) && !any(grepl("htmltools::", L[!grepl("^\\s*(page|tmp|f|h|rd|js|cs) <-|htmltools::tags|htmltools::save_html|htmltools::as.tags|htmltools::tagList|htmltools::HTML|prependContent", L)])), paste(pk, collapse = ","))
   need <- c(load = "df <- clean_columns(read_data_file(DATA_FILE))", type = "spec <- spec_set_type(spec, \"StockOptionLevel\", \"Ordinal\"", bulk = "spec <- spec_bulk(spec, c(\"JobLevel\", \"Education\", \"Attrition\", \"EmployeeCount\"), \"type\", \"Nominal\"",
             undo = "spec <- spec_restore(spec, assigned = list(", role_bulk = "\"role\", \"Ignore\"", order = "levels_map[[\"Education\"]] <- c(\"2\", \"1\", \"3\", \"4\", \"5\")", reset = "levels_map[[\"Education\"]] <- NULL",
             exclusions = "spec_check(spec, assigned = c(", partition = "part <- make_partition(prep$data[[prep$y]], prep$tree_type, train = 1 - 30 / 100 - 0 / 100, valid = 0 / 100, test = 30 / 100, seed = 1, stratify = TRUE)",
@@ -121,8 +121,9 @@ testServer(app_server, {
   miss <- names(need)[!vapply(need, function(n) any(grepl(n, L, fixed = TRUE)), logical(1))]
   chk("AT27", "script records every action type: load, types, bulk + undo, ordinal orders, exclusions, partition and seed, Go, manual / custom / auto splits, prunes, locks, settings, report, model, scoring, hierarchical blocks, EDA (and its plots)", !length(miss), if (length(miss)) paste("missing:", paste(miss, collapse = ", ")) else paste(length(need), "action types"))
   st_i <- grep("^# Step [0-9]+\\. ", L)
-  chk("AT27", "script is commented by step, in order (load, columns, outcome, partition, tree, report, model, scoring, hierarchical, EDA)", length(st_i) >= 10 && all(diff(st_i) > 0) &&
+  chk("AT27", "script is commented by step, in order (load, columns, outcome, Explore data, partition, tree, report, model, scoring, hierarchical)", length(st_i) >= 10 && all(diff(st_i) > 0) &&
       identical(sub("^# Step ([0-9]+)\\..*", "\\1", L[st_i]), as.character(seq_along(st_i))), paste(sub("^# Step [0-9]+\\. ", "", L[st_i]), collapse = " | "))
+  chk("AT38", "R Code: the steps follow the tab order (Explore data comes right after the outcome and before Partition; hierarchical after scoring)", rc_order_ok(L) && identical(rc_step_tabs(L), c("data", "data", "data", "eda", "partition", "tree", "report", "model", "score", "hier", "rcode")), paste(rc_step_tabs(L), collapse = ">"))
   chk("AT27", "manual splits are written as explicit rules (cut point or level list) with the rule in words", all(grepl("cut = |left = ", grep("dtp_split\\(", L, value = TRUE))) && any(grepl("# left: MonthlyIncome < 3,000; right: MonthlyIncome >= 3,000", L, fixed = TRUE)))
   dl <- output$dl_session_r
   chk("AT27", "Download .R returns the same script as the R Code tab", file.exists(dl) && identical(readLines(dl), L))
@@ -178,10 +179,17 @@ chk("AT29", "one accent colour: primary is the navy #1F3A5F", toupper(vars[["pri
 css <- readLines("www/app.css")
 chk("AT29", "design layer respects reduced motion and has no dark colour scheme", any(grepl("prefers-reduced-motion: reduce", css)) && !any(grepl("prefers-color-scheme: dark", css)))
 ui <- as.character(app_ui())
-chk("AT29", "step navigation: ten numbered steps (Data ... R Code, Help) and a progress meter", length(gregexpr('class="step-num"', ui)[[1]]) == 10 && grepl('id="step-progress"', ui, fixed = TRUE) &&
-    all(vapply(c("data", "partition", "tree", "report", "score", "model", "hier", "eda", "rcode", "help"), function(v) grepl(sprintf('data-value="%s"', v), ui, fixed = TRUE), logical(1))))
+{ dv <- regmatches(ui, gregexpr('<a [^>]*data-value="[a-z]+"', ui))[[1]]; dv <- sub('.*data-value="([a-z]+)".*', "\\1", dv)
+  nums <- as.integer(sub('.*class="step-num"[^>]*>([0-9]+)<.*', "\\1", regmatches(ui, gregexpr('class="step-num"[^>]*>[0-9]+<', ui))[[1]]))
+  js_steps <- regmatches(paste(readLines("www/app.js"), collapse = "\n"), regexpr('var STEPS = \\[[^]]*\\]', paste(readLines("www/app.js"), collapse = "\n")))
+  js_steps <- strsplit(gsub('[^a-z,]', "", sub('.*= ', "", js_steps)), ",")[[1]]
+  chk("AT38", "tab order: TAB_ORDER, the rendered nav links and the step numbers all follow the workflow order (Data, Explore, Partition, Tree, Report, Model, Score, Hierarchical, Other methods, Auto dashboard, R Code, Help)", identical(TAB_ORDER, TAB_ORDER_EXPECTED) && identical(dv, TAB_ORDER_EXPECTED) && identical(nums, 1:12), paste(dv, collapse = ">"))
+  chk("AT38", "tab order: the step list in app.js (progress ticks and meter) is the same order, without Help", identical(js_steps, setdiff(TAB_ORDER_EXPECTED, "help")), paste(js_steps, collapse = ">"))
+  chk("AT38", "tab order: the progress meter starts at 0 of 11 steps, matching the 11 steps in app.js", grepl("0 of 11 steps done", ui, fixed = TRUE)) }
+chk("AT29", "step navigation: twelve numbered steps (Data ... Other methods, Auto dashboard, R Code, Help) and a progress meter", length(gregexpr('class="step-num"', ui)[[1]]) == 12 && grepl('id="step-progress"', ui, fixed = TRUE) &&
+    all(vapply(c("data", "partition", "tree", "report", "score", "model", "hier", "eda", "autodash", "rcode", "help"), function(v) grepl(sprintf('data-value="%s"', v), ui, fixed = TRUE), logical(1))))
   want_icons <- c(data = "table", partition = "layout-split", tree = "diagram-3", report = "graph-up", score = "bullseye",
-                  model = "bar-chart", hier = "layers", eda = "search", rcode = "code-slash", help = "question-circle")
+                  model = "bar-chart", hier = "layers", eda = "search", othermethods = "rules", autodash = "speedometer2", rcode = "code-slash", help = "question-circle")
   ic <- vapply(names(want_icons), function(v) {
     loc <- regexpr(sprintf("data-value=\"%s\"", v), ui, fixed = TRUE)
     if (loc[1] < 0) return("")
@@ -190,13 +198,14 @@ chk("AT29", "step navigation: ten numbered steps (Data ... R Code, Help) and a p
     if (m2[1] < 0) return("")
     gsub("data-icon=\"|\"", "", regmatches(chunk, m2))
   }, "")
-  chk("AT34", "each of the ten steps has its matched local icon (table, split, hierarchy, chart, target, bars, layers, magnifier, brackets, question mark)",
+  chk("AT34", "each of the twelve steps has its matched local icon (table, split, hierarchy, chart, target, bars, layers, magnifier, rule dots, speedometer, brackets, question mark)",
       identical(unname(ic), unname(want_icons)), paste(names(want_icons), ic, sep = "=", collapse = ", "))
   chk("AT34", "step icons are inline SVG from the bundled set (no external icon font or CDN)", isTRUE(grepl("step-icon-svg", ui, fixed = TRUE)) && !isTRUE(grepl("fonts.googleapis|cdnjs|font-awesome|bootstrap-icons.min", ui, ignore.case = TRUE)))
 keys <- unique(unlist(regmatches(ui, gregexpr('data-gloss="[a-z_0-9]+"', ui)))); keys <- gsub('data-gloss="|"', "", keys)
 chk("AT29", "every tooltip key on the page exists in the shared glossary (new v1.3 controls included)", all(keys %in% GLOSSARY$key), paste(setdiff(keys, GLOSSARY$key), collapse = ","))
 chk("AT28", "the separate, disconnected Ordinal level order panel is gone (the order lives in the Column roles row)", !grepl('id="order_col"', ui, fixed = TRUE))
-chk("AT29", "version is 1.3.2", identical(APP_VERSION, "1.3.2"))
+chk("AT29", "version is 1.4.0", identical(APP_VERSION, "1.4.0"))
 
 write_results(file.path(OUT, "at_v13_server_results.csv"))
 cat(sprintf("\nv1.3 server checks: %d pass, %d fail\n", sum(AT$res$pass), sum(!AT$res$pass)))
+if (any(!AT$res$pass)) quit(status = 1)   # a failed check makes the script exit nonzero on its own (the suite also counts the CSV rows)

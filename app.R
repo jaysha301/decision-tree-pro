@@ -2,8 +2,8 @@
 # Run with shiny::runApp(). Packages: see install.R.
 library(shiny)
 library(magrittr)
-for (f in c("glossary.R", "data_prep.R", "partition_sets.R", "engine.R", "metrics.R", "dominance.R",
-            "regression_lmg.R", "hier.R", "eda.R", "profiler.R", "export.R", "samples.R", "rcode.R", "ui_helpers.R", "ui_main.R", "server.R", "server_hier_eda.R")) {
+for (f in c("glossary.R", "data_prep.R", "partition_sets.R", "engine.R", "algos.R", "metrics.R", "dominance.R",
+            "regression_lmg.R", "hier.R", "eda.R", "explore_plots.R", "autodash.R", "othermethods.R", "profiler.R", "export.R", "samples.R", "rcode.R", "ui_helpers.R", "ui_main.R", "server.R", "server_hier_eda.R", "server_autodash.R", "server_othermethods.R")) {
   source(file.path("R", f), local = TRUE)
 }
 options(shiny.maxRequestSize = 50 * 1024^2)

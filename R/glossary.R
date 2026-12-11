@@ -35,7 +35,7 @@ apply_partition|Apply partition|Partition|Re-draw the sets with these settings. 
 kfold|K-fold cross-validation|Partition|Without a Validation set, Go splits the Training rows into K parts, grows a tree on K-1 parts, checks it on the part left out, and repeats.
 set_download|Download set|Partition|Save the rows of this set as a CSV file.
 n|n (row count)|General|The number of rows a number is based on. Small n means less certainty.
-small_n|Small sample warning (n<30)|General|Very small group, results unreliable. Shown when a group has fewer than 30 rows in any shown set (Training, Validation or Test); the badge names the set and its n. It is never highlighted as a finding.
+small_n|Small sample warning (n<30)|General|Very small group, results unreliable. Shown when a group has fewer than 30 rows in any shown set (Training, Validation or Test); the badge names the set and its n. It is never highlighted as a finding. The cut-off is 30 by default; change it with Small-group flag in Tree settings.
 tree_type|Tree type|Tree|A regression tree predicts a number (each leaf shows an average). A classification tree predicts a class (each leaf shows class shares).
 split|Split|Tree|Make the single best split available anywhere in the tree.
 prune|Prune|Tree|Remove the most recent split whose two children are leaves.
@@ -184,6 +184,20 @@ eda_vars|Variables|Explore|The columns to show in the heatmap, the missing-data 
 eda_filter|Filter rows|Explore|Show only some rows: pick a column, then the categories or the number range to keep.
 eda_filter_values|Filter values|Explore|The categories, or the range of numbers, to keep.
 corr_heatmap|Correlation heatmap|Explore|How strongly each pair of numeric columns moves together, from -1 (grey: one goes up as the other goes down) to +1 (navy: they go up together). Hover for the value and n. Each pair uses the rows where both columns have a value (pairwise complete rows), so n can differ between cells; * marks a pair with n<30.
+explore_view|Correlation view|Explore|Pick how to draw the same selected columns. Every view uses numeric columns only (category columns are listed as left out) and shows n.
+explore_heatmap|Interactive heatmap|Explore|The original grid of correlations. Hover a cell for r and n. Best for reading exact values.
+explore_ggcorrplot|Correlogram|Explore|A tidy grid of correlations (ggcorrplot). Squares or circles are darker when the link is stronger; you can add the numbers and cross out pairs that could be chance.
+explore_complexheatmap|Clustered heatmap|Explore|A heatmap with tree diagrams on the sides (ComplexHeatmap). Columns that move together are placed next to each other, so groups of related columns stand out.
+explore_qgraph|Network|Explore|Each column is a dot and each strong link is a line (qgraph). Darker, thicker lines mean stronger links; navy lines go up together, grey lines go in opposite directions.
+explore_circlize|Chord diagram|Explore|Columns sit on a circle and ribbons connect the pairs with a strong link (circlize). Wider, darker ribbons mean stronger links; navy goes up together, grey goes in opposite directions.
+explore_ggpairs|Scatterplot matrix|Explore|Every pair of columns as a small scatterplot, with the spread of each column on the diagonal and the correlation above it (GGally). Colored by Y when Y is a category. Shows shapes that one number hides.
+explore_shape|Cell shape|Explore|Squares fill each cell. Circles grow with the strength of the link.
+explore_type|Show|Explore|The lower triangle shows each pair once. The full grid repeats every pair on both sides.
+explore_coef|Show numbers|Explore|Print the correlation inside each cell.
+explore_sig|Cross out chance pairs|Explore|Put a cross on pairs whose link could be chance (p of 0.05 or more). Pairs with very few rows are left blank instead.
+explore_threshold|Show links from|Explore|Only pairs whose correlation, ignoring the sign, is at least this value are drawn. Raise it to see just the strongest links.
+explore_layout|Layout|Explore|Spring puts strongly related columns close together. Circle spaces them evenly.
+explore_png|Download PNG|Explore|Save the plot on screen as a picture, with its takeaway title.
 cor_method|Correlation method|Explore|Pearson measures straight-line association. Spearman uses ranks, so it also catches curved but steady patterns and is less affected by outliers.
 cor_order|Order|Explore|Sorted puts the most strongly related columns first. Clustered places columns that move together next to each other.
 distribution|Distribution|Explore|How the values of one column are spread: a histogram or density for numbers, bars sorted by count for categories.
@@ -232,8 +246,79 @@ tab_score|Score|Navigation|Score a new file with the current tree and download t
 tab_model|Tree-variables model|Navigation|A regression or classification model on the tree\'s variables, with weights and a profiler.
 tab_hier|Hierarchical|Navigation|Build a hierarchical regression in blocks of predictors.
 tab_eda|Explore data|Navigation|Describe the columns: distributions, a correlation heatmap and pairwise plots.
+tab_othermethods|Other methods|Navigation|Other ways to find patterns: groups that stand out from the baseline (rule mining) and short, stable rules read from a random forest (SIRUS-style). Groups can overlap, unlike tree nodes.
+om_rules|Rule mining|Other methods|Searches every combination of a few conditions and lists the groups whose outcome differs most from the baseline. Only Training rows are used.
+om_focus|Focus class|Other methods|For a category Y, the class whose rate each group is compared on (for example Attrition = Yes).
+om_min_n|Minimum group size|Other methods|Groups with fewer rows than this are never searched or shown. It starts at the small-group setting so small groups are never highlighted.
+om_max_len|Conditions per group|Other methods|The most conditions combined into one group. More conditions find sharper but smaller and harder-to-act-on groups.
+om_sort|Sort groups by|Other methods|Order of the chart and the table: how far the group is above (or below) the baseline, its size, or its adjusted p value.
+om_top|Groups in the chart|Other methods|How many of the sorted groups the anatomy chart draws. Groups under the small-group setting are left out of the chart.
+om_run|Find groups|Other methods|Run the search. A progress bar shows while the groups are tested.
+om_anatomy|Anatomy chart|Other methods|Each row is a group. Filled dots are the conditions it needs; grey dots are columns it leaves open. The bar is the group\'s rate (or mean), the dashed line is the baseline, and lift is rate divided by baseline. Only large groups clearly above the baseline get the accent colour.
+om_png|Download PNG|Other methods|Save the anatomy chart as a PNG with its title and n.
+om_csv|Download table|Other methods|Save every group found, with n, share, rate or mean, lift and adjusted p, as a CSV file.
+om_upset|How the groups overlap|Other methods|An UpSet chart: each column is one combination of the top groups\' conditions and its bar is how many rows have exactly that combination. Only combinations of at least the minimum group size are drawn.
+om_table|All groups|Other methods|Every group found. Click a column title to sort and a row to see that group. Flag n<30 means too small to read as a finding; stands out means large and clearly different from the baseline (adjusted p below 0.05).
+om_sirus|SIRUS-style rules|Other methods|Stable rules in the spirit of the SIRUS method, computed in the app: many depth-2 trees are grown, and splits that recur in many trees become short rules. The sirus package itself left CRAN in January 2026, so the app does not use it.
+om_si_trees|Trees|Other methods|How many small trees are grown. More trees make the rule frequencies steadier.
+om_si_p0|Stability|Other methods|A rule is kept only if it appears in at least this share of the trees. Higher keeps fewer, steadier rules.
+om_si_seed|Seed|Other methods|Fixes the random choices so the same settings give the same rules.
+om_si_run|Find stable rules|Other methods|Grow the trees and list the stable rules with their n, coverage and outcome inside and outside each rule.
+om_cmp|Rules against a single tree|Other methods|Cross-validated accuracy of the SIRUS-style rules (used as yes/no columns in a regression) against one CART tree pruned with the 1-SE rule. Both are refitted inside each fold on the Training rows. AUC for a category Y, R-squared for a numeric Y.
+om_cmp_run|Compare with cross-validation|Other methods|Refit the rules and the tree inside 5 folds of the Training rows and score each on the rows it did not see.
+om_errors|Error slicing|Other methods|Where the model fails. A random forest is cross-validated on the Training rows, so each row gets a prediction from a forest that never saw it. Rows predicted confidently wrong (or with the largest residuals for a numeric Y) are the misses; the rule search then finds groups with many misses.
+om_er_folds|Folds|Other methods|How many parts the Training rows are cut into. Each part is predicted by a forest fitted on the other parts.
+om_er_trees|Trees|Other methods|Trees in each random forest. More trees give steadier predictions but take longer.
+om_er_seed|Seed|Other methods|Fixes the folds and the forests so the same settings give the same errors.
+om_er_thr|Miss threshold|Other methods|Category Y: a confident miss is a focus-class row predicted under this probability, or another row predicted over 1 minus it. Numeric Y: the share of rows with the largest absolute residuals that count as large misses.
+om_er_run|Find model errors|Other methods|Cross-validate the forest, highlight the misses and search for groups where they concentrate. A progress bar shows while it runs.
+om_exc|Exception explorer|Other methods|Each dot is a Training row. Category Y: predicted probability across, actual class up and down; dots in the shaded corners are confident misses. Numeric Y: predicted across, actual up; the dashed line is a perfect prediction. Misses carry the accent colour.
+om_er_rows|Rows most wrong|Other methods|The misses with the largest error, with their prediction and a few columns.
+om_er_groups|Groups with many misses|Other methods|The rule search run on the misses: groups of at least the minimum group size whose miss rate is far above the overall miss rate. Groups under the small-group setting are flagged and never highlighted.
+om_er_csv|Download rows with predictions|Other methods|Save every Training row used with its cross-validated prediction, error and miss flag as a CSV file.
+om_explain|What drives the model|Other methods|Two views of what the random forest relies on: permutation importance (DALEX) and SHAP values (kernelshap and shapviz) for a sample of rows.
+om_ex_run|Explain the model|Other methods|Fit the forest on the same rows and compute permutation importance and SHAP values for a sample of at most 100 rows.
+om_dalex|Permutation importance|Other methods|How much worse the forest gets when one column is shuffled. A longer bar means the forest relies more on that column.
+om_shap|SHAP beeswarm|Other methods|Each dot is one row: how far that column pushed its prediction up or down. Colour shows the column value (low to high).
+tab_autodash|Auto dashboard|Navigation|Build an interactive dashboard that explains a random forest on your data: which columns matter, why single rows are predicted as they are, and how the model performs.
+ad_settings|Model and observations|Auto dashboard|Choose the rows to explain and how big the sample and the forest are. Only Training rows are used, so Test rows stay untouched.
+ad_dashboard|Dashboard|Auto dashboard|The interactive dashboard. Click a plot title on the right to open a plot, pick another row in the top menu, and use Download HTML to share it.
+ad_mode|Explain|Auto dashboard|Pick Training rows yourself, or draw them from a node of the tree you grew on the Tree tab.
+ad_rows|Training rows to explain|Auto dashboard|The rows whose individual predictions the dashboard explains (break-down, SHAP values and what-if curves). Type a row number to find it.
+ad_node|Tree node|Auto dashboard|Explain rows that fell in this node of your tree. A random few are drawn, using the seed.
+ad_obs_n|How many rows to explain|Auto dashboard|The number of rows drawn from the node, and the most rows the dashboard explains at once. Each extra row adds computing time.
+ad_cap|Row sample cap|Auto dashboard|The forest and the explanations use at most this many Training rows, chosen at random with the seed. A smaller sample is faster.
+ad_trees|Trees|Auto dashboard|How many trees the random forest grows. More trees are steadier but slower.
+ad_seed|Seed|Auto dashboard|The number that fixes the random choices, so the same settings give the same dashboard.
+ad_detail|Detail|Auto dashboard|Quick uses fewer random permutations for the explanations and finishes sooner; Standard is steadier.
+ad_features|Columns shown per plot|Auto dashboard|The most columns drawn in each explanation plot. The rest are summed into one bar.
+ad_class|Class to explain|Auto dashboard|For a category Y the dashboard explains the predicted chance (probability) of this one class.
+ad_generate|Generate dashboard|Auto dashboard|Fit the forest and build the dashboard. It takes about 20 to 60 seconds; a progress bar shows the stages.
+ad_download|Download HTML|Auto dashboard|Save the dashboard as one HTML file with everything inside. Open it in any browser, offline, or send it to a colleague.
+ad_open|Open full page|Auto dashboard|Open the dashboard in its own browser tab, which gives the plots more room.
 tab_rcode|R Code|Navigation|A live R script of what you did in the app, ready to run and to download.
 tab_help|Help|Navigation|Method notes and the full glossary of every term used in the app.
+algo_toggle|Tree algorithm|Tree|Choose the method that decides how the tree splits. Each method keeps its own tree, so you can switch back and forth without losing work.
+algo_partition|Partition (JMP-style, LogWorth)|Tree|The original method in this app. Splits in two, and ranks variables by LogWorth, which is higher when a split is less likely to be chance.
+algo_cart|CART (rpart)|Tree|Classic regression and classification trees. Splits in two, and ranks variables by how much a split cleans up the groups (Gini for categories, squared error for numbers).
+algo_ctree|Conditional inference (ctree)|Tree|Splits in two, and ranks variables by a statistical test p-value adjusted for how many variables were compared. Stops by itself when no split is significant.
+algo_chaid|CHAID (multiway)|Tree|Built into this app (the CHAID package is not on CRAN). Splits into several branches at once. Similar categories are merged, numbers are cut into ordered bins, and variables are ranked by an adjusted chi-square p-value.
+algo_c50|C5.0-style (in-app)|Tree|A C5.0-style search built into this app (no boosting or pruning). Splits a category into one branch per value, and ranks variables by gain ratio, which is the information gained divided by a penalty for many branches. Needs a categorical Y.
+algo_settings|Algorithm settings|Tree|Settings that belong only to the selected algorithm. Defaults are sensible; change them to grow a bigger or smaller tree.
+crit_gini|Gini improvement|Tree|How much a split lowers the mixing of classes in the node (for a numeric Y, how much it lowers the squared error). Higher is better.
+crit_ctree|Adjusted p (ctree)|Tree|The chance of seeing a link this strong by luck, after allowing for how many variables were tested. Smaller is better.
+crit_chaid|Adjusted chi-square p|Tree|The chance of seeing a difference this large between the merged groups by luck, after a Bonferroni adjustment for the ways categories could be merged. Smaller is better.
+crit_gainratio|Gain ratio|Tree|The information a split gives about Y, divided by how many branches it creates. Higher is better.
+cp|Complexity parameter (cp)|Tree|CART stops a split that improves the fit by less than this share of the starting error. Smaller values grow a bigger tree.
+alpha|Significance level (alpha)|Tree|ctree only splits when the adjusted p-value is below this. 0.05 is the usual choice.
+chaid_alpha_split|CHAID split level|Tree|CHAID only splits when the adjusted p-value is below this.
+chaid_alpha_merge|CHAID merge level|Tree|Two categories are merged while their difference is not significant at this level. Higher values merge more.
+chaid_bins|Bins for numbers (CHAID)|Tree|CHAID turns a numeric X into this many equal-sized bins (deciles by default) before merging similar neighbours.
+small_n_setting|Small-group flag|Tree|Groups with fewer rows than this are flagged "n<" and are never highlighted as findings (default 30). It applies to the tree, the leaf graph, the reports and the Explore tab.
+one_se|1-SE rule (CART)|Tree|When Go picks the tree size by cross-validation, choose the smallest tree whose cross-validated fit is within one standard error of the best one. It gives a simpler tree that is less likely to be overfit.
+multi_cuts|Cut points (multiway)|Tree|Type the cut points in increasing order, separated by commas. Each branch holds the rows between two neighbouring cuts, so 3 cuts make 4 branches.
+multi_branches|Number of branches|Tree|How many branches this split has (2 to 12). Then give every category a branch number below.
+branch_group|Branch for this category|Tree|Pick the branch this category goes to. Categories with the same number are merged into one branch.
 ')
 
 stopifnot(!anyDuplicated(GLOSSARY$key))

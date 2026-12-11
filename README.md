@@ -40,6 +40,12 @@ R 4.0 or newer. No native pipe `|>` or `\(x)` lambdas are used.
 
 Deployment credentials are never stored in this repository (`rsconnect/`, `.dcf`, `.Renviron` are ignored, and `tools/leak_check.sh` fails if they appear).
 
+### Deploy notes for v1.4 packages
+- **shapviz pulls in xgboost.** shapviz imports xgboost, so when shapviz is in the library you publish from, the server has to install (and usually compile) xgboost. If that fails or takes too long, remove shapviz from the publishing library: the "What drives the model" view then falls back to DALEX permutation importance and keeps working.
+- **ComplexHeatmap needs the Bioconductor repository.** It is not on CRAN. Before `deployApp()`, run `options(repos = c(CRAN = "https://cloud.r-project.org", BiocManager::repositories()))` so the server can find it. Without it, leave ComplexHeatmap out of the library: the Explore clustered heatmap shows an install note and the other four views work.
+- **nuggets needs R 4.4 or later on the server.** It is optional. If the server runs an older R, publish from a library without nuggets and the app uses its built-in rule search (same results).
+- `DESCRIPTION` lists every package the app uses (Imports), the optional ones (Suggests) and the Bioconductor repository. The single-file version uses CRAN packages only and runs on R 4.0 or later.
+
 ## Tests
 ```sh
 Rscript tests/run_all.R    # engine + server tests, single-file tests, headless-browser UI tests and screenshots, leak check
@@ -61,7 +67,7 @@ bash tools/leak_check.sh   # must print PASS; log in docs/leak_check.log
   ```
   Undo/Redo in the app also undo/redo the matching script steps. The test suite runs the generated script with `Rscript` for three scenarios and compares every split, node n and statistic with the app.
 - **Ordinal order inside Column roles**: when a column's type is Ordinal, its row shows the current order (for example `1 < 2 < 3 < ... < 5`) and a *Set order* button. The compact editor reorders levels by drag and drop (mouse, pen or touch) or with up/down arrows, and *Reset* returns to the natural order (for a built-in sample, the order it comes with). The order feeds the splits, the models and the R script. The separate order panel is gone.
-- **Light redesign**: light theme only, one navy accent on grey, Inter type, softer cards, a numbered step bar (Data, Partition, Tree, Report, Score, Model, Blocks, Explore, Code, Help) with ticks on finished steps and an "n of 9 steps done" meter; prominent primary buttons; tooltips on every control; n shown everywhere and n<30 groups flagged, never highlighted. No sideways page scroll at 1280x720, 1366x768, 1440x900, 1920x1080, 375 and 390 px.
+- **Light redesign**: light theme only, one navy accent on grey, Inter type, softer cards, a numbered step bar (Data, Explore, Partition, Tree, Report, Model, Score, Hierarchical, Other methods, Auto dashboard, R Code, Help) with ticks on finished steps and an "n of 9 steps done" meter; prominent primary buttons; tooltips on every control; n shown everywhere and n<30 groups flagged, never highlighted. No sideways page scroll at 1280x720, 1366x768, 1440x900, 1920x1080, 375 and 390 px.
 
 ## v1.1: Hierarchical regression and Explore data
 Both tabs always use the full data (every row with a Y value), labelled "Full data, n = ...".

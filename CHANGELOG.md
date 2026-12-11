@@ -1,4 +1,31 @@
 # Changelog
+## 1.4.0 (2026-12-10)
+
+**What is new, in plain words**
+
+- **Five ways to grow a tree.** A switch on the Tree tab picks Partition (the default, unchanged), CART, conditional inference (ctree), CHAID or C5.0. Each one is fully interactive (split, prune, lock, Go, custom splits) and keeps its own tree when you switch. Reports, scoring, exports and the R Code tab follow the one you picked.
+- **Explore data comes second.** The tabs now follow the order of a real project: Data, Explore data, Partition, Tree, Model report, Tree-variables model, Score, Hierarchical, Other methods, Auto dashboard, R Code, Help. The step numbers, the phone icon bar, the progress ticks and the R Code script all use the same order.
+- **Explore data has five plot styles**: correlation grid, clustered heatmap, network, chord diagram and pairs plot.
+- **Other methods (new tab)**: rule mining with a "what is inside each rule" view, an overlap view and a table; simpler, stable rules to compare with the tree; and a section on where the model goes wrong (which groups it misses, which variables drive its predictions). It works for any outcome, respects the minimum group size and is recorded in R Code.
+- **Auto dashboard (new tab)**: one click builds an interactive dashboard that explains a random forest. You choose which rows (or tree node) to explain, see progress while it builds, and can download it as an HTML file. Light theme only.
+- **Fixes**: scrolling down while a message pops up now works; page scrolling is instant, so nothing glides after you scroll; a wide tree at the smallest readable size says so and can be scrolled sideways; the custom split preview greys out while it is being redrawn; a few help tips were added.
+
+**Details**
+
+- Desktop scroll cue (from the v1.3.2 review): when a wide tree is at the smallest readable size (0.6; node text is about 7 px) and still wider than its box, a short note above the tree says to scroll sideways. The 0.6 floor stays; a 13-node tree at 1024 px still needs the scroll.
+- Tabs and steps follow a data-science workflow (AT38): Data, Explore data, Partition, Tree, Model report, Tree-variables model, Score, Hierarchical, Other methods, Auto dashboard, R Code, Help. Explore data moved from the end to second place, since looking at the data comes first. The step numbers, the phone icon bar, the progress ticks and the R Code script all follow one list (TAB_ORDER in R/ui_main.R), and a test checks that they agree. Model now comes before Score (the R Code script already did).
+- Tree algorithm toggle on the Tree tab (AT30): Partition (JMP-style, LogWorth; default and unchanged), CART (rpart-equivalent Gini / ANOVA search with cp pruning), Conditional inference (partykit::ctree tests, Bonferroni across variables, alpha stop), CHAID (in-app multiway: chi-square / F merge of categories, Bonferroni-adjusted p, numeric X in ordered bins) and C5.0 (in-app gain ratio, one branch per level of a nominal X; categorical Y only). Each choice has a tooltip; each algorithm has its own settings.
+- Every algorithm is interactive (AT31): split, prune, lock, Go and custom splits; the candidate list and the node menu are sorted by that algorithm's own criterion and the column is named by it; multiway splits show every branch with its n and n<30 flag.
+- Each algorithm keeps its own tree, Undo history, Go result and step log when you switch (AT32).
+- The model report, scoring, tree exports (R, SQL) and the R Code tab follow the active algorithm; the script records the algorithm and settings and names the reference package call (AT33).
+- Custom split dialog for CHAID and C5.0 (multiway): type comma-separated cut points for a number (3 cuts = 4 branches) or pick a branch count and a branch number for every category (2 to 12 branches); the preview shows every branch with its n, and R Code records the split as an explicit rule.
+- Custom split preview is greyed from the first edit until the redrawn preview arrives (all algorithms).
+- CART 1-SE rule (Algorithm settings): when Go picks the size by cross-validation it takes the smallest tree within one standard error of the best fit. Off by default; needs cross-validation (not a Validation set).
+- Small-group flag (Tree settings, default 30): the group size under which a group is flagged "n<" and never highlighted; it drives the tree badges, leaf graph, reports and the Explore tab. It is recorded in the R Code settings.
+- Fix (from the v1.3.2 review): while a toast is showing, scrolling down with the wheel, a swipe or the keys now works (the guard releases on any user input; it only exists to undo the toast strip's own layout shift). The toast-hold test hook is no longer in the app; it lives in tests/test_hooks.R.
+- Page scrolling is now instant (Bootstrap sets smooth scrolling on the page root, which outranked the app's own rule), so a scripted or quick scroll can no longer be caught mid-glide.
+- Known limits in this build: CART cp pruning is applied when the tree is grown to completion, and Go chooses its size by validation or cross-validation; the side-by-side algorithm comparison is not built.
+
 ## 1.3.2 (2026-12-05)
 
 - On a desktop, whole-tree Fit keeps a minimum scale of about 0.6 so node type stays readable; if a large tree still does not fit, the box scrolls rather than shrinking to tiny type. After a window resize in the default state, a tree that no longer fits is fitted to the current box (or kept fully reachable by scroll if you have turned Fit off). Pressing Fit uses the current box and does not over-shrink (for example a 7-node tree after 1920 to 1024). The box keeps its 8 px side padding. At a short desktop height such as 1366×600, a fitted tree that is taller than the box stays reachable by vertical scroll.

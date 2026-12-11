@@ -5,6 +5,20 @@ cond_for <- function(sp, side, lang) {
   vq <- if (lang == "R") paste0("d[[\"", v, "\"]]") else paste0("\"", gsub("\"", "\"\"", v), "\"")
   isna <- if (lang == "R") paste0("is.na(", vq, ")") else paste0(vq, " IS NULL")
   lit <- function(x) if (lang == "R") paste0("\"", gsub("\"", "\\\\\"", x), "\"") else paste0("'", gsub("'", "''", x), "'")
+  if (identical(sp$kind, "multi")) {   # side is the branch number
+    j <- side; k <- split_k(sp)
+    if (!is.null(sp$cuts) && is.null(sp$groups)) {
+      xn <- if (lang == "R") paste0("as.numeric(", vq, ")") else vq
+      lo <- if (j > 1) paste0(xn, " >= ", format(sp$cuts[j - 1], digits = 15)); hi <- if (j < k) paste0(xn, " < ", format(sp$cuts[j], digits = 15))
+      base <- paste(c(lo, hi), collapse = if (lang == "R") " & " else " AND ")
+    } else {
+      lv <- sp$groups[[j]]
+      base <- if (lang == "R") paste0(vq, " %in% c(", paste(vapply(lv, lit, ""), collapse = ", "), ")") else paste0(vq, " IN (", paste(vapply(lv, lit, ""), collapse = ", "), ")")
+    }
+    goes_missing <- j == (sp$miss_child %||% 0)
+    if (lang == "R") return(if (goes_missing) paste0("(", isna, " | (", base, "))") else paste0("(!", isna, " & (", base, "))"))
+    return(if (goes_missing) paste0("(", isna, " OR (", base, "))") else paste0("(", vq, " IS NOT NULL AND ", base, ")"))
+  }
   if (sp$kind == "cut" && sp$xtype == "Continuous") {
     base <- paste0(vq, if (side == "L") " < " else " >= ", format(sp$cut, digits = 15))
   } else {
@@ -23,8 +37,9 @@ cond_for <- function(sp, side, lang) {
 leaf_condition <- function(tree, id, lang) {
   num <- as.numeric(id); parts <- character(0)
   while (num > 1) {
-    par <- floor(num / 2); sp <- tree$nodes[[format(par, scientific = FALSE, trim = TRUE)]]$split
-    parts <- c(cond_for(sp, if (num %% 2 == 0) "L" else "R", lang), parts)
+    B <- tree_B(tree); par <- floor(num / B); sp <- tree$nodes[[format(par, scientific = FALSE, trim = TRUE)]]$split
+    j <- num - B * par + 1
+    parts <- c(cond_for(sp, if (identical(sp$kind, "multi")) j else if (j == 1) "L" else "R", lang), parts)
     num <- par
   }
   if (!length(parts)) (if (lang == "R") "rep(TRUE, nrow(d))" else "1 = 1") else paste(parts, collapse = if (lang == "R") " & " else " AND ")

@@ -649,7 +649,7 @@ try_chk("V122", "v1.2.1 engine", {
       identical(prune_last_target(u2), "3"))
   # m19 static
   ui_src <- paste(readLines("R/ui_main.R"), collapse = "\n"); srv_src <- paste(readLines("R/server.R"), collapse = "\n"); bh <- as.character(htmltools::tagList(app_ui()))
-  chk("V122", "m19: the Split and lock icons are inline SVG (no U+2442 or emoji font needed)", !grepl("\\u2442", ui_src, fixed = TRUE) && !grepl("\\U0001F512", srv_src, fixed = TRUE) && grepl('id="btn_split"[^>]*>\\s*<span class="bico"[^>]*>\\s*<svg', bh))
+  chk("V122", "m19: the Split and lock icons are inline SVG (no U+2442 or emoji font needed)", !grepl("\\u2442", ui_src, fixed = TRUE) && !grepl("\\U0001F512", srv_src, fixed = TRUE) && grepl('id="btn_split"[^>]*>\\s*(<span class="action-label">\\s*)?<span class="bico"[^>]*>\\s*<svg', bh))
 })
 testServer(app_server, {
   session$setInputs(sample = "ibm", load_sample = 1, lump = TRUE, criterion = "logworth", min_size = 5, max_depth = 6, min_logworth = 2, kfold = 5, threshold = 0.5)
@@ -722,3 +722,4 @@ try_chk("AT22", "glossary static", {
 
 write_results(file.path(Sys.getenv("DTP_TEST_OUT", "test_output"), "at_engine_results.csv"))
 cat(sprintf("\nEngine/server checks: %d pass, %d fail\n", sum(AT$res$pass), sum(!AT$res$pass)))
+if (any(!AT$res$pass)) quit(status = 1)   # a failed check makes the script exit nonzero on its own (the suite also counts the CSV rows)

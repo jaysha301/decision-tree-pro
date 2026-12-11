@@ -344,7 +344,12 @@
     var visualW = root ? root.getBoundingClientRect().width : 0;
     var cs = window.getComputedStyle(box);
     var contentW = box.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
-    var show = phoneView() && visualW > contentW + 2;
+    var show = visualW > contentW + 2;
+    // Phone / touch: swipe. Desktop (v1.4): the tree is at the smallest readable size (0.6) and still wider than the box, so say how to see the rest.
+    var touch = phoneView() || (window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
+    var txt = touch ? "Swipe sideways to see more" : ("Wide tree: scroll sideways to see every node" + (fitScale < 1 ? " (shown at the smallest readable size)" : ""));
+    if (hint.textContent !== txt) hint.textContent = txt;
+    hint.classList.toggle("desktop", !touch);
     if (show) hint.removeAttribute("hidden"); else hint.setAttribute("hidden", "");
     hint.classList.toggle("show", show);
   }
@@ -605,7 +610,8 @@
   });
 
   // ---- v1.3 (AT29) step navigation progress: a tick on each finished step and a progress bar ----
-  var STEPS = ["data", "partition", "tree", "report", "score", "model", "hier", "eda", "rcode"];
+  var STEPS = ["data", "eda", "partition", "tree", "report", "model", "score", "hier", "othermethods", "autodash", "rcode"];   // workflow order (AT38); the same order as TAB_ORDER in R/ui_main.R, minus "help"; a test compares them
+  window.DTP_STEPS = STEPS;
   function setProgress(done) {
     var k = 0;
     STEPS.forEach(function (s) { var a = document.querySelector('.navbar a[data-value="' + s + '"]'); var on = !!(done && done[s]); if (on) k++; if (a) { a.classList.toggle("step-done", on); a.setAttribute("data-done", on ? "true" : "false"); } });
@@ -615,6 +621,16 @@
   document.addEventListener("DOMContentLoaded", function () {
     if (window.Shiny && Shiny.addCustomMessageHandler) Shiny.addCustomMessageHandler("dtp_progress", function (msg) { setProgress(msg.done); });
   });
+  // scroll a card into view after a long computation finishes (Auto dashboard)
+  document.addEventListener("DOMContentLoaded", function () {
+    if (window.Shiny && Shiny.addCustomMessageHandler) Shiny.addCustomMessageHandler("dtp_scrollto", function (m) { var el = document.querySelector(m.sel); if (el) setTimeout(function () { try { window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 64, behavior: "auto" }); } catch (x) { el.scrollIntoView(); } }, 300); });
+  });
+  // Auto dashboard: tell the server how wide the dashboard card is, so the plots are sized to fit (phone, laptop, desktop)
+  (function () {
+    function adWidth() { var c = document.querySelector(".gcard[data-gloss=ad_dashboard] .card-body"); if (c && c.clientWidth > 0 && window.Shiny && Shiny.setInputValue) Shiny.setInputValue("ad_width", Math.round(c.clientWidth)); }
+    document.addEventListener("shown.bs.tab", adWidth); window.addEventListener("resize", adWidth); document.addEventListener("shiny:connected", adWidth);
+    document.addEventListener("click", function (e) { if (e.target && e.target.closest && e.target.closest("#ad_generate")) adWidth(); }, true);
+  })();
   // keep the active step in view in the horizontally scrolling step bar (phones, narrow laptops)
   document.addEventListener("shown.bs.tab", function (e) { var a = e.target; if (a && a.closest && a.closest(".navbar")) { try { a.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" }); } catch (x) {} window.scrollTo({ top: 0 }); markStepOverflow(); setTimeout(function () { try { a.scrollIntoView({ block: "nearest", inline: "center", behavior: "auto" }); } catch (x) {} markStepOverflow(); }, 350); } });
   function ensureStepHints() {
@@ -766,6 +782,53 @@
     if (Date.now() <= toastGuardUntil) keepToastScroll();
     else sampleUserY();
   }, { passive: true });
+  // Real user input always wins over the guard, in both directions: a wheel step, a touch drag or a scroll key
+  // releases it at once (the guard only exists to undo the strip's own layout shift, not the user's scrolling).
+  function releaseGuardForUser() {
+    if (toastSavedY === null && Date.now() > toastGuardUntil) return;
+    toastSavedY = null;
+    toastGuardUntil = 0;
+    setToastAnchor(false);
+    lastUserY = readY(); candidateY = lastUserY; stableSince = Date.now();
+  }
+  var SCROLL_KEYS = { ArrowDown: 1, ArrowUp: 1, PageDown: 1, PageUp: 1, Home: 1, End: 1, " ": 1, Spacebar: 1 };
+  window.addEventListener("wheel", releaseGuardForUser, { passive: true, capture: true });
+  window.addEventListener("touchmove", releaseGuardForUser, { passive: true, capture: true });
+  window.addEventListener("keydown", function (e) {
+    if (!SCROLL_KEYS[e.key]) return;
+    var t = e.target, tag = t && t.tagName ? t.tagName.toLowerCase() : "";
+    if (tag === "input" || tag === "textarea" || tag === "select" || (t && t.isContentEditable)) return;
+    releaseGuardForUser();
+  }, true);
+  // Custom split: grey the preview from the first edit until the server has redrawn it (Shiny's debounce plus the round trip leaves
+  // the old numbers on screen for a moment, which can look like a wrong split).
+  var ssPendTimer = null, ssDoneAt = 0;
+  function ssPend() {
+    var b = document.getElementById("ss_preview"); if (!b) return;
+    if (Date.now() - ssDoneAt < 400) return;   // the server's own echo (it moves the slider to the typed value) is not a new edit
+    b.classList.add("ss-pending"); b.setAttribute("aria-busy", "true");
+    if (ssPendTimer) clearTimeout(ssPendTimer);
+    ssPendTimer = setTimeout(ssDone, 2500);   // safety: an edit that changes nothing never redraws
+  }
+  function ssDone() {
+    ssDoneAt = Date.now();
+    if (ssPendTimer) { clearTimeout(ssPendTimer); ssPendTimer = null; }
+    var b = document.getElementById("ss_preview"); if (!b) return;
+    b.classList.remove("ss-pending"); b.removeAttribute("aria-busy");
+  }
+  function ssIsEdit(t) {
+    if (!t || !t.closest || !t.closest(".modal")) return false;
+    var id = t.id || "";
+    return /^(ss_cut|ss_cuts|ss_cut_slider|ss_var|ss_k)$/.test(id) || /^ss_g_/.test(id) || !!t.closest(".ss-lvl");
+  }
+  function bindSS() {
+    if (!window.jQuery || document.documentElement.getAttribute("data-dtp-ss")) return !!document.documentElement.getAttribute("data-dtp-ss");
+    document.documentElement.setAttribute("data-dtp-ss", "1");
+    jQuery(document).on("input change click", function (e) { if (ssIsEdit(e.target)) ssPend(); });
+    jQuery(document).on("shiny:value", function (e) { if (e.name === "ss_preview") ssDone(); });
+    return true;
+  }
+  if (!bindSS()) { document.addEventListener("DOMContentLoaded", bindSS); window.addEventListener("load", bindSS); [300, 1000, 2500].forEach(function (ms) { setTimeout(bindSS, ms); }); }
   document.addEventListener("click", noteUserY, true);
   document.addEventListener("change", noteUserY, true);
   document.addEventListener("touchend", noteUserY, true);

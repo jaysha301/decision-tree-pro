@@ -41,9 +41,13 @@ make_ctx <- function(prep, settings = list()) {
   }
   ctx$X <- X
   def <- list(criterion = "logworth", min_size = 5L, max_depth = 6L, min_logworth = 2,
-              max_splits = 60L, missing_own_group = FALSE)
+              max_splits = 60L, missing_own_group = FALSE, small_n = 30L)
+  def$algorithm <- "partition"
   for (nm in names(settings)) def[[nm]] <- settings[[nm]]
+  if (is.null(ALGOS[[def$algorithm]])) stop("Unknown algorithm.")
+  for (nm in names(algo_default_settings(def$algorithm))) if (is.null(settings[[nm]])) def[[nm]] <- algo_default_settings(def$algorithm)[[nm]]
   ctx$settings <- def
+  ctx$B <- if (isTRUE(ALGOS[[def$algorithm]]$multiway)) MULTIWAY_B else 2L
   ctx
 }
 
@@ -110,7 +114,7 @@ score_with_missing <- function(ctx, Lnm, tot, M) {
 }
 
 # Best split for one X on node rows. Returns NULL or a split object.
-best_split_var <- function(ctx, rows, v) {
+partition_best_split_var <- function(ctx, rows, v) {
   x <- ctx$X[[v]][rows]; y <- ctx$y[rows]
   xt <- ctx$xtypes[[v]]
   miss <- is.na(x)
@@ -187,6 +191,7 @@ best_split_var <- function(ctx, rows, v) {
 }
 
 split_rank_key <- function(ctx, sp) {
+  if (!is.null(ctx$settings$algorithm) && ctx$settings$algorithm != "partition" && !is.null(sp$crit) && is.finite(sp$crit)) return(sp$crit)
   switch(ctx$settings$criterion, logworth = sp$logworth, gini = sp$gini, sp$stat)
 }
 
@@ -202,14 +207,17 @@ candidates_table <- function(ctx, rows) {
   out <- lapply(ctx$x_vars, function(v) {
     sp <- sps[[v]]
     if (is.null(sp)) return(data.frame(Variable = v, Type = ctx$xtypes[[v]], Split = "(no eligible split)",
-      LogWorth = NA_real_, Stat = NA_real_, n_left = NA_integer_, n_right = NA_integer_, stringsAsFactors = FALSE))
-    r <- split_rules(sp)
-    data.frame(Variable = v, Type = ctx$xtypes[[v]], Split = r$left, LogWorth = round(sp$logworth, 4),
-               Stat = signif(sp$stat, 6), n_left = sp$nL, n_right = sp$nR, stringsAsFactors = FALSE)
+      LogWorth = NA_real_, Stat = NA_real_, n_left = NA_integer_, n_right = NA_integer_, key = -Inf, stringsAsFactors = FALSE))
+    r <- split_rules_text(sp)
+    data.frame(Variable = v, Type = ctx$xtypes[[v]], Split = r, LogWorth = signif(crit_display(ctx, sp), 4),
+               Stat = signif(sp$stat, 6), n_left = sp$nL, n_right = sp$nR, key = split_rank_key(ctx, sp), stringsAsFactors = FALSE)
   })
   tab <- do.call(rbind, out)
   names(tab)[names(tab) == "Stat"] <- if (ctx$tree_type == "regression") "SS" else "G^2"
-  tab[order(-ifelse(is.na(tab$LogWorth), -1, tab$LogWorth)), , drop = FALSE]
+  tab <- tab[order(-ifelse(is.na(tab$key) | !is.finite(tab$key), -Inf, tab$key)), , drop = FALSE]
+  tab$key <- NULL
+  attr(tab, "crit_name") <- crit_col_name(ctx)
+  tab
 }
 
 # Evaluate a user-specified split (Split Specific). left_levels for nominal/ordinal or cut for continuous.
@@ -235,7 +243,7 @@ specific_split <- function(ctx, rows, v, cut = NULL, left_levels = NULL) {
   lw <- -(sc$log10p[1]); lw <- if (is.finite(lw)) min(max(lw, 0), LOGWORTH_CAP) else LOGWORTH_CAP
   # The same split as if it had been found by searching every eligible cut of v at this node
   # (the adjustment the menu and the automatic search use): LogWorth - log10(m).
-  bs <- best_split_var(ctx, rows, v)
+  bs <- partition_best_split_var(ctx, rows, v)
   log10m_search <- if (is.null(bs)) NA_real_ else bs$log10m
   lw_adj <- if (is.na(log10m_search)) NA_real_ else { la <- -(sc$log10p[1] + log10m_search); if (is.finite(la)) min(max(la, 0), LOGWORTH_CAP) else LOGWORTH_CAP }
   sp <- list(var = v, xtype = xt, logworth = lw, logworth_adj = lw_adj, log10m_search = log10m_search,
@@ -252,7 +260,9 @@ specific_split <- function(ctx, rows, v, cut = NULL, left_levels = NULL) {
 
 # A user split whose smaller child is under the Minimum size split setting (the automatic search never makes one).
 min_size_issue <- function(ctx, sp) {
-  ms <- ctx$settings$min_size; small <- c(Left = sp$nL, Right = sp$nR); bad <- small[small < ms]
+  ms <- ctx$settings$min_size
+  small <- if (!is.null(sp$child_n) && length(sp$child_n) > 2L) stats::setNames(sp$child_n, paste("Branch", seq_along(sp$child_n))) else c(Left = sp$nL, Right = sp$nR)
+  bad <- small[small < ms]
   if (!length(bad)) return(NULL)
   sprintf("%s child n = %s is below the Minimum size split (%s).", paste(names(bad), collapse = " and "), paste(fmt_n(bad), collapse = " and "), fmt_n(ms))
 }
@@ -305,7 +315,7 @@ new_tree <- function(ctx, train_rows) {
   root$summary <- node_summary(ctx, train_rows)
   y0 <- ctx$y[train_rows]
   prior <- if (ctx$tree_type == "classification") tabulate(y0, ctx$K) / length(y0) else mean(y0)
-  list(nodes = list(`1` = root), order = 0L, prior = prior, tree_type = ctx$tree_type)
+  list(nodes = list(`1` = root), order = 0L, prior = prior, tree_type = ctx$tree_type, B = ctx$B %||% 2L, algorithm = ctx$settings$algorithm %||% "partition")
 }
 
 leaf_ids <- function(tree) {
@@ -322,18 +332,20 @@ apply_split <- function(tree, ctx, id, sp) {
   if (is.null(nd)) stop("Unknown node.")
   if (!is.null(nd$split)) tree <- prune_below(tree, id)
   nd <- tree$nodes[[id]]
-  gl <- goes_left(sp, ctx$X[[sp$var]][nd$rows])$left
+  ci <- child_index(sp, ctx$X[[sp$var]][nd$rows])$child
   tree$order <- tree$order + 1L
   sp$order <- tree$order
   nd$split <- sp
   tree$nodes[[id]] <- nd
-  num <- as.numeric(id)
-  for (side in c("L", "R")) {
-    cid <- if (side == "L") 2 * num else 2 * num + 1
-    r <- if (side == "L") nd$rows[gl] else nd$rows[!gl]
+  num <- as.numeric(id); B <- tree_B(tree)
+  k <- split_k(sp)
+  if (k > B) stop("This split has more branches than the tree allows.")
+  for (j in seq_len(k)) {
+    cid <- B * num + (j - 1)
+    r <- nd$rows[ci == j]
     ch <- list(id = cid, parent = num, depth = nd$depth + 1L, rows = r, split = NULL, locked = FALSE)
     ch$summary <- node_summary(ctx, r)
-    tree$nodes[[format(cid, scientific = FALSE)]] <- ch
+    tree$nodes[[format(cid, scientific = FALSE, trim = TRUE)]] <- ch
   }
   tree
 }
@@ -341,7 +353,8 @@ apply_split <- function(tree, ctx, id, sp) {
 descendants <- function(tree, id) {
   num <- as.numeric(id); out <- character(0); frontier <- num
   while (length(frontier)) {
-    kids <- c(2 * frontier, 2 * frontier + 1)
+    B <- tree_B(tree)
+    kids <- as.vector(outer(0:(B - 1), B * frontier, function(j, f) f + j))
     kc <- format(kids, scientific = FALSE, trim = TRUE)
     kc <- kc[kc %in% names(tree$nodes)]
     out <- c(out, kc); frontier <- as.numeric(kc)
@@ -365,7 +378,7 @@ locks_affected <- function(tree, id) {
 prune_last_target <- function(tree) {
   ints <- internal_ids(tree); if (!length(ints)) return(NULL)
   lv <- leaf_ids(tree)
-  ok <- ints[vapply(ints, function(i) { n <- as.numeric(i); all(format(c(2 * n, 2 * n + 1), scientific = FALSE, trim = TRUE) %in% lv) }, logical(1))]
+  ok <- ints[vapply(ints, function(i) all(kid_ids(tree, i) %in% lv), logical(1))]
   ord <- vapply(ok, function(i) tree$nodes[[i]]$split$order, numeric(1))
   ok[which.max(ord)]
 }
@@ -375,9 +388,7 @@ prune_last <- function(tree) {
   ints <- internal_ids(tree)
   if (!length(ints)) return(tree)
   lv <- leaf_ids(tree)
-  ok <- ints[vapply(ints, function(i) {
-    n <- as.numeric(i); all(format(c(2 * n, 2 * n + 1), scientific = FALSE, trim = TRUE) %in% lv)
-  }, logical(1))]
+  ok <- ints[vapply(ints, function(i) all(kid_ids(tree, i) %in% lv), logical(1))]
   ord <- vapply(ok, function(i) tree$nodes[[i]]$split$order, numeric(1))
   prune_below(tree, ok[which.max(ord)])
 }
@@ -397,7 +408,7 @@ prune_to_order <- function(tree, max_order) {
 # A node is frozen when it or any ancestor is locked: Go, Split and auto-split never grow it.
 node_frozen <- function(tree, id) {
   a <- as.numeric(id)
-  while (a >= 1) { nd <- tree$nodes[[format(a, scientific = FALSE, trim = TRUE)]]; if (!is.null(nd) && isTRUE(nd$locked)) return(TRUE); a <- floor(a / 2) }
+  while (a >= 1) { nd <- tree$nodes[[format(a, scientific = FALSE, trim = TRUE)]]; if (!is.null(nd) && isTRUE(nd$locked)) return(TRUE); a <- floor(a / tree_B(tree)) }
   FALSE
 }
 leaf_best <- function(tree, ctx, id) {
@@ -408,8 +419,7 @@ leaf_best <- function(tree, ctx, id) {
   if (!length(sps)) return(NULL)
   keys <- vapply(sps, function(s) split_rank_key(ctx, s), numeric(1))
   sp <- sps[[which.max(keys)]]
-  if (ctx$settings$criterion == "logworth" && sp$logworth < ctx$settings$min_logworth) return(NULL)
-  if (sp$stat <= 0) return(NULL)
+  if (algo_stop(ctx, tree, sp)) return(NULL)
   sp
 }
 
@@ -438,6 +448,7 @@ grow_tree <- function(tree, ctx, max_splits = ctx$settings$max_splits) {
     tree <- t2
   }
   attr(tree, "split_made") <- NULL
+  if (identical(ctx$settings$algorithm, "cart")) tree <- cart_cp_prune(tree, ctx)
   tree
 }
 
@@ -454,8 +465,8 @@ route <- function(tree, Xnew) {
     num <- as.numeric(id)
     idx <- which(at == num)
     if (!length(idx)) next
-    g <- goes_left(sp, Xnew[[sp$var]][idx])
-    at[idx] <- ifelse(g$left, 2 * num, 2 * num + 1)
+    g <- child_index(sp, Xnew[[sp$var]][idx])
+    at[idx] <- tree_B(tree) * num + (g$child - 1)
     unseen[idx] <- unseen[idx] | g$unseen
     missing_used[idx] <- missing_used[idx] | g$missing
   }
@@ -508,7 +519,7 @@ skeleton_splits <- function(tree) {
   keep <- character(0)
   for (id in locked) {
     num <- as.numeric(id)
-    while (num > 1) { num <- floor(num / 2); keep <- c(keep, format(num, scientific = FALSE, trim = TRUE)) }
+    while (num > 1) { num <- floor(num / tree_B(tree)); keep <- c(keep, format(num, scientific = FALSE, trim = TRUE)) }
     # a locked node keeps its own split and everything below it
     sub <- c(id, descendants(tree, id)); keep <- c(keep, sub[vapply(sub, function(i) !is.null(tree$nodes[[i]]$split), logical(1))])
   }
@@ -517,7 +528,7 @@ skeleton_splits <- function(tree) {
   user <- names(tree$nodes)[vapply(tree$nodes, function(nd) isTRUE(nd$split$user), logical(1))]
   for (id in user) {
     num <- as.numeric(id); keep <- c(keep, id)
-    while (num > 1) { num <- floor(num / 2); keep <- c(keep, format(num, scientific = FALSE, trim = TRUE)) }
+    while (num > 1) { num <- floor(num / tree_B(tree)); keep <- c(keep, format(num, scientific = FALSE, trim = TRUE)) }
   }
   keep <- unique(keep)
   keep <- keep[order(as.numeric(keep))]
@@ -565,6 +576,13 @@ tree_go <- function(ctx, train_rows, valid_rows = integer(0), current = NULL, k 
   }
   crit2 <- ifelse(is.na(crit), -Inf, round(crit, 12))
   best <- sizes[which(crit2 == max(crit2))[1]]
+  # CART 1-SE rule: the smallest tree whose cross-validated fit is within one standard error of the best (CV only; Validation has no SE).
+  one_se <- isTRUE(ctx$settings$one_se) && identical(ctx$settings$algorithm, "cart")
+  if (one_se && !length(valid_rows) && is.finite(cv_sd[match(best, sizes)])) {
+    jb <- match(best, sizes); thr <- crit2[jb] - cv_sd[jb] / sqrt(k)
+    best <- sizes[which(crit2 >= thr)[1]]
+    method <- paste0(method, ", 1-SE rule")
+  } else if (one_se) method <- paste0(method, " (1-SE rule needs cross-validation)")
   chosen <- prune_to_order(full, base_order + best)
   hist <- data.frame(splits = sizes + length(skel$ids), training = train_r2, criterion = crit, criterion_sd = cv_sd)
   list(tree = chosen, history = hist, method = method, chosen = best + length(skel$ids), kept_user = length(skel$user), kept = length(skel$ids))
@@ -602,9 +620,8 @@ tree_split_vars <- function(tree) {
 node_path <- function(tree, id) {
   num <- as.numeric(id); parts <- character(0)
   while (num > 1) {
-    par <- floor(num / 2); pid <- format(par, scientific = FALSE, trim = TRUE)
-    r <- split_rules(tree$nodes[[pid]]$split)
-    parts <- c(if (num %% 2 == 0) r$left else r$right, parts)
+    B <- tree_B(tree); par <- floor(num / B); pid <- format(par, scientific = FALSE, trim = TRUE)
+    parts <- c(child_rule(tree$nodes[[pid]]$split, num - B * par + 1), parts)
     num <- par
   }
   if (!length(parts)) "All rows" else paste(parts, collapse = " AND ")
@@ -626,19 +643,23 @@ leaf_report <- function(tree, ctx) {
     base <- data.frame(Leaf = i, Rule = node_path(tree, i), n = s$n, stringsAsFactors = FALSE)
     if (ctx$tree_type == "regression") { base$Mean <- s$mean; base$SD <- s$sd }
     else { p <- leaf_prob(tree, i); for (k in seq_len(ctx$K)) base[[paste0("Prob[", ctx$ylev[k], "]")]] <- p[k] }
-    base$small <- s$n < 30
+    base$small <- s$n < small_cut(ctx)
     base
   })
   do.call(rbind, rows)
 }
 
+# The small-group threshold (default 30, set in Tree settings; kept in ctx$settings$small_n).
+SMALL_N_DEFAULT <- 30L
+small_cut <- function(ctx) { z <- ctx$settings$small_n; if (is.numeric(z) && length(z) == 1L && is.finite(z)) as.integer(z) else SMALL_N_DEFAULT }
+
 # Label for the n<30 badge: names every shown set under 30, e.g. "Test n<30 (21)".
 # `counts` is a named numeric vector (Training, and Validation / Test when shown).
-small_set_label <- function(counts) {
+small_set_label <- function(counts, cut = SMALL_N_DEFAULT) {
   counts <- counts[!is.na(counts)]
-  w <- which(counts < 30)
+  w <- which(counts < cut)
   if (!length(w)) return(NULL)
-  paste(sprintf("%s n<30 (%s)", names(counts)[w], format(counts[w], big.mark = ",", trim = TRUE)), collapse = "; ")
+  paste(sprintf("%s n<%d (%s)", names(counts)[w], as.integer(cut), format(counts[w], big.mark = ",", trim = TRUE)), collapse = "; ")
 }
 
 # Data for the JMP-style partition graph (Training rows). One column per leaf, width
@@ -671,7 +692,7 @@ leaf_graph_data <- function(tree, ctx, sort_level = NULL, set_n = NULL) {
         counts[[sn]] <- if (length(v) != 1L || is.na(v)) 0 else unname(v)
       }
     }
-    lab <- small_set_label(counts)
+    lab <- small_set_label(counts, small_cut(ctx))
     d$small[i] <- !is.null(lab)
     note[i] <- if (is.null(lab)) "" else lab
   }
@@ -689,21 +710,25 @@ menu_candidates <- function(ctx, rows) {
   key <- vapply(sps, function(sp) split_rank_key(ctx, sp), numeric(1))
   sps <- sps[order(-key)]
   tab <- data.frame(Variable = names(sps), Type = vapply(sps, function(sp) sp$xtype, ""),
-    `Best split` = vapply(sps, function(sp) split_rules(sp)$left, ""), LogWorth = vapply(sps, function(sp) sp$logworth, 0),
+    `Best split` = vapply(sps, split_rules_text, ""), LogWorth = vapply(sps, function(sp) crit_display(ctx, sp), 0),
     Stat = vapply(sps, function(sp) sp$stat, 0), n_left = vapply(sps, function(sp) as.numeric(sp$nL), 0), n_right = vapply(sps, function(sp) as.numeric(sp$nR), 0),
     check.names = FALSE, stringsAsFactors = FALSE)
+  tab$n_text <- vapply(sps, function(sp) paste(fmt_n(if (identical(sp$kind, "multi")) sp$child_n else c(sp$nL, sp$nR)), collapse = " / "), "")
+  tab$n_min <- vapply(sps, function(sp) min(if (identical(sp$kind, "multi")) sp$child_n else c(sp$nL, sp$nR)), 0)
   names(tab)[names(tab) == "Stat"] <- if (ctx$tree_type == "regression") "SS" else "G^2"
+  attr(tab, "crit_name") <- crit_col_name(ctx)
   list(table = tab, splits = sps)
 }
 
 # Child summaries for a (custom) split at a node: n, and rates (classification) or mean / SD (regression).
 split_preview <- function(ctx, rows, sp) {
-  gl <- goes_left(sp, ctx$X[[sp$var]][rows])$left; r <- split_rules(sp)
+  ci <- child_index(sp, ctx$X[[sp$var]][rows])$child
   one <- function(rr, side, rule) {
     y <- ctx$y[rr]; out <- data.frame(Child = side, Rule = rule, n = length(rr), stringsAsFactors = FALSE)
     if (ctx$tree_type == "regression") { out$Mean <- if (length(y)) mean(y) else NA_real_; out$SD <- if (length(y) > 1) stats::sd(y) else NA_real_ }
     else { cnt <- tabulate(y, ctx$K); for (k in seq_len(ctx$K)) out[[paste0("Rate ", ctx$ylev[k])]] <- cnt[k] / max(1, length(y)) }
     out
   }
-  rbind(one(rows[gl], "Left", r$left), one(rows[!gl], "Right", r$right))
+  k <- split_k(sp)
+  do.call(rbind, lapply(seq_len(k), function(j) one(rows[ci == j], if (k == 2L) c("Left", "Right")[j] else paste("Branch", j), child_rule(sp, j))))
 }
