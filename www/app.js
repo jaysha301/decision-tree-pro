@@ -610,11 +610,11 @@
   });
 
   // ---- v1.3 (AT29) step navigation progress: a tick on each finished step and a progress bar ----
-  var STEPS = ["data", "eda", "partition", "tree", "report", "model", "score", "hier", "indirect", "othermethods", "autodash", "rcode"];   // workflow order (AT38); the same order as TAB_ORDER in R/ui_main.R, minus "help"; a test compares them
+  var STEPS = ["data", "eda", "partition", "tree", "report", "model", "score", "hier", "indirect", "predictive", "othermethods", "autodash", "rcode"];   // workflow order (AT38); the same order as TAB_ORDER in R/ui_main.R, minus "help"; a test compares them
   window.DTP_STEPS = STEPS;
   function setProgress(done) {
     var k = 0;
-    STEPS.forEach(function (s) { var a = document.querySelector('.navbar a[data-value="' + s + '"]'); var on = !!(done && done[s]); if (on) k++; if (a) { a.classList.toggle("step-done", on); a.setAttribute("data-done", on ? "true" : "false"); } });
+    STEPS.forEach(function (s) { var a = document.querySelector('.navbar a[data-value="' + s + '"]'); var on = !!(done && done[s]); if (on) k++; if (a) { a.classList.toggle("step-done", on); a.setAttribute("data-done", on ? "true" : "false"); } var sb = document.querySelector('#studio-sidebar .sb-item[data-tab="' + s + '"]'); if (sb) { sb.classList.toggle("step-done", on); sb.setAttribute("data-done", on ? "true" : "false"); } });
     var p = document.getElementById("step-progress"); if (!p) return;
     p.querySelector(".sp-text").textContent = k + " of " + STEPS.length + " steps done"; p.querySelector(".sp-fill").style.width = Math.round(100 * k / STEPS.length) + "%"; p.setAttribute("data-done", k);
   }
@@ -860,7 +860,7 @@
   }
   function releaseToasts() {
     var p = document.getElementById("shiny-notification-panel");
-    if (p) p.classList.remove("dtp-in-slot");
+    if (p) { p.classList.remove("dtp-in-slot"); p.style.removeProperty("transform"); }
     // Leave the panel in the slot. Moving it back to the end of the body was
     // scrolling the page to the bottom (the browser tried to keep the panel in view).
     var slot = document.getElementById("dtp-toast-slot");
@@ -915,6 +915,7 @@
       p.style.setProperty("max-width", "min(360px, calc(100vw - 24px))", "important");
       p.style.removeProperty("width");
       p.style.removeProperty("visibility");
+      avoidToastOverlap();
     } finally {
       placingToasts = false;
       keepToastScroll();
@@ -929,6 +930,53 @@
       setTimeout(keepToastScroll, 2200);
     }
   }
+  // v2.0 (AT26): the Guided Studio landing puts workflow buttons near the top of the Data tab, so when the page is
+  // scrolled down to the Column roles table the sticky toast strip can sit over them. If the docked toast overlaps a
+  // control, label, header or table, move it (visually only, with a transform) to the nearest free spot in view.
+  var TOAST_HIT_SEL = "label, input, select, textarea, button, [role=button], header, h1, h2, h3, h4, h5, .navbar, .navbar-header, .navbar-nav, .navbar-brand, #dtp-top, table, thead, th, #bulk-bar, #preview, .preview-wrap, #spec-table, .spec-table, .spec-wrap, .tree-scroll, .card-header";
+  function toastHitRects(p) {
+    var els = document.querySelectorAll(TOAST_HIT_SEL), out = [];
+    for (var i = 0; i < els.length; i++) {
+      var el = els[i];
+      if (p.contains(el) || el.contains(p) || el.id === "dtp-toast-slot" || el.id === "dtp-toast-rail") continue;
+      var pane = el.closest(".tab-pane"); if (pane && getComputedStyle(pane).display === "none") continue;
+      var cs = getComputedStyle(el); if (cs.display === "none" || cs.visibility === "hidden") continue;
+      var b = el.getBoundingClientRect(); if (b.width < 2 || b.height < 2) continue;
+      out.push(b);
+    }
+    return out;
+  }
+  function rectHits(rects, x, y, W, H) {
+    for (var i = 0; i < rects.length; i++) {
+      var b = rects[i];
+      if (Math.min(x + W, b.right) - Math.max(x, b.left) > 0 && Math.min(y + H, b.bottom) - Math.max(y, b.top) > 0) return true;
+    }
+    return false;
+  }
+  var avoiding = false;
+  function avoidToastOverlap() {
+    if (avoiding) return;
+    var p = document.getElementById("shiny-notification-panel");
+    if (!p) return;
+    avoiding = true;
+    try {
+      p.style.removeProperty("transform");
+      if (!p.children || !p.children.length || !p.classList.contains("dtp-in-slot") || getComputedStyle(p).display === "none") return;
+      var rects = toastHitRects(p);
+      var r = p.getBoundingClientRect();
+      if (!rectHits(rects, r.left, r.top, r.width, r.height)) return;
+      var W = r.width, H = r.height, vw = window.innerWidth, vh = window.innerHeight;
+      var best = null, bestD = Infinity;
+      for (var y = 4; y <= vh - H - 4; y += 6) {
+        for (var x = 4; x <= vw - W - 4; x += 6) {
+          var d = Math.abs(y - r.top) + 0.25 * Math.abs(x - r.left);
+          if (d >= bestD) continue;
+          if (!rectHits(rects, x, y, W, H)) { bestD = d; best = [x, y]; }
+        }
+      }
+      if (best) p.style.setProperty("transform", "translate(" + (best[0] - r.left) + "px," + (best[1] - r.top) + "px)", "important");
+    } finally { avoiding = false; }
+  }
   function watchToasts() {
     var p = document.getElementById("shiny-notification-panel");
     if (!p) return false;
@@ -938,6 +986,7 @@
     function placeToastsSoon() { placeToasts(); if (window.requestAnimationFrame) requestAnimationFrame(placeToasts); setTimeout(placeToasts, 60); setTimeout(placeToasts, 200); }
     if (window.MutationObserver) new MutationObserver(function () { placeToastsSoon(); }).observe(p, { childList: true, subtree: true });
     window.addEventListener("resize", placeToasts);
+    if (!window.__dtpToastScrollAvoid) { window.__dtpToastScrollAvoid = 1; window.addEventListener("scroll", function () { avoidToastOverlap(); }, { passive: true }); }
     placeToastsSoon();
     return true;
   }
@@ -1024,3 +1073,132 @@
   });
 })();
 
+
+
+/* ---- v2.0 AT41 Guided Studio: grouped sidebar, desktop rail, phone drawer, landing screen ----
+   The Bootstrap tab links stay in the (hidden) navbar and still own tab switching, input$tabs and the ticks;
+   the sidebar only calls them, so every older hook keeps working. */
+(function () {
+  "use strict";
+  var PHONE_MAX = 768;
+  function isPhone() { return window.innerWidth <= PHONE_MAX; }
+  function navLink(id) { return document.querySelector('.navbar a[data-value="' + id + '"]'); }
+  function goTab(id) {
+    var a = navLink(id); if (!a) return false;
+    try { if (window.bootstrap && bootstrap.Tab) bootstrap.Tab.getOrCreateInstance(a).show(); else a.click(); } catch (e) { a.click(); }
+    return true;
+  }
+  window.DTP_GO_TAB = goTab;
+  function activeTab() { var a = document.querySelector('.navbar a.nav-link.active[data-value]'); return a ? a.getAttribute("data-value") : "data"; }
+  function setGroup(g, open) {
+    g.classList.toggle("collapsed", !open);
+    var h = g.querySelector(".sb-group-head"); if (h) h.setAttribute("aria-expanded", open ? "true" : "false");
+  }
+  function syncSubs() {
+    document.querySelectorAll("#studio-sidebar .sb-sub").forEach(function (s) {
+      var r = document.querySelector('input[name="' + s.getAttribute("data-input") + '"]:checked');
+      var on = !!r && r.value === s.getAttribute("data-choice");
+      s.classList.toggle("on", on); s.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+  }
+  function syncActive() {
+    var id = activeTab();
+    document.querySelectorAll("#studio-sidebar .sb-item").forEach(function (b) {
+      var on = b.getAttribute("data-tab") === id; b.classList.toggle("active", on);
+      if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
+    });
+    document.querySelectorAll("#studio-sidebar .sb-subs").forEach(function (s) { s.hidden = s.getAttribute("data-for") !== id; });
+    var cur = document.querySelector("#studio-sidebar .sb-item.active");
+    if (cur) {
+      var g = cur.closest(".sb-group");
+      if (g && g.classList.contains("collapsed")) setGroup(g, true);
+      var t = document.getElementById("mbar-title"); if (t) t.textContent = cur.querySelector(".sb-label").textContent;
+      var gl = document.getElementById("mbar-group"); if (gl && g) gl.textContent = g.querySelector(".sb-glabel").textContent;
+    }
+    document.body.setAttribute("data-tab", id);
+    syncSubs();
+  }
+  function setCollapsed(on) {
+    document.body.classList.toggle("sb-collapsed", on);
+    var b = document.getElementById("sb_collapse");
+    if (b) { b.setAttribute("aria-expanded", on ? "false" : "true"); b.setAttribute("aria-label", on ? "Expand the sidebar" : "Collapse the sidebar"); }
+    try { window.sessionStorage.setItem("dtp_sb_collapsed", on ? "1" : "0"); } catch (e) {}
+    setTimeout(function () { window.dispatchEvent(new Event("resize")); }, 260);
+  }
+  function openDrawer(open) {
+    document.body.classList.toggle("sb-open", open);
+    var b = document.getElementById("sb_open"); if (b) b.setAttribute("aria-expanded", open ? "true" : "false");
+    var sb = document.getElementById("studio-sidebar"); if (sb) sb.setAttribute("aria-hidden", (isPhone() && !open) ? "true" : "false");
+    if (open) { var c = document.getElementById("sb_close"); if (c) try { c.focus({ preventScroll: true }); } catch (e) {} }
+  }
+  function markDataset(key) {
+    document.querySelectorAll(".ds-card[data-sample]").forEach(function (c) {
+      var on = !!key && c.getAttribute("data-sample") === key; c.classList.toggle("active", on); c.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+  }
+  window.DTP_MARK_DATASET = markDataset;
+  function toTop() { try { window.scrollTo({ top: 0, left: 0, behavior: "instant" }); } catch (e) { window.scrollTo(0, 0); } }
+  function hideTipsSoon() { if (window.bootstrap && bootstrap.Tooltip) document.querySelectorAll(".gtip").forEach(function (el) { var t = bootstrap.Tooltip.getInstance(el); if (t) try { t.hide(); } catch (e) {} }); }
+
+  document.addEventListener("click", function (e) {
+    var t = e.target; if (!t || !t.closest) return;
+    var it = t.closest("#studio-sidebar .sb-item");
+    if (it) { goTab(it.getAttribute("data-tab")); toTop(); if (isPhone()) openDrawer(false); hideTipsSoon(); return; }
+    var sub = t.closest("#studio-sidebar .sb-sub");
+    if (sub) {
+      goTab(sub.parentNode.getAttribute("data-for"));
+      var r = document.querySelector('input[name="' + sub.getAttribute("data-input") + '"][value="' + sub.getAttribute("data-choice") + '"]');
+      if (r && !r.checked) r.click();
+      setTimeout(syncSubs, 30); if (isPhone()) openDrawer(false); return;
+    }
+    var gh = t.closest("#studio-sidebar .sb-group-head");
+    if (gh) {
+      var g = gh.closest(".sb-group");
+      if (!isPhone() && document.body.classList.contains("sb-collapsed")) { setCollapsed(false); setGroup(g, true); return; }
+      setGroup(g, g.classList.contains("collapsed")); return;
+    }
+    if (t.closest("#sb_collapse")) { setCollapsed(!document.body.classList.contains("sb-collapsed")); hideTipsSoon(); return; }
+    if (t.closest("#sb_open")) { openDrawer(!document.body.classList.contains("sb-open")); hideTipsSoon(); return; }
+    if (t.closest("#sb_close") || t.closest("#sb-backdrop")) { openDrawer(false); return; }
+    var go = t.closest("[data-goto]");
+    if (go) { e.preventDefault(); goTab(go.getAttribute("data-goto")); toTop(); hideTipsSoon(); return; }
+    var ds = t.closest(".ds-card[data-sample]");
+    if (ds) { markDataset(ds.getAttribute("data-sample")); if (window.Shiny && Shiny.setInputValue) Shiny.setInputValue("sample_pick", ds.getAttribute("data-sample"), { priority: "event" }); return; }
+    var dz = t.closest("#dropzone");
+    if (dz && !t.closest(".input-group") && !t.closest(".fmt-badge")) { var inp = dz.querySelector('input[type="file"]'); if (inp) inp.click(); }
+  });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && document.body.classList.contains("sb-open")) openDrawer(false); });
+  document.addEventListener("shown.bs.tab", function () { syncActive(); });
+  document.addEventListener("change", function (e) { var n = e.target && e.target.name; if (n === "algorithm" || n === "eda_plot_kind") syncSubs(); });
+  var lastPhone = null;
+  function onResize() {
+    var p = isPhone(); if (p === lastPhone) return; lastPhone = p;
+    if (!p) openDrawer(false);
+    var sb = document.getElementById("studio-sidebar"); if (sb) sb.setAttribute("aria-hidden", (p && !document.body.classList.contains("sb-open")) ? "true" : "false");
+  }
+  function initDrop() {
+    var dz = document.getElementById("dropzone"); if (!dz || dz.getAttribute("data-dz")) return; dz.setAttribute("data-dz", "1");
+    var depth = 0;
+    dz.addEventListener("dragenter", function (e) { e.preventDefault(); depth++; dz.classList.add("dz-over"); });
+    dz.addEventListener("dragover", function (e) { e.preventDefault(); if (e.dataTransfer) e.dataTransfer.dropEffect = "copy"; });
+    dz.addEventListener("dragleave", function () { depth = Math.max(0, depth - 1); if (!depth) dz.classList.remove("dz-over"); });
+    dz.addEventListener("drop", function (e) {
+      depth = 0; dz.classList.remove("dz-over");
+      if (e.target.closest && e.target.closest(".input-group")) return;   // Shiny's own drop target handles it
+      e.preventDefault();
+      var files = e.dataTransfer && e.dataTransfer.files, inp = dz.querySelector('input[type="file"]');
+      if (files && files.length && inp) { try { inp.files = files; inp.dispatchEvent(new Event("change", { bubbles: true })); } catch (x) {} }
+    });
+  }
+  function init() {
+    if (document.body.getAttribute("data-studio")) return; document.body.setAttribute("data-studio", "1");
+    try { if (window.sessionStorage.getItem("dtp_sb_collapsed") === "1" && !isPhone()) setCollapsed(true); } catch (e) {}
+    onResize(); syncActive(); initDrop();
+    regHandler();
+  }
+  var handlerOn = false;
+  function regHandler() { if (handlerOn || !(window.Shiny && Shiny.addCustomMessageHandler)) return; handlerOn = true; Shiny.addCustomMessageHandler("dtp_dataset", function (m) { markDataset(m && m.key); }); }
+  window.addEventListener("resize", onResize);
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
+  document.addEventListener("shiny:connected", function () { regHandler(); syncActive(); syncSubs(); });
+})();

@@ -138,6 +138,7 @@ indirect_server <- function(input, output, session, rv, prep_ok, event_level) {
       do.call(run_indirect_effects, c(list(df = d), a)) }), error = function(e) e)
     if (inherits(res, "error")) { iv$res <- NULL; iv$err <- sub("^Error in [^:]*: ", "", conditionMessage(res)); rv$ie_code <- NULL; return() }
     iv$err <- NULL; iv$res <- res; rv$ie_code <- ie_rcode_lines(a, res)
+    rl_add(rv, "indirect", "Indirect effects", sprintf("%s: %s -> %s -> %s", switch(meth, sobel = "Classic regression + Sobel", mediation = "Bootstrap mediation", "Path analysis (lavaan)"), a$x, paste(a$mediators, collapse = " + "), a$y), rv$ie_code, "ie")
   })
   output$ie_takeaway <- shiny::renderUI({
     if (!is.null(iv$err)) return(htmltools::tags$div(class = "alert alert-warning", id = "ie_error", role = "alert", iv$err))

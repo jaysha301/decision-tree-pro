@@ -1,5 +1,5 @@
 Decision Tree Pro leak check: PASS
-date: 2026-12-11 14:08 HST  parent: 314fdbb (checked with uncommitted changes, before the commit that includes this log)  history scope: main..HEAD
+date: 2026-12-17 08:35 HST  parent: d0ce0fd (checked with uncommitted changes, before the commit that includes this log)  history scope: main..HEAD
 ok   tree [credentials/tokens]
 ok   tree [local paths]
 ok   tree [loopback IP]

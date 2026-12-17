@@ -3,9 +3,34 @@
 
 MODEL_TYPES <- c("Continuous", "Binary", "Nominal", "Ordinal")
 
-# Read a CSV with delimiter sniffing and BOM handling. Returns a data.frame of
-# raw (character or numeric) columns with the original names kept.
-read_data_file <- function(path) {
+# Read a data file. CSV / text: delimiter sniffing and BOM handling. Excel (.xlsx, .xls): first sheet via readxl
+# (optional package). RDS: a saved data frame. Returns a data.frame of raw (character, numeric or logical)
+# columns with the original names kept. The type comes from the file name's extension.
+read_data_file <- function(path, name = path) {
+  ext <- tolower(sub(".*\\.", "", basename(name)))
+  if (ext %in% c("xlsx", "xls", "rds")) {
+    if (ext == "rds") {
+      df <- readRDS(path)
+      if (!is.data.frame(df)) stop("The .rds file must hold a data frame (a table of rows and columns).")
+    } else {
+      if (!requireNamespace("readxl", quietly = TRUE)) stop("Reading Excel files needs the readxl package: install.packages(\"readxl\"), or save the sheet as CSV.")
+      df <- readxl::read_excel(path, sheet = 1, na = c("", "NA", "N/A", "NaN", "null", "NULL", "."), guess_max = 10000)
+    }
+    df <- as.data.frame(df, stringsAsFactors = FALSE, check.names = FALSE)
+    for (j in seq_along(df)) {
+      x <- df[[j]]
+      if (is.factor(x)) df[[j]] <- as.character(x)
+      else if (inherits(x, c("POSIXt", "Date"))) df[[j]] <- format(x)
+      else if (!is.atomic(x) || !is.null(dim(x))) df[[j]] <- vapply(x, function(v) paste(format(v), collapse = " "), character(1))
+      else if (is.character(x)) df[[j]] <- trimws(x)
+    }
+    if (!nrow(df) || !ncol(df)) stop("The file is empty.")
+    nm <- names(df); if (is.null(nm)) nm <- rep("", ncol(df))
+    nm[is.na(nm)] <- ""
+    names(df) <- make.unique(ifelse(nchar(trimws(nm)) == 0, "V", trimws(nm)))
+    rownames(df) <- NULL
+    return(df)
+  }
   first <- readLines(path, n = 5L, warn = FALSE, encoding = "UTF-8")
   if (!length(first)) stop("The file is empty.")
   first[1] <- sub("^\ufeff", "", first[1])

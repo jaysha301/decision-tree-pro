@@ -4,7 +4,7 @@
 
 GLOSSARY <- utils::read.csv(sep = "|", quote = "", stringsAsFactors = FALSE, strip.white = TRUE, text = '
 key|term|group|definition
-upload|Upload a file|Data|Load your own data as a CSV file (comma, semicolon or tab separated). It stays in this session and is not saved anywhere.
+upload|Upload a file|Data|Load your own data: a CSV file (comma, semicolon or tab separated), an Excel workbook (.xlsx or .xls, first sheet) or an R data file (.rds holding a data frame). Drag it onto the box or browse for it. It stays in this session and is not saved anywhere.
 sample|Sample datasets|Data|Load a ready-made public dataset to try the app. Each one lists its source and license in the Help tab.
 y_var|Dependent variable (Y)|Data|The column you want to explain or predict, such as price or whether an employee left.
 x_vars|Predictors (X)|Data|The columns the tree may use to split the rows into groups.
@@ -350,6 +350,66 @@ ie_route|Route|Indirect effects|Which variable the arrow starts from and which i
 ie_eq|Equation|Indirect effects|The regression fitted at this step. The classic method fits three: Y on X (total c), M on X (a), and Y on X and M (b and direct c\').
 ie_model|Model|Indirect effects|Linear (lm) for a numeric outcome, logistic (glm) for a two-level outcome.
 ie_fit|Model fit|Indirect effects|How well the path model reproduces the data: CFI and TLI near 1 (0.95 or more is good), RMSEA and SRMR near 0 (0.06 and 0.08 or less). A saturated model (df = 0) fits perfectly by construction, so these are not informative.
+sample_card|Built-in dataset|Data|Click a card to load that public sample right away. The tick marks the dataset in use; rows and columns are the size of the file.
+landing_workflow|Analysis workflow|Navigation|The usual path through the studio: explore the columns, grow an interactive decision tree, test indirect effects, then take the reproducible R script. Click a step to go there.
+studio_privacy|Privacy and reproducibility|Navigation|Your data stays in this session and is not saved anywhere. Every step is written to the R Code tab so the analysis can be checked and run again.
+nav_collapse|Collapse the sidebar|Navigation|Shrink the sidebar to a slim rail of icons to give charts more room; click again to show the labels.
+nav_drawer|Navigation menu|Navigation|Open or close the list of analysis steps (on a small screen).
+navg_setup|1. Data & Setup|Navigation|Load a file or a built-in dataset, pick the outcome (Y) and set each column\'s modeling type and role.
+navg_explore|2. Exploratory|Navigation|Look at the columns before modeling: correlations, heatmaps, networks, chord diagrams, pairs and distributions.
+navg_trees|3. Interactive Trees|Navigation|Split the rows, grow and prune the tree with any of five algorithms, read the report, model the tree\'s variables and score new rows.
+navg_stats|4. Regression & Stats|Navigation|Hierarchical regression in blocks and indirect effects (mediation and path analysis).
+navg_predict|5. Predictive & Discovery|Navigation|Predictive models compared on the same split, plus discovery tools: rule mining, stable rules, error slicing and the auto dashboard.
+navg_code|6. R Code & Help|Navigation|The reproducible R script of everything you did, and the help pages with the full glossary.
+tab_predictive|Predictive Modeling Studio|Navigation|Fit random forest, XGBoost, decision tree and logistic or linear models on one Training / Validation / Test split, compare them side by side and score a new file.
+pm_section|Studio sections|Predictive|Switch between fitting and checking models, the side-by-side model comparison and scoring a new file.
+pm_controls|Model settings|Predictive|Pick a technique and its settings. Every model is fitted on the Training rows and checked on Validation and Test.
+pm_algo|Technique|Predictive|Random forest: many trees voting together. XGBoost: trees built one after another, each fixing the last one. Decision tree: one readable tree. Regression: logistic (two classes), multinomial (more classes) or linear (a number).
+pm_rf_trees|Number of trees|Predictive|How many trees the random forest grows. More trees give steadier results but take longer; 300 to 1,000 is typical.
+pm_rf_mtry|Predictors per split (mtry)|Predictive|How many randomly chosen predictors each split may look at. 0 = automatic (the square root of the number of predictors for classes, a third for a number).
+pm_rf_min_node|Minimum leaf size|Predictive|The smallest number of rows a leaf of each forest tree may hold. 0 = automatic. Larger values give smoother, less overfitted forests.
+pm_rf_imp|Importance type|Predictive|Permutation: how much worse the forest gets when a predictor is shuffled. Impurity: how much the predictor cleans up the splits. Permutation is the more honest of the two.
+pm_xgb_nrounds|Boosting rounds|Predictive|How many trees XGBoost adds one after another. More rounds fit Training more closely; too many overfit.
+pm_xgb_depth|Maximum tree depth|Predictive|How many questions deep each XGBoost tree may go. 3 to 6 is typical; deeper trees catch interactions but overfit faster.
+pm_xgb_eta|Learning rate (eta)|Predictive|How big a step each new tree takes. Smaller values learn more slowly and usually need more rounds, but generalize better.
+pm_xgb_subsample|Row sample per tree|Predictive|The share of Training rows each XGBoost tree sees (1 = all rows). Values like 0.8 add randomness that can reduce overfitting.
+pm_tree_cp|Complexity (cp)|Predictive|A split is kept only if it improves the fit by at least this share. Smaller values grow bigger trees.
+pm_tree_depth|Maximum depth|Predictive|The most levels of questions the decision tree may ask.
+pm_tree_minbucket|Minimum leaf size|Predictive|The smallest number of Training rows a leaf of the decision tree may hold.
+pm_reg_info|Regression model|Predictive|The app picks the regression for your Y: logistic for two classes, multinomial logistic for three or more, linear for a number. It warns when a logistic fit hits separation or does not converge.
+pm_seed|Random seed|Predictive|Fixes the random draws of the random forest and XGBoost so the same settings always give the same model.
+pm_cv|k-fold cross-validation|Predictive|Optional: also split the Training rows into k parts, fit k times leaving one part out each time, and report the average and spread of the main metric.
+pm_cv_k|Number of folds (k)|Predictive|How many parts the Training rows are split into for cross-validation (3 to 10).
+pm_fit|Fit model|Predictive|Fit the chosen technique with these settings. Each fit is added to the R Code tab as its own numbered result, so earlier fits are never replaced.
+pm_fit_all|Fit all 4 models|Predictive|Fit the random forest, XGBoost, the decision tree and the regression with their current settings, one after another, for a quick comparison.
+pm_view|Model to inspect|Predictive|Choose which fitted model the cards below describe. Every fit in this session stays available until the data, Y or partition changes.
+pm_takeaway|Takeaway|Predictive|The finding in plain words, judged on Validation rows (or Test when there is no Validation set), with n.
+pm_keep|Keep in mind|Predictive|Limits of what the model can tell you.
+pm_nstrip|Rows per set|Predictive|How many rows are in Training (fit the model), Validation (compare and tune) and Test (final honest check). Set them on the Partition tab.
+pm_metrics|Metrics by set|Predictive|The same measures on Training, Validation and Test. Training is always flattering; a big gap to Validation or Test means overfitting.
+pm_events|Events|Predictive|How many rows in the set belong to the event level.
+pm_precision|Precision|Predictive|Of the rows the model flags as the event, the share that really are. Higher means fewer false alarms.
+pm_recall|Recall|Predictive|Of the rows that really are the event, the share the model flags. Higher means fewer missed events.
+pm_f1|F1 score|Predictive|A single score that balances precision and recall (their harmonic mean), from 0 to 1.
+pm_brier|Brier score|Predictive|The average squared gap between the predicted probability and what happened (0 or 1). Lower is better; 0 is perfect.
+pm_macro_f1|Macro-F1|Predictive|The F1 score worked out for each class and then averaged, so a small class counts as much as a large one.
+pm_adj_r2|Adjusted R-square|Predictive|R-square with a penalty for the number of model terms, so a bigger model does not look better just for being bigger.
+pm_cm|Threshold and confusion matrix|Predictive|Move the threshold to see how the counts of caught events, missed events and false alarms change. Nothing is refitted.
+pm_cm_set|Rows to show|Predictive|Which set the confusion matrix and the scores above it use.
+pm_thr_f1|Best F1 threshold|Predictive|Set the threshold that gives the best F1 on Validation (Training when there is no Validation set). Never chosen on Test.
+pm_thr_youden|Best Youden J threshold|Predictive|Set the threshold that best balances recall and specificity (Youden J = recall + specificity - 1) on Validation (or Training). Never chosen on Test.
+pm_importance|Variable importance|Predictive|Which predictors the model leans on most, scaled so the top one is 100. It shows association, not cause.
+pm_board|Model comparison leaderboard|Predictive|Every fitted model side by side on the same rows, ranked on Validation (or Test when there is no Validation set): AUC for two classes, Macro-F1 for more, RMSE for a number.
+pm_board_plot|Metric comparison|Predictive|Each model on Training, Validation and Test. A long line from Training to the other sets means overfitting.
+pm_roc_models|ROC curves of all models|Predictive|Every two-class model on the ranking set. The highest curve ranks the rows best.
+pm_inspect|Inspect|Predictive|Open this model in Train & evaluate to see its metrics, curves and importance.
+pm_new_data|Score a new dataset|Predictive|Upload a CSV or Excel file with the same predictor columns, pick a fitted model and get a prediction for every row.
+pm_new_file|New file|Predictive|A CSV or Excel (.xlsx or .xls) file with the predictor columns the model uses. Extra columns are kept but not used.
+pm_score_model|Model for scoring|Predictive|The fitted model that scores the new rows.
+pm_score_run|Score the file|Predictive|Predict every row of the new file. The run is added to the R Code tab as its own numbered result.
+pm_schema|Column check|Predictive|Checks the new file has every predictor the model needs, and reports missing values filled in and category levels the model has not seen.
+pm_scored|Scored rows|Predictive|The new rows with the prediction columns first: .pred_class and .pred_prob_ (classes) or .pred_value (a number).
+pm_dl_scored|Download scored CSV|Predictive|Save the whole scored file, every original column plus the prediction columns, as a CSV.
 ')
 
 stopifnot(!anyDuplicated(GLOSSARY$key))

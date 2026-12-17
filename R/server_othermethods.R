@@ -26,10 +26,11 @@ othermethods_server <- function(input, output, session, rv, prep_ok, sets, sn, e
     if (inherits(res, "error")) { om$rules <- NULL; om$err <- friendly_msg(res); return() }
     om$rules <- res
     rv$om_code <- list(focus = attr(res, "info")$focus, min_n = min_n, max_len = max_len, small_n = sn(), sort = input$om_sort %||% "lift_high", top = as.integer(input$om_top %||% 8L))
+    rl_add(rv, "other", "Other methods", "rule mining", rc_om_lines(rv$om_code), "om", sub = "rules")
   })
   sorted <- shiny::reactive({ r <- om$rules; shiny::req(r); by <- input$om_sort %||% "lift_high"
     om_sort(r, by = sub("_(high|low)$", "", by), direction = if (grepl("_low$", by)) "low" else "high") })
-  shiny::observeEvent(list(input$om_sort, input$om_top), { if (!is.null(rv$om_code)) { cd <- rv$om_code; cd$sort <- input$om_sort; cd$top <- as.integer(input$om_top %||% 8L); rv$om_code <- cd } })
+  shiny::observeEvent(list(input$om_sort, input$om_top), { if (!is.null(rv$om_code)) { cd <- rv$om_code; cd$sort <- input$om_sort; cd$top <- as.integer(input$om_top %||% 8L); rv$om_code <- cd; rl_update_last(rv, "other", "rules", rc_om_lines(cd)) } })
   output$om_status <- shiny::renderUI({
     miss <- om_note_missing()
     htmltools::tagList(if (!is.null(om$err)) htmltools::tags$p(class = "explore-missing", id = "om_error", om$err),
@@ -73,6 +74,7 @@ othermethods_server <- function(input, output, session, rv, prep_ok, sets, sn, e
       om_sirus(p$data, p$y, p$x_vars, rows = s$Training, focus = focus, trees = trees, p0 = p0, min_n = min_n, small_n = sn(), seed = seed)), error = function(e) e)
     if (inherits(res, "error")) { om$si <- NULL; om$si_err <- friendly_msg(res); return() }
     om$si <- res; rv$om_si_code <- list(focus = attr(res, "info")$focus, trees = trees, p0 = p0, min_n = min_n, seed = seed, small_n = sn())
+    rl_add(rv, "other", "Other methods", "SIRUS-style stable rules", rc_si_lines(rv$om_si_code), "si", sub = "sirus")
   })
   output$om_si_head <- shiny::renderUI({
     if (!is.null(om$si_err)) return(htmltools::tags$p(class = "explore-missing", id = "om_si_error", om$si_err))
@@ -91,6 +93,7 @@ othermethods_server <- function(input, output, session, rv, prep_ok, sets, sn, e
       om_compare(p$data, p$y, p$x_vars, rows = s$Training, focus = focus, folds = 5L, trees = min(trees, 200L), p0 = p0, min_n = min_n, seed = seed)), error = function(e) e)
     if (inherits(res, "error")) { om$cmp <- NULL; om$cmp_err <- friendly_msg(res); return() }
     om$cmp <- res; rv$om_cmp_code <- list(focus = attr(res, "info")$focus, trees = min(trees, 200L), p0 = p0, min_n = min_n, seed = seed)
+    rl_add(rv, "other", "Other methods", "rules vs a tree", rc_cmp_lines(rv$om_cmp_code), "cmp", sub = "compare")
   })
   output$om_cmp_head <- shiny::renderUI({
     if (!is.null(om$cmp_err)) return(htmltools::tags$p(class = "explore-missing", id = "om_cmp_error", om$cmp_err))
@@ -120,6 +123,7 @@ othermethods_server <- function(input, output, session, rv, prep_ok, sets, sn, e
     if (inherits(res, "error")) { om$er <- NULL; om$er_g <- NULL; om$er_err <- friendly_msg(res); return() }
     om$er <- res$e; om$er_g <- res$g
     rv$om_er_code <- list(focus = attr(res$e, "info")$focus, folds = folds, trees = trees, seed = seed, thr = thr, min_n = min_n, small_n = sn())
+    rl_add(rv, "other", "Other methods", "model error slicing", rc_er_lines(rv$om_er_code), "er", sub = "errors")
   })
   output$om_er_head <- shiny::renderUI({
     if (!is.null(om$er_err)) return(htmltools::tags$p(class = "explore-missing", id = "om_er_error", om$er_err))
@@ -146,6 +150,7 @@ othermethods_server <- function(input, output, session, rv, prep_ok, sets, sn, e
       om_explain(p$data, e, trees = i$trees, seed = i$seed)), error = function(z) z)
     if (inherits(res, "error")) { om$ex <- NULL; om$ex_err <- friendly_msg(res); return() }
     om$ex <- res; rv$om_ex_code <- list(n_shap = OM_SHAP_CAP, n_bg = OM_SHAP_BG)
+    rl_add(rv, "other", "Other methods", "explain the forest", rc_ex_lines(), "ex", sub = "explain")
   })
   output$om_ex_head <- shiny::renderUI({
     miss <- c(if (!om_has_dalex()) "Permutation importance needs the DALEX package: install.packages(\"DALEX\").", if (!om_has_shap()) "SHAP values need the shapviz, kernelshap and xgboost packages (shapviz loads xgboost): install.packages(c(\"shapviz\", \"kernelshap\", \"xgboost\")).")

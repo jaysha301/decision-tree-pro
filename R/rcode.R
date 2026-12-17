@@ -161,7 +161,7 @@ rc_settings_line <- function(s) {
 RC_ENTRY <- c("read_data_file", "clean_columns", "detect_column_types", "prepare_model_data", "default_event", "spec_set_type", "spec_set_role", "spec_set_y",
   "spec_preset_types", "spec_bulk", "spec_check", "spec_restore", "make_partition", "partition_from_column", "make_ctx", "new_tree", "split_best_leaf", "apply_split", "prune_below",
   "tree_go", "dtp_split", "dtp_expect_split", "dtp_lock", "dtp_event_idx", "dtp_sets", "dtp_tree_table", "metrics_table", "leaf_report", "column_contributions",
-  "fit_tree_vars_model", "score_rows", "hier_fit", "hier_steps_display", "eda_cor", "eda_filter", "explore_prepare", "explore_draw", "explore_title", "explore_note", "explore_opts", "explore_missing", "run_indirect_effects", "prep_indirect_data", "om_rules", "om_sort", "om_note", "om_table", "om_anatomy", "om_upset", "om_has_upset", "om_sirus", "om_sirus_table", "om_sirus_note", "om_compare", "om_compare_table", "om_compare_note", "om_errors", "om_err_title", "om_err_note", "om_err_table", "om_exception_plot", "om_error_groups", "om_error_groups_title", "om_explain", "om_dalex_plot", "om_shap_plot", "autodash_missing", "autodash_prepare", "autodash_build", "autodash_save_html", "missing_summary", "cramers_table", "dtp_summary", "n_splits")
+  "fit_tree_vars_model", "score_rows", "hier_fit", "hier_steps_display", "eda_cor", "eda_filter", "explore_prepare", "explore_draw", "explore_title", "explore_note", "explore_opts", "explore_missing", "run_indirect_effects", "prep_indirect_data", "om_rules", "om_sort", "om_note", "om_table", "om_anatomy", "om_upset", "om_has_upset", "om_sirus", "om_sirus_table", "om_sirus_note", "om_compare", "om_compare_table", "om_compare_note", "om_errors", "om_err_title", "om_err_note", "om_err_table", "om_exception_plot", "om_error_groups", "om_error_groups_title", "om_explain", "om_dalex_plot", "om_shap_plot", "fit_predictive_model", "eval_predictive_model", "build_predictive_leaderboard", "score_predictive_new_data", "pm_best_threshold", "print.dtp_pm", "print.dtp_pm_eval", "autodash_missing", "autodash_prepare", "autodash_build", "autodash_save_html", "missing_summary", "cramers_table", "dtp_summary", "n_splits")
 RC_SKIP <- c("app_server", "app_ui", "hier_eda_server", "indirect_server", "rcode_build", "rcode_engine")
 
 # The engine: every app function the script needs (found by walking the calls), copied verbatim.
@@ -203,8 +203,16 @@ rcode_build <- function(st, engine = TRUE) {
   L <- character(0); add <- function(...) L <<- c(L, ...)
   step_no <- 0L; step <- function(title) { step_no <<- step_no + 1L; add("", strrep("#", 78), sprintf("# Step %d. %s", step_no, title), strrep("#", 78)) }
   eng <- rcode_engine()
+  # v2.0 (AT40): the append-only run log. Without st$runlog (older callers) every section below keeps its one-slot form.
+  ents_of <- function(k) Filter(function(e) identical(e$kind, k), st$runlog %||% list())
+  use_log <- function(k) length(ents_of(k)) > 0L
+  entry_lines <- function(e, i) { nm <- sprintf("%s_%d", RL_PREFIX[[e$kind]], i)
+    c(sprintf("# App run order #%s%s. Its result is kept as %s; later runs never replace it.", e$seq, if (nzchar(e$at %||% "")) paste0(", ", e$at) else "", nm),
+      gsub("<<N>>", i, e$code, fixed = TRUE), if (!is.null(e$result)) sprintf("%s <- %s", nm, e$result)) }
+  emit_steps <- function(k) { es <- ents_of(k); for (i in seq_along(es)) { e <- es[[i]]; step(sprintf("%s #%d (%s)", e$title, i, e$label)); add(entry_lines(e, i)) } }
+  emit_eda <- function() { es <- ents_of("eda"); for (i in seq_along(es)) add("", sprintf("# --- Explore view #%d: %s ---", i, es[[i]]$label), entry_lines(es[[i]], i)) }
   base_pk <- c("stats", "utils", "graphics", "grDevices", "grid")
-  cran <- setdiff(c(eng$packages, if (eng$magrittr) "magrittr"), c(base_pk, EXPLORE_PKGS, AD_PKGS, "htmltools", "htmlwidgets"))   # the Explore view packages are optional: checked where they are used
+  cran <- setdiff(c(eng$packages, if (eng$magrittr) "magrittr"), c(base_pk, EXPLORE_PKGS, AD_PKGS, "htmltools", "htmlwidgets", "readxl", "xgboost"))   # readxl only reads Excel uploads (checked in read_data_file); xgboost only fits XGBoost models (checked in fit_predictive_model); the Explore view packages are optional: checked where they are used
   add("# =============================================================================",
       sprintf("# Decision Tree Pro v%s: reproducible R script of this session", APP_VERSION),
       sprintf("# Generated %s. Every action you took in the app, in order (undone steps left out).", rc_stamp()),
@@ -265,16 +273,9 @@ rcode_build <- function(st, engine = TRUE) {
         "  else if (is.numeric(b)) graphics::boxplot(b ~ factor(a), xlab = px, ylab = py, col = \"#D0D4D9\") else if (is.numeric(a)) graphics::boxplot(a ~ factor(b), xlab = py, ylab = px, col = \"#D0D4D9\")",
         "  else graphics::mosaicplot(table(a, b), main = paste(px, \"by\", py), color = c(\"#1F3A5F\", \"#9AA0A6\", \"#D0D4D9\")) }",
         "invisible(grDevices::dev.off())")
-    for (k in names(ed$plots)) { pl <- ed$plots[[k]]; o <- pl$opts; kd <- EXPLORE_KINDS[[k]]
-      add("", sprintf("# Explore view: %s", kd$label),
-          sprintf("if (is.null(explore_missing(%s))) {", rc_lit(k)),
-          sprintf("  ex <- explore_prepare(eda_data, eda_vars, y = prep$y, method = %s, order = %s, small_n = %s, cap = EXPLORE_CAP, seed = 1L)", rc_lit(pl$method), rc_lit(pl$order), rc_lit(as.integer(pl$small_n))),
-          sprintf("  eo <- explore_opts(shape = %s, type = %s, coef = %s, sig = %s, threshold = %s, layout = %s, focus = %s, max_cols = %s)", rc_lit(o$shape), rc_lit(o$type), rc_lit(o$coef), rc_lit(o$sig), rc_lit(o$threshold), rc_lit(o$layout), if (is.null(o$focus)) "NULL" else rc_lit(o$focus), rc_lit(as.integer(o$max_cols))),
-          sprintf("  grDevices::png(%s, width = 1800, height = %d, res = 200)", rc_lit(sprintf("decision_tree_pro_explore_%s.png", k)), as.integer(round(1800 * kd$aspect))),
-          sprintf("  explore_draw(%s, ex, eo, title = explore_title(%s, ex, eo), caption = explore_note(%s, ex, eo)[1])", rc_lit(k), rc_lit(k), rc_lit(k)),
-          "  invisible(grDevices::dev.off())",
-          sprintf("} else message(explore_missing(%s))", rc_lit(k))) }
+    if (use_log("eda")) emit_eda() else for (k in names(ed$plots)) add(rc_eda_view_lines(k, ed$plots[[k]]))
   }
+  if (is.null(st$eda) && use_log("eda")) { step("Explore data (full data): views you ran"); add("eda_data <- prep$data", "eda_vars <- prep$x_vars"); emit_eda() }
   # ---- partition ----
   step("Partition (Training / Validation / Test)")
   pt <- st$part
@@ -286,12 +287,24 @@ rcode_build <- function(st, engine = TRUE) {
   add("sets <- dtp_sets(part)", "print(vapply(sets, length, integer(1)))   # n per set")
   # ---- tree ----
   step("Tree: settings, Split, Go, manual and custom splits, prunes and locks")
-  add(rc_settings_line(st$settings0), "tree <- new_tree(ctx, sets$Training)")
-  cur <- st$settings0
-  for (e in st$tlog) {
-    if (!identical(e$settings, cur)) { add("# Tree settings changed", rc_settings_line(e$settings)); cur <- e$settings }
-    add(paste("#", e$title), e$code)
+  # Every algorithm's steps in the order they were taken; switching algorithms saves the tree (tree_<algorithm>_<n>) and later restores it.
+  tree_ents <- st$tlog_all %||% st$tlog
+  algo_of <- function(s) s$algorithm %||% "partition"
+  s0 <- if (length(tree_ents)) tree_ents[[1]]$settings else st$settings0
+  add(rc_settings_line(s0), "tree <- new_tree(ctx, sets$Training)")
+  cur <- s0; act <- algo_of(s0); seg_n <- list(); snap <- list(); seg_has <- FALSE
+  close_seg <- function() if (seg_has) { j <- (seg_n[[act]] %||% 0L) + 1L; seg_n[[act]] <<- j; nm <- sprintf("tree_%s_%d", act, j)
+    add(sprintf("%s <- tree   # saved: the %s tree after this stretch of work", nm, algo_label(act))); snap[[act]] <<- nm; seg_has <<- FALSE }
+  switch_to <- function(s) { close_seg(); a <- algo_of(s)
+    add("", sprintf("# --- Switched to %s ---", algo_label(a)), rc_settings_line(s),
+        if (!is.null(snap[[a]])) sprintf("tree <- %s   # back to the %s tree saved earlier", snap[[a]], algo_label(a)) else "tree <- new_tree(ctx, sets$Training)")
+    act <<- a; cur <<- s }
+  for (e in tree_ents) {
+    if (!identical(algo_of(e$settings), act)) switch_to(e$settings)
+    else if (!identical(e$settings, cur)) { add("# Tree settings changed", rc_settings_line(e$settings)); cur <- e$settings }
+    add(paste("#", e$title), e$code); seg_has <- TRUE
   }
+  if (!identical(algo_of(st$settings), act)) switch_to(st$settings) else close_seg()
   if (!identical(st$settings, cur)) add("# Current tree settings", rc_settings_line(st$settings))
   add("tree_nodes <- dtp_tree_table(tree, ctx)", "print(tree_nodes, row.names = FALSE)")
   # ---- report ----
@@ -301,78 +314,47 @@ rcode_build <- function(st, engine = TRUE) {
       "print(metrics_table(tree, ctx, shown_sets, event_idx, threshold))",
       "print(leaf_report(tree, ctx))", "print(column_contributions(tree, ctx))")
   # ---- model ----
-  tv_line <- "tv <- NULL"
-  if (!is.null(st$tv_vars)) {
-    step("Tree-variables model (relative weights)")
-    add(sprintf("tv_vars <- %s", rc_lit(st$tv_vars)),
-        "tv <- fit_tree_vars_model(prep, sets$Training, tv_vars, event = event_level, other_sets = sets[c(\"Validation\", \"Test\")],",
-        "                          contrib_order = column_contributions(tree, ctx)$Variable)",
-        "print(tv$fit); print(tv$weights); print(tv$coef)")
-  } else add("", "tv <- NULL   # the Tree-variables model tab was not used")
+  if (use_log("model")) { emit_steps("model"); add(if (!is.null(st$tv_vars)) sprintf("tv <- model_%d   # the model fitted last", length(ents_of("model"))) else "tv <- NULL   # no tree-variables model is current") }
+  else if (!is.null(st$tv_vars)) { step("Tree-variables model (relative weights)"); add(rc_tv_lines(st$tv_vars)) }
+  else add("", "tv <- NULL   # the Tree-variables model tab was not used")
   # ---- scoring ----
-  if (!is.null(st$score)) {
-    step("Score a new file")
-    add(sprintf("SCORE_FILE <- Sys.getenv(\"DTP_SCORE_FILE\", %s)", rc_lit(st$score$file)),
-        "score_df <- clean_columns(read_data_file(SCORE_FILE))",
-        sprintf("scored <- score_rows(tree, ctx, score_df, map = %s, event_idx = event_idx, threshold = threshold, include_probs = %s)", rc_lit(st$score$map), rc_lit(isTRUE(st$score$include_probs))),
-        "print(utils::head(scored$out)); if (!is.null(scored$met)) print(scored$met)",
-        "# utils::write.csv(scored$out, \"scored.csv\", row.names = FALSE)")
-  } else add("scored <- NULL")
+  if (use_log("score")) { add("# Scored with the final tree built above."); emit_steps("score"); add(if (!is.null(st$score)) sprintf("scored <- score_%d   # the file scored last", length(ents_of("score"))) else "scored <- NULL") }
+  else if (!is.null(st$score)) { step("Score a new file"); add(rc_score_lines(st$score)) }
+  else add("scored <- NULL")
   # ---- hierarchical ----
-  if (!is.null(st$hier_blocks)) {
-    step("Hierarchical regression (full data)")
-    add(sprintf("blocks <- %s", rc_lit(st$hier_blocks)), "hier <- hier_fit(prep, blocks, event = event_level)",
-        "print(hier_steps_display(hier))", "for (v in hier$verdicts) cat(\"-\", v, \"\\n\")")
-  } else add("hier <- NULL   # the Hierarchical regression tab was not fitted")
+  if (use_log("hier")) { emit_steps("hier"); add(if (!is.null(st$hier_blocks)) sprintf("hier <- hier_%d   # the fit shown last", length(ents_of("hier"))) else "hier <- NULL   # the latest fit failed or was cleared") }
+  else if (!is.null(st$hier_blocks)) { step("Hierarchical regression (full data)"); add(rc_hier_lines(st$hier_blocks)) }
+  else add("hier <- NULL   # the Hierarchical regression tab was not fitted")
   # ---- Indirect effects (mediation and path analysis) ----
-  if (!is.null(st$indirect)) {
-    step("Indirect effects: mediation and path analysis (full data)")
-    add(st$indirect)
+  if (use_log("indirect")) emit_steps("indirect")
+  else if (!is.null(st$indirect)) { step("Indirect effects: mediation and path analysis (full data)"); add(st$indirect) }
+  # ---- Predictive Modeling Studio (AT42): every fit and scoring run in the order run, numbered per family ----
+  pe <- Filter(function(e) e$kind %in% RL_PRED_KINDS, st$runlog %||% list())
+  if (length(pe)) {
+    add("", "# Predictive Modeling Studio: models are fitted on sets$Training and checked on Validation and Test (same partition as the tree).")
+    cnt <- list()
+    for (e in pe) { i <- (cnt[[e$kind]] %||% 0L) + 1L; cnt[[e$kind]] <- i; step(sprintf("%s #%d (%s)", e$title, i, e$label)); add(entry_lines(e, i)) }
   }
   # ---- Other methods (rule mining, SIRUS-style rules) ----
-  if (!is.null(st$othermethods) || !is.null(st$othermethods_si) || !is.null(st$othermethods_cmp) || !is.null(st$othermethods_er)) {
+  if (use_log("other")) {   # one Other methods step holding every run in order (each run keeps its own numbered object)
     step("Other methods: groups that stand out (rule mining) and stable rules from a random forest")
     add("# Training rows only. Groups smaller than the minimum group size are never searched; groups under the small-group setting are flagged.")
-    if (!is.null(st$othermethods)) { oi <- st$othermethods; srt <- oi$sort %||% "lift_high"
-      add(sprintf("om <- om_rules(prep$data, prep$y, prep$x_vars, rows = sets$Training, focus = %s, min_n = %s, max_len = %s, small_n = %s)   # uses the nuggets package when installed, else the same search in R",
-                  if (is.null(oi$focus)) "NULL" else rc_lit(oi$focus), rc_lit(as.integer(oi$min_n)), rc_lit(as.integer(oi$max_len)), rc_lit(as.integer(oi$small_n))),
-          sprintf("om <- om_sort(om, by = %s, direction = %s)", rc_lit(sub("_(high|low)$", "", srt)), rc_lit(if (grepl("_low$", srt)) "low" else "high")),
-          "print(om_note(om)); print(utils::head(om_table(om), 20))",
-          sprintf("grDevices::png(\"decision_tree_pro_rule_anatomy.png\", width = 1800, height = 1300, res = 200); print(om_anatomy(om, top = %s)); invisible(grDevices::dev.off())", rc_lit(as.integer(oi$top %||% 8L))),
-          "if (om_has_upset()) { grDevices::png(\"decision_tree_pro_rule_overlap.png\", width = 1800, height = 1100, res = 200); print(om_upset(om)); invisible(grDevices::dev.off()) }") }
-    if (!is.null(st$othermethods_si)) { si <- st$othermethods_si
-      add(sprintf("si <- om_sirus(prep$data, prep$y, prep$x_vars, rows = sets$Training, focus = %s, trees = %s, p0 = %s, min_n = %s, small_n = %s, seed = %s)   # SIRUS-style rules (in-app)",
-                  if (is.null(si$focus)) "NULL" else rc_lit(si$focus), rc_lit(as.integer(si$trees)), format(si$p0), rc_lit(as.integer(si$min_n)), rc_lit(as.integer(si$small_n)), rc_lit(as.integer(si$seed))),
-          "cat(om_sirus_note(si), \"\\n\"); print(om_sirus_table(si))") }
-    if (!is.null(st$othermethods_cmp)) { cp <- st$othermethods_cmp
-      add(sprintf("cmp <- om_compare(prep$data, prep$y, prep$x_vars, rows = sets$Training, focus = %s, folds = 5L, trees = %s, p0 = %s, min_n = %s, seed = %s)   # SIRUS-style rules vs a CART tree, cross-validated",
-                  if (is.null(cp$focus)) "NULL" else rc_lit(cp$focus), rc_lit(as.integer(cp$trees)), format(cp$p0), rc_lit(as.integer(cp$min_n)), rc_lit(as.integer(cp$seed))),
-          "cat(om_compare_note(cmp), \"\\n\"); print(om_compare_table(cmp))") }
-    if (!is.null(st$othermethods_er)) { er <- st$othermethods_er
-      add("# Model error slicing: a cross-validated random forest (ranger); confident / large misses; groups where the misses concentrate.",
-          sprintf("er <- om_errors(prep$data, prep$y, prep$x_vars, rows = sets$Training, focus = %s, folds = %s, trees = %s, seed = %s, lo = %s, hi = %s, big = %s)",
-                  if (is.null(er$focus)) "NULL" else rc_lit(er$focus), rc_lit(as.integer(er$folds)), rc_lit(as.integer(er$trees)), rc_lit(as.integer(er$seed)), format(er$thr), format(1 - er$thr), format(er$thr)),
-          "print(om_err_title(er)); print(om_err_note(er)); print(om_err_table(er, prep$data))",
-          "grDevices::png(\"decision_tree_pro_exception_explorer.png\", width = 1800, height = 1000, res = 200); print(om_exception_plot(er)); invisible(grDevices::dev.off())",
-          sprintf("erg <- tryCatch(om_error_groups(prep$data, er, min_n = %s, max_len = 2L, small_n = %s), error = function(e) NULL)", rc_lit(as.integer(er$min_n)), rc_lit(as.integer(er$small_n))),
-          "if (!is.null(erg)) { print(om_error_groups_title(erg)); print(utils::head(om_table(erg), 20)) }")
-      if (!is.null(st$othermethods_ex)) add("ex <- om_explain(prep$data, er, trees = attr(er, \"info\")$trees, seed = attr(er, \"info\")$seed)   # DALEX permutation importance; SHAP (kernelshap + shapviz) on a sample",
-          "if (!is.null(ex$dalex)) { grDevices::png(\"decision_tree_pro_importance_dalex.png\", width = 1800, height = 1000, res = 200); print(om_dalex_plot(ex)); invisible(grDevices::dev.off()) }",
-          "if (!is.null(ex$sv)) { grDevices::png(\"decision_tree_pro_shap_beeswarm.png\", width = 1800, height = 1100, res = 200); print(om_shap_plot(ex)); invisible(grDevices::dev.off()) }") }
+    es <- ents_of("other"); for (i in seq_along(es)) add("", sprintf("# --- Other methods run #%d: %s ---", i, es[[i]]$label), entry_lines(es[[i]], i))
+  }
+  else if (!is.null(st$othermethods) || !is.null(st$othermethods_si) || !is.null(st$othermethods_cmp) || !is.null(st$othermethods_er)) {
+    step("Other methods: groups that stand out (rule mining) and stable rules from a random forest")
+    add("# Training rows only. Groups smaller than the minimum group size are never searched; groups under the small-group setting are flagged.")
+    if (!is.null(st$othermethods)) add(rc_om_lines(st$othermethods))
+    if (!is.null(st$othermethods_si)) add(rc_si_lines(st$othermethods_si))
+    if (!is.null(st$othermethods_cmp)) add(rc_cmp_lines(st$othermethods_cmp))
+    if (!is.null(st$othermethods_er)) { add(rc_er_lines(st$othermethods_er)); if (!is.null(st$othermethods_ex)) add(rc_ex_lines()) }
   }
   # ---- Auto dashboard ----
-  if (!is.null(st$autodash)) {
-    ai <- st$autodash
+  if (use_log("autodash")) {   # the v1.4 step title, then every dashboard run in order
     step("Auto dashboard (modelStudio): a random forest on a sample of the Training rows, explained for chosen rows")
-    add("# Needs the modelStudio, DALEX and ranger packages (CRAN). The forest never sees Validation or Test rows.",
-        sprintf("ad_rows <- %s   # Training rows to explain", rc_lit(as.integer(ai$obs_rows))),
-        "if (is.null(autodash_missing())) {",
-        sprintf("  ad <- autodash_prepare(prep$data, prep$y, prep$x_vars, prep$tree_type, class = %s, fit_rows = sets$Training, obs_rows = ad_rows, cap = %s, seed = %s, trees = %s)", if (is.null(ai$class)) "NULL" else rc_lit(ai$class), rc_lit(as.integer(ai$cap)), rc_lit(as.integer(ai$seed)), rc_lit(as.integer(ai$trees))),
-        "  print(autodash_note(ad))",
-        sprintf("  w <- autodash_build(ad, N = %s, B = %s, max_features = %s)", rc_lit(as.integer(ai$N)), rc_lit(as.integer(ai$B)), rc_lit(as.integer(ai$max_features))),
-        "  autodash_save_html(w, \"decision_tree_pro_auto_dashboard.html\")   # one self-contained page; open it in a browser",
-        "} else message(autodash_missing())")
+    es <- ents_of("autodash"); for (i in seq_along(es)) add("", sprintf("# --- Auto dashboard run #%d (%s) ---", i, es[[i]]$label), entry_lines(es[[i]], i))
   }
+  else if (!is.null(st$autodash)) { step("Auto dashboard (modelStudio): a random forest on a sample of the Training rows, explained for chosen rows"); add(rc_autodash_lines(st$autodash)) }
   step("Comparison record")
   add("dtp_result <- dtp_summary(tree, ctx, sets, event_idx, threshold, tv, hier, scored)",
       "if (nzchar(DTP_RESULT_FILE)) saveRDS(dtp_result, DTP_RESULT_FILE)",
@@ -401,3 +383,100 @@ spec_restore <- function(spec, assigned, role) {
   for (cl in names(role)) spec$role[spec$column == cl] <- role[[cl]]
   spec
 }
+
+# ============================================================================
+# v2.0 (AT40): the app-wide, append-only run log for the R Code tab.
+# Every analysis run in every tab is appended in the order it happened and is never replaced by a later run of the
+# same tab. Each run gets its own numbered result object (indirect_1, indirect_2, ...), so the exported script
+# reproduces every run without overwriting an earlier one. The log is cleared only when a new dataset is loaded
+# (runs that depend on the outcome or on the partition are dropped when those change, because the script has one of each).
+# ============================================================================
+RL_PREFIX <- c(eda = "eda", model = "model", score = "score", hier = "hier", indirect = "indirect", other = "other", autodash = "autodash", pred_rf = "pred_rf", pred_xgb = "pred_xgb", pred_tree = "pred_tree", pred_reg = "pred_reg", pred_score = "pred_score")
+RL_PRED_KINDS <- c("pred_rf", "pred_xgb", "pred_tree", "pred_reg", "pred_score")   # Predictive Modeling Studio (AT42): one numbered object series per model family
+RL_PARTITION_KINDS <- c("model", "score", "other", "autodash", RL_PRED_KINDS)   # depend on the partition
+RL_PREP_KINDS <- c("eda", "hier", "model", "score", "other", "autodash", RL_PRED_KINDS)   # depend on the outcome and the modeling frame (Indirect effects uses the full file)
+
+rl_next <- function(rv) shiny::isolate({ s <- (rv$run_seq %||% 0L) + 1L; rv$run_seq <- s; s })
+
+# Appends one run. Skipped only when it is identical to the run just before it in the same tab (a double click).
+rl_add <- function(rv, kind, title, label, code, result = NULL, sub = "") {
+  shiny::isolate({
+    lg <- rv$runlog %||% list(); same <- Filter(function(e) identical(e$kind, kind), lg)
+    if (length(same) && identical(same[[length(same)]]$code, code) && identical(same[[length(same)]]$sub, sub)) return(invisible(FALSE))
+    rv$runlog <- c(lg, list(list(seq = rl_next(rv), kind = kind, sub = sub, title = title, label = label, code = code, result = result, at = format(Sys.time(), "%H:%M:%S"))))
+    invisible(TRUE)
+  })
+}
+# A display-only change of the latest run of one kind (for example re-sorting the rule table): updates it, adds no run.
+rl_update_last <- function(rv, kind, sub, code) {
+  shiny::isolate({
+    lg <- rv$runlog %||% list(); ix <- which(vapply(lg, function(e) identical(e$kind, kind) && identical(e$sub, sub), logical(1)))
+    if (length(ix)) { i <- ix[length(ix)]; lg[[i]]$code <- code; rv$runlog <- lg }
+    invisible(length(ix) > 0L)
+  })
+}
+rl_drop <- function(rv, kinds) shiny::isolate({ lg <- rv$runlog %||% list(); if (length(lg)) rv$runlog <- Filter(function(e) !(e$kind %in% kinds), lg); invisible(NULL) })
+rl_clear <- function(rv) shiny::isolate({ rv$runlog <- list(); rv$run_seq <- 0L; invisible(NULL) })
+# All tree steps of every algorithm in the order they were taken (the active algorithm's log is rv$tlog; the others are stored).
+rl_tree_steps <- function(rv) {
+  others <- rv$algo_states[setdiff(names(rv$algo_states), rv$algo)]
+  ents <- c(unlist(lapply(others, function(s) s$tlog), recursive = FALSE, use.names = FALSE), rv$tlog)
+  if (!length(ents)) return(list())
+  ents[order(vapply(ents, function(e) as.numeric(e$seq %||% 0), 0), method = "radix")]
+}
+
+rc_eda_view_lines <- function(k, pl, cap = NULL, file_n = NULL) {
+  o <- pl$opts; kd <- EXPLORE_KINDS[[k]]
+  c("", sprintf("# Explore view: %s", kd$label),
+    sprintf("if (is.null(explore_missing(%s))) {", rc_lit(k)),
+    sprintf("  ex <- explore_prepare(eda_data, eda_vars, y = prep$y, method = %s, order = %s, small_n = %s, cap = EXPLORE_CAP, seed = 1L)", rc_lit(pl$method), rc_lit(pl$order), rc_lit(as.integer(pl$small_n))),
+    sprintf("  eo <- explore_opts(shape = %s, type = %s, coef = %s, sig = %s, threshold = %s, layout = %s, focus = %s, max_cols = %s)", rc_lit(o$shape), rc_lit(o$type), rc_lit(o$coef), rc_lit(o$sig), rc_lit(o$threshold), rc_lit(o$layout), if (is.null(o$focus)) "NULL" else rc_lit(o$focus), rc_lit(as.integer(o$max_cols))),
+    if (!is.null(cap)) sprintf("  %s <- list(view = %s, prepared = ex, options = eo)   # kept: later runs never replace it", cap, rc_lit(k)),
+    sprintf("  grDevices::png(%s, width = 1800, height = %d, res = 200)", rc_lit(sprintf(if (is.null(file_n)) "decision_tree_pro_explore_%s.png" else paste0("decision_tree_pro_explore_%s_", file_n, ".png"), k)), as.integer(round(1800 * kd$aspect))),
+    sprintf("  explore_draw(%s, ex, eo, title = explore_title(%s, ex, eo), caption = explore_note(%s, ex, eo)[1])", rc_lit(k), rc_lit(k), rc_lit(k)),
+    "  invisible(grDevices::dev.off())",
+    sprintf("} else message(explore_missing(%s))", rc_lit(k)))
+}
+rc_tv_lines <- function(vars, contrib = NULL) c(sprintf("tv_vars <- %s", rc_lit(vars)),
+  "tv <- fit_tree_vars_model(prep, sets$Training, tv_vars, event = event_level, other_sets = sets[c(\"Validation\", \"Test\")],",
+  sprintf("                          contrib_order = %s)", if (is.null(contrib)) "column_contributions(tree, ctx)$Variable" else rc_lit(as.character(contrib))),
+  "print(tv$fit); print(tv$weights); print(tv$coef)")
+rc_score_lines <- function(sc) c(sprintf("SCORE_FILE <- Sys.getenv(\"DTP_SCORE_FILE\", %s)", rc_lit(sc$file)),
+  "score_df <- clean_columns(read_data_file(SCORE_FILE))",
+  sprintf("scored <- score_rows(tree, ctx, score_df, map = %s, event_idx = event_idx, threshold = threshold, include_probs = %s)", rc_lit(sc$map), rc_lit(isTRUE(sc$include_probs))),
+  "print(utils::head(scored$out)); if (!is.null(scored$met)) print(scored$met)",
+  "# utils::write.csv(scored$out, \"scored.csv\", row.names = FALSE)")
+rc_hier_lines <- function(blocks) c(sprintf("blocks <- %s", rc_lit(blocks)), "hier <- hier_fit(prep, blocks, event = event_level)",
+  "print(hier_steps_display(hier))", "for (v in hier$verdicts) cat(\"-\", v, \"\\n\")")
+rc_om_lines <- function(oi) { srt <- oi$sort %||% "lift_high"
+  c(sprintf("om <- om_rules(prep$data, prep$y, prep$x_vars, rows = sets$Training, focus = %s, min_n = %s, max_len = %s, small_n = %s)   # uses the nuggets package when installed, else the same search in R",
+            if (is.null(oi$focus)) "NULL" else rc_lit(oi$focus), rc_lit(as.integer(oi$min_n)), rc_lit(as.integer(oi$max_len)), rc_lit(as.integer(oi$small_n))),
+    sprintf("om <- om_sort(om, by = %s, direction = %s)", rc_lit(sub("_(high|low)$", "", srt)), rc_lit(if (grepl("_low$", srt)) "low" else "high")),
+    "print(om_note(om)); print(utils::head(om_table(om), 20))",
+    sprintf("grDevices::png(\"decision_tree_pro_rule_anatomy.png\", width = 1800, height = 1300, res = 200); print(om_anatomy(om, top = %s)); invisible(grDevices::dev.off())", rc_lit(as.integer(oi$top %||% 8L))),
+    "if (om_has_upset()) { grDevices::png(\"decision_tree_pro_rule_overlap.png\", width = 1800, height = 1100, res = 200); print(om_upset(om)); invisible(grDevices::dev.off()) }") }
+rc_si_lines <- function(si) c(sprintf("si <- om_sirus(prep$data, prep$y, prep$x_vars, rows = sets$Training, focus = %s, trees = %s, p0 = %s, min_n = %s, small_n = %s, seed = %s)   # SIRUS-style rules (in-app)",
+                  if (is.null(si$focus)) "NULL" else rc_lit(si$focus), rc_lit(as.integer(si$trees)), format(si$p0), rc_lit(as.integer(si$min_n)), rc_lit(as.integer(si$small_n)), rc_lit(as.integer(si$seed))),
+          "cat(om_sirus_note(si), \"\\n\"); print(om_sirus_table(si))")
+rc_cmp_lines <- function(cp) c(sprintf("cmp <- om_compare(prep$data, prep$y, prep$x_vars, rows = sets$Training, focus = %s, folds = 5L, trees = %s, p0 = %s, min_n = %s, seed = %s)   # SIRUS-style rules vs a CART tree, cross-validated",
+                  if (is.null(cp$focus)) "NULL" else rc_lit(cp$focus), rc_lit(as.integer(cp$trees)), format(cp$p0), rc_lit(as.integer(cp$min_n)), rc_lit(as.integer(cp$seed))),
+          "cat(om_compare_note(cmp), \"\\n\"); print(om_compare_table(cmp))")
+rc_er_lines <- function(er) c("# Model error slicing: a cross-validated random forest (ranger); confident / large misses; groups where the misses concentrate.",
+          sprintf("er <- om_errors(prep$data, prep$y, prep$x_vars, rows = sets$Training, focus = %s, folds = %s, trees = %s, seed = %s, lo = %s, hi = %s, big = %s)",
+                  if (is.null(er$focus)) "NULL" else rc_lit(er$focus), rc_lit(as.integer(er$folds)), rc_lit(as.integer(er$trees)), rc_lit(as.integer(er$seed)), format(er$thr), format(1 - er$thr), format(er$thr)),
+          "print(om_err_title(er)); print(om_err_note(er)); print(om_err_table(er, prep$data))",
+          "grDevices::png(\"decision_tree_pro_exception_explorer.png\", width = 1800, height = 1000, res = 200); print(om_exception_plot(er)); invisible(grDevices::dev.off())",
+          sprintf("erg <- tryCatch(om_error_groups(prep$data, er, min_n = %s, max_len = 2L, small_n = %s), error = function(e) NULL)", rc_lit(as.integer(er$min_n)), rc_lit(as.integer(er$small_n))),
+          "if (!is.null(erg)) { print(om_error_groups_title(erg)); print(utils::head(om_table(erg), 20)) }")
+rc_ex_lines <- function() c("ex <- om_explain(prep$data, er, trees = attr(er, \"info\")$trees, seed = attr(er, \"info\")$seed)   # DALEX permutation importance; SHAP (kernelshap + shapviz) on a sample",
+          "if (!is.null(ex$dalex)) { grDevices::png(\"decision_tree_pro_importance_dalex.png\", width = 1800, height = 1000, res = 200); print(om_dalex_plot(ex)); invisible(grDevices::dev.off()) }",
+          "if (!is.null(ex$sv)) { grDevices::png(\"decision_tree_pro_shap_beeswarm.png\", width = 1800, height = 1100, res = 200); print(om_shap_plot(ex)); invisible(grDevices::dev.off()) }")
+rc_autodash_lines <- function(ai, cap = NULL, file_n = NULL) c("# Needs the modelStudio, DALEX and ranger packages (CRAN). The forest never sees Validation or Test rows.",
+        sprintf("ad_rows <- %s   # Training rows to explain", rc_lit(as.integer(ai$obs_rows))),
+        "if (is.null(autodash_missing())) {",
+        sprintf("  ad <- autodash_prepare(prep$data, prep$y, prep$x_vars, prep$tree_type, class = %s, fit_rows = sets$Training, obs_rows = ad_rows, cap = %s, seed = %s, trees = %s)", if (is.null(ai$class)) "NULL" else rc_lit(ai$class), rc_lit(as.integer(ai$cap)), rc_lit(as.integer(ai$seed)), rc_lit(as.integer(ai$trees))),
+        "  print(autodash_note(ad))",
+        if (!is.null(cap)) sprintf("  %s <- ad   # kept: later runs never replace it", cap),
+        sprintf("  w <- autodash_build(ad, N = %s, B = %s, max_features = %s)", rc_lit(as.integer(ai$N)), rc_lit(as.integer(ai$B)), rc_lit(as.integer(ai$max_features))),
+        sprintf("  autodash_save_html(w, %s)   # one self-contained page; open it in a browser", rc_lit(if (is.null(file_n)) "decision_tree_pro_auto_dashboard.html" else paste0("decision_tree_pro_", file_n, ".html"))),
+        "} else message(autodash_missing())")

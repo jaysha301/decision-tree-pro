@@ -153,8 +153,10 @@ cdp_click <- function(b, sel) { r <- json_val(b, sprintf("(function(){ var e = d
 # ---------------- desktop ----------------
 b <- ui_open(url, 1366, 768)
 chk("AT1", "UI badge: IBM Attrition -> Classification", grepl("^Classification tree", badge(b)), badge(b))
-chk("AT17", "light theme (v1.3 palette: #F6F7F9 page background, #1E2A38 dark slate text)", js(b, "getComputedStyle(document.body).backgroundColor") %in% c("rgb(246, 247, 249)", "rgb(255, 255, 255)") && js(b, "getComputedStyle(document.body).color") == "rgb(30, 42, 56)", paste(js(b, "getComputedStyle(document.body).backgroundColor"), js(b, "getComputedStyle(document.body).color")))
-chk("AT17", "Upload and Load sample visible without scrolling at 1366x768", js(b, "['upload','load_sample'].every(function(id){var r=document.getElementById(id).closest('.form-group, .btn, .shiny-input-container').getBoundingClientRect(); return r.bottom<=768 && r.top>=0})"))
+chk("AT17", "light theme (v2.0 Guided Studio bluish palette: #F4F8FD page background, #16243B dark slate text)", js(b, "getComputedStyle(document.body).backgroundColor") == "rgb(244, 248, 253)" && js(b, "getComputedStyle(document.body).color") == "rgb(22, 36, 59)", paste(js(b, "getComputedStyle(document.body).backgroundColor"), js(b, "getComputedStyle(document.body).color")))
+chk("AT17", "Upload drop zone and Built-In Dataset cards visible without scrolling at 1366x768 (v2.0 data-first landing)", js(b, "(function(){ var dz = document.getElementById('dropzone'), up = document.getElementById('upload'), cards = Array.from(document.querySelectorAll('.builtin-card .ds-card'));
+  if (!dz || !up || !cards.length) return false; var vis = function(el){ var r = el.getBoundingClientRect(); return r.height > 0 && r.width > 0 && r.bottom <= 768 && r.top >= 0; };
+  return vis(dz) && vis(up.closest('.shiny-input-container') || up) && cards.every(vis); })()"))
 SS(b, "desktop_1_data"); audit(b, "Data tab")
 tab(b, "partition")
 chk("AT9", "(a) default shows only Training and Test cards", js(b, "document.getElementById('set-cards').dataset.nsets") == "2")

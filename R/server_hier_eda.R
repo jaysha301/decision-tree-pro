@@ -35,6 +35,7 @@ hier_eda_server <- function(input, output, session, rv, prep_ok, event_level) {
     hv$sel <- blocks; hv$fit_blocks <- blocks
     hv$res <- tryCatch(hier_fit(p, blocks, event = event_level()), error = function(e) structure(list(msg = friendly_msg(e)), class = "hier_err"))
     r <- hv$res
+    if (!inherits(r, "hier_err")) rl_add(rv, "hier", "Hierarchical regression", sprintf("full data, %d step%s", length(blocks), if (length(blocks) == 1) "" else "s"), rc_hier_lines(blocks), "hier")
     if (!inherits(r, "hier_err")) shiny::updateSelectInput(session, "hier_coef_step", choices = stats::setNames(seq_along(r$coefs), paste("Step", seq_along(r$coefs))), selected = length(r$coefs))
   }
   shiny::observeEvent(input$hier_fit, hier_run())
@@ -120,7 +121,8 @@ hier_eda_server <- function(input, output, session, rv, prep_ok, event_level) {
   # Remember each view the user looked at (and its settings) so the R Code tab can reproduce it.
   shiny::observeEvent(list(eda_kind(), eda_opts(), input$eda_cor_method, input$eda_cor_order, sn()), {
     k <- eda_kind(); if (k == "heatmap") return(); ex <- eda_ex(); if (k != "ggpairs" && is.null(ex$r)) return()
-    cur <- shiny::isolate(rv$eda_plots) %||% list(); cur[[k]] <- list(opts = eda_opts(), method = input$eda_cor_method %||% "pearson", order = input$eda_cor_order %||% "sorted", small_n = sn()); rv$eda_plots <- cur })
+    cur <- shiny::isolate(rv$eda_plots) %||% list(); cur[[k]] <- list(opts = eda_opts(), method = input$eda_cor_method %||% "pearson", order = input$eda_cor_order %||% "sorted", small_n = sn()); rv$eda_plots <- cur
+    rl_add(rv, "eda", "Explore view", EXPLORE_KINDS[[k]]$label, rc_eda_view_lines(k, cur[[k]], cap = "eda_<<N>>")) })
   output$eda_dist_plot <- plotly::renderPlotly({ d <- edf(); v <- input$eda_dist_var; shiny::req(v, v %in% names(d)); x <- d[[v]]; nm <- sum(is.na(x)); x <- x[!is.na(x)]
     shiny::validate(shiny::need(length(x) > 0, "No values to show."))
     ttl <- sprintf("%s (n = %s%s)", v, fmt_n(length(x)), if (nm) sprintf(", %s missing", fmt_n(nm)) else "")

@@ -152,11 +152,13 @@ testServer(app_server, {
   # report, scoring and R Code follow the active algorithm
   mt <- metrics_table(rv$tree, ctx(), sets(), event_idx(), 0.5)
   hdr <- function(L) paste(grep("^# (Tree algorithm|Reference package)|^ctx <- make_ctx", L, value = TRUE), collapse = "\n")
+  # v2.0 (AT40): the script keeps every algorithm's steps (append-only), so the ACTIVE algorithm is the last ctx line.
+  last_ctx <- function(L) utils::tail(grep("^ctx <- make_ctx", L, value = TRUE), 1)
   L <- rcode_lines(); txt <- hdr(L)
-  chk("AT33", "R Code records the active algorithm and its settings, with the reference package call", grepl('algorithm = "cart"', txt, fixed = TRUE) && grepl("rpart::rpart", txt, fixed = TRUE) && grepl("cp = 0.01", txt, fixed = TRUE) && !grepl("chaid_bins", txt), txt)
+  chk("AT33", "R Code records the active algorithm and its settings, with the reference package call", grepl('algorithm = "cart"', last_ctx(L), fixed = TRUE) && grepl("rpart::rpart", txt, fixed = TRUE) && grepl("cp = 0.01", txt, fixed = TRUE) && !grepl("chaid_bins", last_ctx(L)), last_ctx(L))
   chk("AT33", "the model report follows the active algorithm (it is computed from the CART tree)", nrow(mt) > 0 && identical(rv$tree$algorithm, "cart"))
   session$setInputs(algorithm = "chaid"); L2 <- rcode_lines(); txt2 <- hdr(L2)
-  chk("AT33", "CHAID's script names the in-app CHAID, its settings and its explicit steps", grepl('algorithm = "chaid"', txt2, fixed = TRUE) && grepl("chaid_bins = 10", txt2, fixed = TRUE) && grepl("in-app CHAID", txt2, fixed = TRUE) && !grepl("rpart", txt2) && length(grep("^tree <- split_best_leaf", L2)) >= 2, txt2)
+  chk("AT33", "CHAID's script names the in-app CHAID, its settings and its explicit steps", grepl('algorithm = "chaid"', last_ctx(L2), fixed = TRUE) && grepl("chaid_bins = 10", last_ctx(L2), fixed = TRUE) && grepl("in-app CHAID", txt2, fixed = TRUE) && !grepl("rpart", last_ctx(L2)) && length(grep("^tree <- split_best_leaf", L2)) >= 2, txt2)
   session$setInputs(algorithm = "c50"); chk("AT33", "C5.0 script cites C50::C5.0", grepl("C50::C5.0", hdr(rcode_lines()), fixed = TRUE))
 })
 testServer(app_server, {

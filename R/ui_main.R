@@ -1,13 +1,13 @@
 # Decision Tree Pro: page layout. Every control carries a glossary tooltip.
 
 app_theme <- function() {
-  # v1.3 premium light theme: warm white canvas, navy accent, system UI type (no web-font download).
-  bslib::bs_theme(version = 5, bg = "#FFFFFF", fg = "#1E2A38", primary = "#1F3A5F", secondary = "#5F6368",
-                  success = "#1F3A5F", info = "#1F3A5F", warning = "#8A5A00", danger = "#A4262C",
+  # v2.0 Guided Studio (AT41): bright bluish light theme only (no dark mode): ice-blue canvas, white cards, cobalt accent.
+  bslib::bs_theme(version = 5, bg = "#FFFFFF", fg = "#16243B", primary = "#1D4ED8", secondary = "#5B6B82",
+                  success = "#1D4ED8", info = "#0284C7", warning = "#8A5A00", danger = "#A4262C",
                   base_font = bslib::font_collection("Inter", "-apple-system", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", "sans-serif"),
                   heading_font = bslib::font_collection("Inter", "-apple-system", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", "sans-serif"),
-                  "border-color" = "#E3E7EC", "body-secondary-color" = "#5F6368", "font-size-base" = "0.94rem",
-                  "border-radius" = "0.6rem", "border-radius-sm" = "0.45rem", "border-radius-lg" = "0.9rem", "body-bg" = "#F6F7F9")
+                  "border-color" = "#DCE6F2", "body-secondary-color" = "#5B6B82", "font-size-base" = "0.94rem",
+                  "border-radius" = "0.6rem", "border-radius-sm" = "0.45rem", "border-radius-lg" = "0.9rem", "body-bg" = "#F4F8FD")
 }
 
 asset_tags <- function() {
@@ -18,6 +18,7 @@ asset_tags <- function() {
 # Step-bar icons are Bootstrap Icons v1.11.3 (MIT). Bundled source and the license are in www/icons/.
 # They are inlined here so the single-file build does not need that folder at run time.
 STEP_ICONS <- list(
+  "cpu" = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\" fill=\"currentColor\" class=\"step-icon-svg\" aria-hidden=\"true\" focusable=\"false\"><rect x=\"3.5\" y=\"3.5\" width=\"9\" height=\"9\" rx=\"1.6\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.3\"/><rect x=\"6\" y=\"6\" width=\"4\" height=\"4\" rx=\".6\"/><path d=\"M6 1v2.5M10 1v2.5M6 12.5V15M10 12.5V15M1 6h2.5M1 10h2.5M12.5 6H15M12.5 10H15\" stroke=\"currentColor\" stroke-width=\"1.3\" stroke-linecap=\"round\"/></svg>",
   "mediation" = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\" fill=\"currentColor\" class=\"step-icon-svg\" aria-hidden=\"true\" focusable=\"false\"><rect x=\"0.5\" y=\"10\" width=\"4.5\" height=\"4\" rx=\"1.2\"/><rect x=\"11\" y=\"10\" width=\"4.5\" height=\"4\" rx=\"1.2\"/><rect x=\"5.75\" y=\"1.5\" width=\"4.5\" height=\"4\" rx=\"1.2\" fill-opacity=\".55\"/><path d=\"M3.2 9.6 6.6 5.9M9.4 5.9l3.4 3.7M5.6 12h4.8\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.3\" stroke-linecap=\"round\"/></svg>",
   "rules" = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\" fill=\"currentColor\" class=\"step-icon-svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 4.25h6M8 11.75h5\" stroke=\"currentColor\" stroke-width=\"1.2\"/><circle cx=\"3\" cy=\"4.25\" r=\"1.9\"/><circle cx=\"9\" cy=\"4.25\" r=\"1.9\"/><circle cx=\"13\" cy=\"4.25\" r=\"1.9\" fill-opacity=\".3\"/><circle cx=\"3\" cy=\"8\" r=\"1.9\" fill-opacity=\".3\"/><circle cx=\"8\" cy=\"8\" r=\"1.9\"/><circle cx=\"13\" cy=\"8\" r=\"1.9\" fill-opacity=\".3\"/><circle cx=\"3\" cy=\"11.75\" r=\"1.9\" fill-opacity=\".3\"/><circle cx=\"8\" cy=\"11.75\" r=\"1.9\"/><circle cx=\"13\" cy=\"11.75\" r=\"1.9\"/></svg>",
   "table" = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\" fill=\"currentColor\" class=\"step-icon-svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M0 2a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2zm15 2h-4v3h4zm0 4h-4v3h4zm0 4h-4v3h3a1 1 0 0 0 1-1zm-5 3v-3H6v3zm-5 0v-3H1v2a1 1 0 0 0 1 1zm-4-4h4V8H1zm0-4h4V4H1zm5-3v3h4V4zm4 4H6v3h4z\"/></svg>",
@@ -39,7 +40,7 @@ step_icon_html <- function(name) {
 }
 # The workflow order of the tabs (AT38). Step numbers, the step bar, the phone icon bar, the progress meter and the R Code script all follow this one list.
 # "help" is a tab but not a step (no tick). app.js keeps a copy (STEPS) that tests check against this list.
-TAB_ORDER <- c("data", "eda", "partition", "tree", "report", "model", "score", "hier", "indirect", "othermethods", "autodash", "rcode", "help")
+TAB_ORDER <- c("data", "eda", "partition", "tree", "report", "model", "score", "hier", "indirect", "predictive", "othermethods", "autodash", "rcode", "help")
 tab_no <- function(id) { i <- match(id, TAB_ORDER); if (is.na(i)) stop("Unknown tab id: ", id); i }
 
 # Step navigation title: icon, numbered label and a tick once the step is done (set by app.js).
@@ -51,6 +52,122 @@ step_title <- function(n, label, short = label, icon, gloss_key) htmltools::tags
   htmltools::tags$span(class = "step-meta",
     htmltools::tags$span(class = "step-num", `aria-hidden` = "true", n),
     htmltools::tags$span(class = "step-label", htmltools::tags$span(class = "lbl-full", label), htmltools::tags$span(class = "lbl-short", short))))
+
+# ---------- v2.0 Guided Studio navigation (AT41) ----------
+# One list drives the desktop sidebar and the phone drawer. To add a family (for example "7. AI & AI Packages"),
+# append one entry here and put its tab ids in TAB_ORDER; group numbers come from the list position.
+# "sub" adds quick links under the active item that set a radio input on that tab.
+TAB_ICONS <- c(data = "table", eda = "search", partition = "layout-split", tree = "diagram-3", report = "graph-up", model = "bar-chart",
+               score = "bullseye", hier = "layers", indirect = "mediation", predictive = "cpu", othermethods = "rules",
+               autodash = "speedometer2", rcode = "code-slash", help = "question-circle")
+NAV_GROUPS <- list(
+  list(id = "setup", label = "Data & Setup", items = list(list(tab = "data", label = "Upload & Dataset"))),
+  list(id = "explore", label = "Exploratory", items = list(list(tab = "eda", label = "Explore Data", sub = "eda_plot_kind"))),
+  list(id = "trees", label = "Interactive Trees", items = list(
+    list(tab = "partition", label = "Partition (Train / Validation / Test)"), list(tab = "tree", label = "Interactive Tree", sub = "algorithm"),
+    list(tab = "report", label = "Model Report"), list(tab = "model", label = "Tree-Variables Model"), list(tab = "score", label = "Tree Score"))),
+  list(id = "stats", label = "Regression & Stats", items = list(list(tab = "hier", label = "Hierarchical Regression"), list(tab = "indirect", label = "Indirect Effects & Mediation"))),
+  list(id = "predict", label = "Predictive & Discovery", items = list(list(tab = "predictive", label = "Predictive Modeling Studio"),
+    list(tab = "othermethods", label = "Discovery & Rules"), list(tab = "autodash", label = "Auto Dashboard"))),
+  list(id = "code", label = "R Code & Help", items = list(list(tab = "rcode", label = "R Code"), list(tab = "help", label = "Help & Documentation"))))
+nav_tabs <- function() unlist(lapply(NAV_GROUPS, function(g) vapply(g$items, function(it) it$tab, character(1))), use.names = FALSE)
+nav_label <- function(id) { for (g in NAV_GROUPS) for (it in g$items) if (identical(it$tab, id)) return(it$label); id }
+# Glossary key for each sidebar quick-jump button (algorithm and Explore view), so every quick link has a tooltip (AT22).
+nav_sub_keys <- function(input) switch(input,
+  eda_plot_kind = vapply(EXPLORE_KINDS, function(k) k$key, character(1)),
+  algorithm = c(partition = "algo_partition", cart = "algo_cart", ctree = "algo_ctree", chaid = "algo_chaid", c50 = "algo_c50"),
+  stop("Unknown sidebar quick-link input: ", input))
+nav_sub_choices <- function(input) switch(input,
+  eda_plot_kind = vapply(EXPLORE_KINDS, function(k) k$short, character(1)),
+  algorithm = vapply(ALGOS, function(a) a$short, character(1)),
+  stop("Unknown sidebar quick-link input: ", input))
+CHECK_SVG <- '<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true" focusable="false"><path d="M2.5 6.3l2.3 2.3 4.7-5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+CHEV_SVG <- '<svg class="sb-chev" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+BRAND_SVG <- '<svg class="brand-mark" viewBox="0 0 24 24" width="30" height="30" aria-hidden="true" focusable="false"><rect width="24" height="24" rx="6" fill="#1D4ED8"/><rect x="9.5" y="4" width="5" height="4" rx="1.2" fill="#FFFFFF"/><rect x="4" y="15.5" width="5" height="4" rx="1.2" fill="#BFD3FA"/><rect x="15" y="15.5" width="5" height="4" rx="1.2" fill="#FFFFFF"/><path d="M12 8v3.8M6.5 15.5v-2.2h11v2.2" fill="none" stroke="#BFD3FA" stroke-width="1.6" stroke-linecap="round"/></svg>'
+
+sb_item <- function(it) {
+  key <- paste0("tab_", it$tab)
+  btn <- htmltools::tags$button(type = "button", class = "sb-item gtip", `data-tab` = it$tab, `data-step` = tab_no(it$tab), `data-gloss` = key, `data-bs-title` = gloss(key), `data-bs-placement` = "right",
+    htmltools::tags$span(class = "sb-ico", step_icon_html(TAB_ICONS[[it$tab]])),
+    htmltools::tags$span(class = "sb-label", it$label),
+    htmltools::tags$span(class = "sb-check", `aria-hidden` = "true", htmltools::HTML(CHECK_SVG)))
+  if (is.null(it$sub)) return(btn)
+  ch <- nav_sub_choices(it$sub)
+  htmltools::tagList(btn, htmltools::tags$div(class = "sb-subs", `data-for` = it$tab, hidden = NA,
+    lapply(names(ch), function(v) {
+      b <- htmltools::tags$button(type = "button", class = "sb-sub", `data-input` = it$sub, `data-choice` = v, ch[[v]])
+      k <- nav_sub_keys(it$sub); if (v %in% names(k)) tip(b, unname(k[[v]])) else b
+    })))
+}
+
+studio_sidebar <- function() {
+  stopifnot(identical(nav_tabs(), TAB_ORDER))   # sidebar order is the workflow order (AT38)
+  htmltools::tagList(
+    htmltools::tags$aside(id = "studio-sidebar", class = "studio-sidebar", `aria-label` = "Analysis steps",
+      htmltools::tags$div(class = "sb-brand",
+        htmltools::HTML(BRAND_SVG),
+        htmltools::tags$div(class = "sb-brand-text",
+          htmltools::tags$div(class = "sb-title", "Decision Tree ", htmltools::tags$b("Pro")),
+          htmltools::tags$div(class = "sb-subtitle", htmltools::tags$span(class = "sb-ver", paste0("v", APP_VERSION)), "Guided Studio")),
+        tip(htmltools::tags$button(id = "sb_collapse", type = "button", class = "sb-collapse", `aria-label` = "Collapse the sidebar", `aria-expanded` = "true",
+          htmltools::HTML('<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><rect x="1.5" y="2" width="13" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M6 2v12" stroke="currentColor" stroke-width="1.4"/><path d="M11 6l-2 2 2 2" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>')), "nav_collapse"),
+        tip(htmltools::tags$button(id = "sb_close", type = "button", class = "sb-close", `aria-label` = "Close navigation", "\u00d7"), "nav_drawer")),
+      htmltools::tags$nav(class = "sb-nav", `aria-label` = "Workflow groups",
+        lapply(seq_along(NAV_GROUPS), function(i) {
+          g <- NAV_GROUPS[[i]]; key <- paste0("navg_", g$id)
+          htmltools::tags$div(class = "sb-group", `data-group` = g$id, `data-gno` = i,
+            htmltools::tags$button(type = "button", class = "sb-group-head gtip", `aria-expanded` = "true", `data-gloss` = key, `data-bs-title` = gloss(key), `data-bs-placement` = "right",
+              htmltools::tags$span(class = "sb-gnum", i), htmltools::tags$span(class = "sb-glabel", paste0(i, ". ", g$label)), htmltools::HTML(CHEV_SVG)),
+            htmltools::tags$div(class = "sb-items", lapply(g$items, sb_item)))
+        })),
+      htmltools::tags$div(class = "sb-foot gtip", tabindex = "0", `data-gloss` = "studio_privacy", `data-bs-title` = gloss("studio_privacy"),
+        htmltools::HTML('<svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true" focusable="false"><path d="M8 1l1.6 4.4L14 7l-4.4 1.6L8 13l-1.6-4.4L2 7l4.4-1.6z" fill="currentColor"/><path d="M13 11l.6 1.4L15 13l-1.4.6L13 15l-.6-1.4L11 13l1.4-.6z" fill="currentColor" opacity=".6"/></svg>'),
+        htmltools::tags$div(class = "sb-foot-text", htmltools::tags$b("Guided. Reproducible. Insightful."), htmltools::tags$span("Built for data science teams.")))),
+    htmltools::tags$div(id = "sb-backdrop", class = "sb-backdrop", `aria-hidden` = "true"),
+    htmltools::tags$header(id = "studio-mbar", class = "studio-mbar",
+      tip(htmltools::tags$button(id = "sb_open", type = "button", class = "sb-burger", `aria-label` = "Open navigation", `aria-controls` = "studio-sidebar", `aria-expanded` = "false",
+        htmltools::HTML('<svg viewBox="0 0 20 20" width="22" height="22" aria-hidden="true" focusable="false"><path d="M3 5.5h14M3 10h14M3 14.5h14" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>')), "nav_drawer"),
+      htmltools::HTML(sub('width="30" height="30"', 'width="26" height="26"', BRAND_SVG)),
+      htmltools::tags$div(class = "mbar-text", htmltools::tags$span(id = "mbar-group", class = "mbar-group", paste0("1. ", NAV_GROUPS[[1]]$label)),
+        htmltools::tags$span(id = "mbar-title", class = "mbar-title", NAV_GROUPS[[1]]$items[[1]]$label)),
+      tip(htmltools::tags$button(type = "button", class = "mbar-help", `data-goto` = "help", `aria-label` = "Help", "?"), "tab_help")))
+}
+
+# Mini illustrations for the landing workflow preview (decorative).
+FLOW_SVG <- list(
+  eda = paste0('<svg viewBox="0 0 120 70" aria-hidden="true" focusable="false">', paste(vapply(0:27, function(k) {
+    r <- k %/% 7; c <- k %% 7; op <- c(.15, .35, .6, .9)[(r * 3 + c * 5) %% 4 + 1]
+    fill <- if (k %in% c(4, 12, 20)) "#7C3AED" else "#2563EB"
+    sprintf('<rect x="%d" y="%d" width="14" height="14" rx="2" fill="%s" fill-opacity="%.2f"/>', 4 + c * 16, 4 + r * 16, fill, op) }, character(1)), collapse = ""), '</svg>'),
+  tree = '<svg viewBox="0 0 120 70" aria-hidden="true" focusable="false"><path d="M60 12L32 34M60 12l28 22M32 34L18 58M32 34l14 24M88 34L74 58M88 34l14 24" stroke="#2563EB" stroke-width="2" fill="none"/><circle cx="60" cy="12" r="7" fill="#1D4ED8"/><circle cx="32" cy="34" r="6" fill="#2563EB"/><circle cx="88" cy="34" r="6" fill="#2563EB"/><rect x="12" y="54" width="12" height="10" rx="2" fill="#60A5FA"/><rect x="40" y="54" width="12" height="10" rx="2" fill="#60A5FA"/><rect x="68" y="54" width="12" height="10" rx="2" fill="#60A5FA"/><rect x="96" y="54" width="12" height="10" rx="2" fill="#60A5FA"/></svg>',
+  indirect = '<svg viewBox="0 0 120 70" aria-hidden="true" focusable="false"><rect x="4" y="10" width="26" height="20" rx="4" fill="#EEF4FE" stroke="#2563EB" stroke-width="1.5"/><text x="17" y="24" font-size="11" text-anchor="middle" fill="#1D4ED8" font-weight="700">X</text><rect x="47" y="10" width="26" height="20" rx="4" fill="#EEF4FE" stroke="#2563EB" stroke-width="1.5"/><text x="60" y="24" font-size="11" text-anchor="middle" fill="#1D4ED8" font-weight="700">M</text><rect x="90" y="10" width="26" height="20" rx="4" fill="#EEF4FE" stroke="#2563EB" stroke-width="1.5"/><text x="103" y="24" font-size="11" text-anchor="middle" fill="#1D4ED8" font-weight="700">Y</text><path d="M30 20h15M73 20h15" stroke="#1D4ED8" stroke-width="1.8"/><path d="M41 16.5l4.5 3.5-4.5 3.5M84 16.5l4.5 3.5-4.5 3.5" fill="#1D4ED8"/><path d="M17 30v14h86V30" fill="none" stroke="#94A3B8" stroke-width="1.4"/><rect x="34" y="40" width="52" height="16" rx="4" fill="#FFFFFF" stroke="#94A3B8"/><text x="60" y="51.5" font-size="8" text-anchor="middle" fill="#475569">Indirect effect</text></svg>',
+  rcode = '<svg viewBox="0 0 120 70" aria-hidden="true" focusable="false"><rect x="6" y="4" width="108" height="62" rx="6" fill="#FFFFFF" stroke="#CBD5E1"/><path d="M6 16h108" stroke="#E2E8F0"/><circle cx="14" cy="10" r="2.4" fill="#EF4444"/><circle cx="22" cy="10" r="2.4" fill="#F59E0B"/><circle cx="30" cy="10" r="2.4" fill="#22C55E"/><rect x="16" y="24" width="34" height="4" rx="2" fill="#2563EB"/><rect x="54" y="24" width="24" height="4" rx="2" fill="#94A3B8"/><rect x="24" y="33" width="44" height="4" rx="2" fill="#60A5FA"/><rect x="24" y="42" width="30" height="4" rx="2" fill="#94A3B8"/><rect x="16" y="51" width="50" height="4" rx="2" fill="#2563EB"/><rect x="70" y="51" width="18" height="4" rx="2" fill="#CBD5E1"/></svg>')
+FLOW_STEPS <- list(
+  list(tab = "eda", title = "Exploratory Plots", desc = "Correlation, heatmap, network and chord"),
+  list(tab = "tree", title = "Interactive Decision Tree", desc = "Partition, CART, CHAID, C5.0 and more"),
+  list(tab = "indirect", title = "Indirect Effects Path Diagram", desc = "Mediation and path analysis"),
+  list(tab = "rcode", title = "Reproducible R Code", desc = "Review, export and run your analysis"))
+DS_ICONS <- list(
+  people = '<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true" focusable="false"><circle cx="7.5" cy="6.5" r="3" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M2 17c0-3 2.5-5 5.5-5s5.5 2 5.5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="14" cy="7.5" r="2.4" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M14.5 12.2c2 .4 3.5 2 3.5 4.3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>',
+  bars = '<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true" focusable="false"><path d="M3 17h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><rect x="4" y="9" width="3" height="6" rx="1" fill="currentColor"/><rect x="8.5" y="5" width="3" height="10" rx="1" fill="currentColor" opacity=".7"/><rect x="13" y="11" width="3" height="4" rx="1" fill="currentColor" opacity=".45"/></svg>',
+  dots = '<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true" focusable="false"><circle cx="5" cy="13" r="2" fill="currentColor"/><circle cx="9" cy="8" r="2" fill="currentColor" opacity=".7"/><circle cx="13" cy="11" r="2" fill="currentColor" opacity=".55"/><circle cx="15.5" cy="5" r="2" fill="currentColor"/><path d="M3 17h14" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>')
+
+ds_card <- function(key) {
+  s <- SAMPLES[[key]]
+  htmltools::tags$button(type = "button", class = "ds-card gtip", `data-sample` = key, `data-gloss` = "sample_card", `data-bs-title` = gloss("sample_card"), `aria-pressed` = "false",
+    htmltools::tags$span(class = "ds-ico", htmltools::HTML(DS_ICONS[[s$icon %||% "bars"]])),
+    htmltools::tags$span(class = "ds-text", htmltools::tags$span(class = "ds-name", s$name),
+      htmltools::tags$span(class = "ds-meta", sprintf("%s rows, %d cols \u00b7 %s", fmt_n(s$rows), s$cols, s$kind))),
+    htmltools::tags$span(class = "ds-check", `aria-hidden` = "true", htmltools::HTML(CHECK_SVG)))
+}
+
+flow_step <- function(i) {
+  st <- FLOW_STEPS[[i]]
+  htmltools::tags$button(type = "button", class = "flow-step gtip", `data-goto` = st$tab, `data-gloss` = paste0("tab_", st$tab), `data-bs-title` = gloss(paste0("tab_", st$tab)),
+    htmltools::tags$span(class = "flow-top", htmltools::tags$span(class = "flow-num", i), htmltools::tags$span(class = "flow-title", st$title)),
+    htmltools::tags$span(class = "flow-desc", st$desc),
+    htmltools::tags$span(class = "flow-art", htmltools::HTML(FLOW_SVG[[st$tab]])))
+}
 
 bulk_bar <- function() {
   sel <- function(cls, key, label, choices) htmltools::tags$select(class = paste("form-select form-select-sm gtip", cls), `data-gloss` = key, `data-bs-title` = gloss(key), `aria-label` = label,
@@ -67,14 +184,51 @@ bulk_bar <- function() {
 }
 
 tab_data <- function() {
+  arrow <- htmltools::tags$span(class = "flow-arrow", `aria-hidden` = "true", htmltools::HTML('<svg viewBox="0 0 16 16" width="16" height="16"><path d="M2 8h11M9 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>'))
   bslib::nav_panel(step_title(tab_no("data"), "Data", icon = "table", gloss_key = "tab_data"), value = "data",
+    htmltools::tags$div(class = "studio-landing",
+      htmltools::tags$div(class = "studio-hero-head",
+        htmltools::tags$div(htmltools::tags$h1(class = "studio-h1", "Start Your Analysis"),
+          htmltools::tags$p(class = "studio-sub", "Upload your data or choose a built-in dataset to begin exploring with decision trees and more.")),
+        tip(htmltools::tags$button(type = "button", class = "btn studio-help-link", `data-goto` = "help",
+          htmltools::tags$span(class = "sb-ico", `aria-hidden` = "true", step_icon_html("question-circle")), "Help"), "tab_help")),
+      htmltools::tags$div(class = "studio-hero",
+        htmltools::tags$div(class = "card gcard studio-card upload-card", `data-gloss` = "upload",
+          htmltools::tags$div(class = "card-body",
+            htmltools::tags$div(class = "studio-card-title", htmltools::tags$h2("Upload Dataset"), info("upload")),
+            htmltools::tags$p(class = "studio-card-sub", "Drag and drop your file here"),
+            htmltools::tags$div(id = "dropzone", class = "dropzone",
+              htmltools::tags$span(class = "dz-cloud", `aria-hidden` = "true", htmltools::HTML('<svg viewBox="0 0 48 40" width="54" height="45" aria-hidden="true" focusable="false"><path d="M14 32H11a9 9 0 0 1-1-17.9A12 12 0 0 1 33.3 10 8.5 8.5 0 0 1 37 32h-3" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M24 36V20M18 25.5l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>')),
+              htmltools::tags$div(class = "dz-title", "Drag & Drop File"), htmltools::tags$div(class = "dz-or", "or"),
+              tinput(shiny::fileInput("upload", NULL, accept = c(".csv", ".txt", "text/csv", ".xlsx", ".xls", ".rds"), buttonLabel = "Browse Files", placeholder = "No file yet"), "upload"),
+              htmltools::tags$div(class = "dz-formats", "Supported formats: CSV, Excel (.xlsx, .xls), RDS."),
+              htmltools::tags$div(class = "fmt-badges",
+                htmltools::tags$span(class = "fmt-badge", htmltools::tags$span(class = "fmt-ico fmt-csv", "CSV"), "CSV"),
+                htmltools::tags$span(class = "fmt-badge", htmltools::tags$span(class = "fmt-ico fmt-xls", "X"), "Excel"),
+                htmltools::tags$span(class = "fmt-badge", htmltools::tags$span(class = "fmt-ico fmt-rds", "RDS"), "RDS"))),
+            htmltools::tags$div(class = "data-status", shiny::uiOutput("data_notes")))),
+        htmltools::tags$div(class = "card gcard studio-card builtin-card", `data-gloss` = "sample",
+          htmltools::tags$div(class = "card-body",
+            htmltools::tags$div(class = "studio-card-title", htmltools::tags$h2("Choose a Built-In Dataset"), info("sample")),
+            htmltools::tags$p(class = "studio-card-sub", "Start with a sample dataset to explore features."),
+            htmltools::tags$div(class = "ds-list", role = "group", `aria-label` = "Built-in datasets", lapply(BUILTIN_CARDS, ds_card)),
+            htmltools::tags$details(class = "ds-all",
+              htmltools::tags$summary("View all datasets ", htmltools::tags$span(`aria-hidden` = "true", "\u2192")),
+              htmltools::tags$div(class = "ds-all-body",
+                tinput(shiny::selectInput("sample", lab("All sample datasets", "sample"), choices = sample_choices()), "sample"),
+                pbtn("load_sample", "Load sample", "sample", "\u21e9")))))),
+      htmltools::tags$div(class = "card gcard studio-card studio-flow", `data-gloss` = "landing_workflow",
+        htmltools::tags$div(class = "card-body",
+          htmltools::tags$div(class = "studio-card-title flow-head", htmltools::tags$h2("Your Analysis Workflow"), info("landing_workflow")),
+          htmltools::tags$p(class = "studio-card-sub flow-sub", "Preview the guided studio journey from data to insight."),
+          htmltools::tags$div(class = "flow-steps", flow_step(1), arrow, flow_step(2), arrow, flow_step(3), arrow, flow_step(4)))),
+      htmltools::tags$p(class = "studio-privacy",
+        htmltools::HTML('<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8 1.2l5.5 2v4.3c0 3.3-2.3 6.1-5.5 7.3-3.2-1.2-5.5-4-5.5-7.3V3.2z" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M5.6 8.1l1.7 1.7 3.2-3.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>'),
+        "Your data stays private. Analysis is secure, reproducible, and fully auditable."),
+      htmltools::tags$div(class = "studio-section-head", htmltools::tags$h2("Outcome and column roles"),
+        htmltools::tags$p(class = "studio-card-sub", "Pick the outcome (Y), then check each column's modeling type and role before you explore or model."))),
     bslib::layout_columns(col_widths = c(4, 8),
       htmltools::tags$div(
-        gcard("Load data", "upload",
-          tinput(shiny::fileInput("upload", lab("Upload a CSV", "upload"), accept = c(".csv", ".txt", "text/csv"), buttonLabel = "Upload CSV", placeholder = "No file yet"), "upload"),
-          tinput(shiny::selectInput("sample", lab("Or pick a sample dataset", "sample"), choices = sample_choices()), "sample"),
-          pbtn("load_sample", "Load sample", "sample", "\u21e9"),
-          shiny::uiOutput("data_notes")),
         gcard("Outcome", "y_var",
           tinput(shiny::selectInput("y_var", lab("Dependent variable (Y)", "y_var"), choices = NULL), "y_var"),
           shiny::uiOutput("y_type_line"),
@@ -213,7 +367,7 @@ tab_score <- function() {
   bslib::nav_panel(step_title(tab_no("score"), "Score", icon = "bullseye", gloss_key = "tab_score"), value = "score",
     bslib::layout_columns(col_widths = c(4, 8),
       gcard("Score a new file", "score_upload",
-        tinput(shiny::fileInput("score_file", lab("Upload rows to score", "score_upload"), accept = c(".csv", ".txt"), buttonLabel = "Upload CSV"), "score_upload"),
+        tinput(shiny::fileInput("score_file", lab("Upload rows to score", "score_upload"), accept = c(".csv", ".txt", ".xlsx", ".xls", ".rds"), buttonLabel = "Upload file"), "score_upload"),
         shiny::uiOutput("score_required"),
         shiny::uiOutput("score_map"),
         tinput(shiny::checkboxInput("include_probs", lab("Include probabilities", "include_probs"), TRUE), "include_probs"),
@@ -409,6 +563,13 @@ tab_autodash <- function() {
     gcard("Dashboard", "ad_dashboard", shiny::uiOutput("ad_frame")))
 }
 
+# Predictive Modeling Studio (AT42). M2 places the tab in "5. Predictive & Discovery"; its body is output$pred_studio,
+# studio header from predictive_server() (R/server_predictive.R), controls and cards from pm_studio_ui() (R/ui_predictive.R).
+tab_predictive <- function() {
+  bslib::nav_panel(step_title(tab_no("predictive"), "Predictive Modeling Studio", "Predict", icon = "cpu", gloss_key = "tab_predictive"), value = "predictive",
+    htmltools::tags$div(class = "pred-studio", id = "pred-studio", shiny::uiOutput("pred_studio"), pm_studio_ui()))
+}
+
 tab_rcode <- function() {
   bslib::nav_panel(step_title(tab_no("rcode"), "R Code", "Code", icon = "code-slash", gloss_key = "tab_rcode"), value = "rcode",
     htmltools::tags$div(class = "rc-head card gcard", `data-gloss` = "rcode_tab",
@@ -431,7 +592,7 @@ tab_help <- function() {
       htmltools::tags$p("Grow JMP-style classification and regression trees on any CSV, check them honestly on held-out rows, score new files, and see the tree's variables in a regression with relative weights and a prediction profiler."),
       htmltools::tags$h4("How to use each tab"),
       htmltools::tags$ol(
-        htmltools::tags$li(htmltools::tags$b("Data: "), "upload a CSV or load a sample, choose Y, and check each column's modeling type. Your type choice decides the tree: Continuous Y gives a regression tree, any other type a classification tree. Tick rows (shift-click for a range) to set the role or type of many columns at once, with Undo; an Ordinal column has a Set order button in its row (drag the levels or use the arrows)."),
+        htmltools::tags$li(htmltools::tags$b("Data: "), "the sidebar groups the tabs into six families (Data & Setup, Exploratory, Interactive Trees, Regression & Stats, Predictive & Discovery, R Code & Help); on a phone open them with the menu button. Upload a CSV, Excel (.xlsx, .xls) or RDS file, or pick a built-in dataset, choose Y, and check each column's modeling type. Your type choice decides the tree: Continuous Y gives a regression tree, any other type a classification tree. Tick rows (shift-click for a range) to set the role or type of many columns at once, with Undo; an Ordinal column has a Set order button in its row (drag the levels or use the arrows)."),
         htmltools::tags$li(htmltools::tags$b("Explore data: "), "correlations, distributions, pairwise views and missing values on the full data, with an optional filter."),
         htmltools::tags$li(htmltools::tags$b("Partition: "), "by default 70% Training and 30% Test, stratified, seed 1. Add a Validation set if you want Go to use it."),
         htmltools::tags$li(htmltools::tags$b("Tree: "), "Split, Prune and Go. Right-click a node (long-press on a phone) for its menu: candidate splits from most to least significant (click any to split on it), a custom split with a live preview, Prune below, Lock and node details. Go keeps your manual splits (tagged manual) fixed and grows below them. Pick a Focus class to highlight it in every node; drag nodes to rearrange the picture (Reset layout restores it); branch widths show n. The Node panel button opens the selected node details and candidate table (a bottom sheet on a phone). Each node shows n for Training and, in grey, the other sets."),
@@ -440,6 +601,7 @@ tab_help <- function() {
         htmltools::tags$li(htmltools::tags$b("Score: "), "upload new rows and download predictions."),
         htmltools::tags$li(htmltools::tags$b("Hierarchical regression: "), "enter variables in blocks (Block 1 starts with the tree's variables; add as many blocks as you need) and see how much each block adds, on the full data."),
         htmltools::tags$li(htmltools::tags$b("Indirect effects: "), "does X affect Y partly through a mediator M? Three methods: regression steps with the Sobel test, bootstrap causal mediation (mediation package) and path analysis with one or more mediators (lavaan). Shows a path diagram, the direct, indirect and total effects with 95% CIs, n and a plain-language takeaway. Statistical mediation does not prove causation."),
+        htmltools::tags$li(htmltools::tags$b("Predictive Modeling Studio: "), "fit a random forest (ranger), XGBoost, a decision tree (rpart) and logistic or linear regression on the same Training / Validation / Test rows; compare them on a leaderboard (ROC / AUC, a confusion matrix with an adjustable threshold, RMSE and R-square), see variable importance, and score a new CSV or Excel file with any fitted model. Every fit and scoring run is added to the R Code tab."),
         htmltools::tags$li(htmltools::tags$b("Other methods: "), "groups that stand out from the baseline (rule mining), short stable rules from a random forest, where the model fails, what drives it, and how those rules compare with a single tree. Groups can overlap; small groups are flagged and never highlighted."),
         htmltools::tags$li(htmltools::tags$b("Auto dashboard: "), "builds an interactive dashboard that explains a random forest on your data (which columns matter, why single rows are predicted as they are, how the model performs). Download it as one HTML file."),
         htmltools::tags$li(htmltools::tags$b("R Code: "), "a live R script of every step you took, with Copy, Download .R and Download .Rmd. Running it on the same file reproduces the same tree, node counts and statistics.")),
@@ -470,7 +632,8 @@ tab_help <- function() {
       htmltools::tags$p("These are the same definitions shown in the tooltips throughout the app."),
       glossary_ui(),
       htmltools::tags$h4("Changelog"),
-      htmltools::tags$p(paste0("v", APP_VERSION, " (2026-12-11): new Indirect effects tab (mediation and path analysis), right after Hierarchical regression: classic regression with the Sobel test, bootstrap causal mediation (mediation package) and path analysis / SEM (lavaan) with parallel or serial mediators and control variables; an interactive path diagram with hover or tap details and SVG / PNG export; an effect decomposition chart; and R Code support. Statistical mediation does not prove causation.")),
+      htmltools::tags$p(paste0("v", APP_VERSION, " (2026-12-17): bright bluish Guided Studio redesign with a collapsible six-group sidebar (a drawer on a phone), a data-first start screen (upload a CSV, Excel or RDS file, or pick a built-in dataset) and room for a future AI group; the new Predictive Modeling Studio (random forest, XGBoost, decision tree and logistic or linear regression on Training / Validation / Test rows, ROC / AUC, a confusion matrix with an adjustable threshold, a model comparison leaderboard, and Score a New Dataset with a CSV download); and an app-wide append-only R Code session log that numbers each run's results.")),
+      htmltools::tags$p("v1.5.0 (2026-12-11): new Indirect effects tab (mediation and path analysis), right after Hierarchical regression: classic regression with the Sobel test, bootstrap causal mediation (mediation package) and path analysis / SEM (lavaan) with parallel or serial mediators and control variables; an interactive path diagram with hover or tap details and SVG / PNG export; an effect decomposition chart; and R Code support. Statistical mediation does not prove causation."),
       htmltools::tags$p("v1.4.0 (2026-12-10): five tree algorithms, Explore data moved up front, Other methods and Auto dashboard tabs."),
       htmltools::tags$p("v1.0.0 (2026-11-29): first release.")))
 }
@@ -481,10 +644,11 @@ app_ui <- function() {
     title = htmltools::tags$span(class = "brand", htmltools::HTML('<svg class="brand-mark" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="9" y="2" width="6" height="5" rx="1.5" fill="#1F3A5F"/><rect x="2.5" y="16" width="6" height="5" rx="1.5" fill="#9AA0A6"/><rect x="15.5" y="16" width="6" height="5" rx="1.5" fill="#1F3A5F"/><path d="M12 7v4.5M5.5 16v-2.5h13V16" fill="none" stroke="#9AA0A6" stroke-width="1.8" stroke-linecap="round"/></svg>'),
       htmltools::tags$span(class = "brand-name", "Decision Tree ", htmltools::tags$b("Pro")), htmltools::tags$span(class = "brand-ver", paste0("v", APP_VERSION))),
     id = "tabs", theme = app_theme(), fillable = FALSE, lang = "en", window_title = "Decision Tree Pro",
-    header = htmltools::tagList(plotly_static_deps(), htmltools::tags$head(htmltools::tags$meta(name = "viewport", content = "width=device-width, initial-scale=1"), glossary_script(), asset_tags()),
+    header = htmltools::tagList(plotly_static_deps(), htmltools::tags$head(htmltools::tags$meta(name = "viewport", content = "width=device-width, initial-scale=1"), htmltools::tags$meta(name = "color-scheme", content = "light"), glossary_script(), asset_tags()),
+                                studio_sidebar(),
                                 htmltools::tags$div(class = "badge-row", shiny::uiOutput("type_badge", inline = TRUE), htmltools::tags$div(class = "step-progress gtip", id = "step-progress", tabindex = "0", `data-gloss` = "step_nav", `data-bs-title` = gloss("step_nav"),
                                   htmltools::tags$span(class = "sp-text", paste0("0 of ", length(TAB_ORDER) - 1L, " steps done")), htmltools::tags$span(class = "sp-track", htmltools::tags$span(class = "sp-fill")))))),
-    nav_opts, unname(lapply(TAB_ORDER, function(id) switch(id, data = tab_data(), eda = tab_eda(), partition = tab_partition(), tree = tab_tree(), report = tab_report(), model = tab_model(), score = tab_score(), hier = tab_hier(), indirect = tab_indirect(), othermethods = tab_othermethods(), autodash = tab_autodash(), rcode = tab_rcode(), help = tab_help())))))
+    nav_opts, unname(lapply(TAB_ORDER, function(id) switch(id, data = tab_data(), eda = tab_eda(), partition = tab_partition(), tree = tab_tree(), report = tab_report(), model = tab_model(), score = tab_score(), hier = tab_hier(), indirect = tab_indirect(), predictive = tab_predictive(), othermethods = tab_othermethods(), autodash = tab_autodash(), rcode = tab_rcode(), help = tab_help())))))
 }
 
 # Load plotly's scripts once at startup. Its typedarray polyfill throws in modern

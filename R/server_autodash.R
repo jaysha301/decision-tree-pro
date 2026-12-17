@@ -66,6 +66,7 @@ autodash_server <- function(input, output, session, rv, prep_ok, sets, ctx, even
     ad$res <- res
     session$sendCustomMessage("dtp_scrollto", list(sel = ".gcard[data-gloss=ad_dashboard]"))
     rv$ad_code <- list(obs_rows = res$ad$obs_rows, class = res$ad$class, cap = res$ad$cap, seed = res$ad$seed, trees = res$ad$trees, N = det$N, B = det$B, max_features = mf)
+    rl_add(rv, "autodash", "Auto dashboard", "modelStudio", rc_autodash_lines(rv$ad_code, cap = "autodash_<<N>>"))
   })
   output$ad_status <- shiny::renderUI({
     if (!is.null(ad$err)) return(htmltools::tags$p(class = "explore-missing", id = "ad_error", ad$err))

@@ -141,9 +141,18 @@ for (cfg in list(list("desktop 1366", 1366, 768, FALSE), list("phone 390", 390, 
     return {ids: as.map(function(a){ return a.getAttribute('data-value'); }), nums: as.map(function(a){ var n = a.querySelector('.step-num'); return n ? parseInt(n.textContent) : -1; }),
       icons: as.map(function(a){ return !!a.querySelector('.step-icon-svg'); }), asc: lefts.every(function(v, i){ return i === 0 || v > lefts[i - 1]; }),
       steps: window.DTP_STEPS || [], prog: document.querySelector('#step-progress .sp-text').textContent, first: as[0].classList.contains('active')}; })())"))
-  chk("AT38", sprintf("%s: the step bar lists the tabs in workflow order (Data, Explore, Partition, Tree, Report, Model, Score, Hierarchical, Other methods, Auto dashboard, R Code, Help), numbered 1 to 12, left to right", tag),
-      identical(nv$ids, TAB_ORDER_EXPECTED) && identical(as.integer(nv$nums), 1:13) && isTRUE(nv$asc) && all(nv$icons), paste(nv$ids, collapse = ">"))
-  chk("AT38", sprintf("%s: Data is first and open at the start, Explore data is second, and the progress meter counts 12 steps (%s)", tag, nv$prog), isTRUE(nv$first) && nv$ids[2] == "eda" && grepl("of 12 steps done", nv$prog), nv$prog)
+  # v2.0: the workflow lives in the 6-group Guided Studio sidebar (#studio-sidebar .sb-item), 14 tabs.
+  if (phone) { js(b, "document.getElementById('sb_open').click(); 1"); Sys.sleep(0.6) }
+  sv <- jsonlite::fromJSON(js(b, "JSON.stringify((function(){ var sb = document.getElementById('studio-sidebar'); var as = Array.from(sb.querySelectorAll('.sb-item'));
+    var tops = as.map(function(a){ return a.getBoundingClientRect().top; });
+    return {ids: as.map(function(a){ return a.getAttribute('data-tab'); }), nums: as.map(function(a){ return parseInt(a.getAttribute('data-step')); }),
+      icons: as.map(function(a){ return !!a.querySelector('.sb-ico svg'); }), asc: tops.every(function(v, i){ return i === 0 || v > tops[i - 1]; }),
+      groups: sb.querySelectorAll('.sb-group').length, prog: document.querySelector('#step-progress .sp-text').textContent,
+      first: (document.querySelector('.navbar a.nav-link.active')||{}).getAttribute('data-value') === 'data'}; })())"))
+  if (phone) { js(b, "var c = document.getElementById('sb_close'); if (c) c.click(); 1"); Sys.sleep(0.5) }
+  chk("AT38", sprintf("%s: the Guided Studio sidebar lists the 14 tabs in workflow order (Data, Explore, Partition, Tree, Report, Model, Score, Hierarchical, Indirect, Predictive, Other methods, Auto dashboard, R Code, Help), numbered 1 to 14, top to bottom", tag),
+      identical(sv$ids, TAB_ORDER_EXPECTED) && length(TAB_ORDER_EXPECTED) == 14L && identical(as.integer(sv$nums), 1:14) && isTRUE(sv$asc) && all(sv$icons) && sv$groups == 6L, paste(sv$ids, collapse = ">"))
+  chk("AT38", sprintf("%s: Data is first and open at the start, Explore data is second, and the progress meter counts 13 steps (%s)", tag, sv$prog), isTRUE(sv$first) && sv$ids[2] == "eda" && grepl("of 13 steps done", sv$prog), sv$prog)
   chk("AT38", sprintf("%s: the step list that draws the ticks (app.js) is the same order as the bar, without Help", tag), identical(as.character(nv$steps), setdiff(TAB_ORDER_EXPECTED, "help")), paste(nv$steps, collapse = ">"))
   ok <- TRUE; bad <- character(0)
   for (id in TAB_ORDER_EXPECTED) {
@@ -167,7 +176,14 @@ for (id in c("othermethods", "autodash", "hier", "eda")) {
   chk("AT38", sprintf("phone 390: %s tab - the page stays 390 px wide and the n label wraps inside it (page %d, body %d, label right %.0f)", id, r$sw, r$bw, r$nr), r$sw <= 390 && r$bw <= 390 && r$nr <= 391)
 }
 b$close()
-steps_ok <- function(b) jsonlite::fromJSON(js(b, "JSON.stringify((function(){ var L = Array.from(document.querySelectorAll('.navbar .nav-link .step .lbl-short')).filter(function(e){ return e.getBoundingClientRect().width > 2; });
+steps_ok <- function(b) jsonlite::fromJSON(js(b, "JSON.stringify((function(){ var L = Array.from(document.querySelectorAll('#studio-sidebar .sb-item .sb-label')).filter(function(e){ return e.getBoundingClientRect().width > 2 && e.getBoundingClientRect().height > 2; });
+  var clip = L.filter(function(e){ return e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1; }).length, ov = 0;
+  var A = L.map(function(e){ return e.getBoundingClientRect(); });
+  for (var i = 0; i < A.length; i++) for (var j = i + 1; j < A.length; j++) if (A[i].left < A[j].right - 1 && A[j].left < A[i].right - 1 && A[i].top < A[j].bottom - 1 && A[j].top < A[i].bottom - 1) ov++;
+  var cut = L.filter(function(e){ var r = e.getBoundingClientRect(), k = e.closest('.sb-item').getBoundingClientRect(), s = document.getElementById('studio-sidebar').getBoundingClientRect(); return r.left < k.left - 1 || r.right > k.right + 1 || r.right > s.right + 1; }).length;
+  var a = Array.from(document.querySelectorAll('#studio-sidebar .sb-item'));
+  return {shown: L.length, clip: clip, overlap: ov, cut: cut, tips: a.filter(function(e){ return !!e.getAttribute('data-bs-title'); }).length, sw: document.documentElement.scrollWidth, vw: window.innerWidth}; })())"))
+steps_ok_legacy <- function(b) jsonlite::fromJSON(js(b, "JSON.stringify((function(){ var L = Array.from(document.querySelectorAll('.navbar .nav-link .step .lbl-short')).filter(function(e){ return e.getBoundingClientRect().width > 2; });
   var clip = L.filter(function(e){ return e.scrollWidth > e.clientWidth + 1; }).length, ov = 0;
   var A = Array.from(document.querySelectorAll('.navbar .nav-link .step')).map(function(e){ var r = Array.from(e.querySelectorAll('.step-meta')).map(function(m){ return m.getBoundingClientRect(); })[0]; return r; });
   for (var i = 1; i < A.length; i++) if (A[i] && A[i-1] && A[i].left < A[i-1].right - 1 && A[i].top < A[i-1].bottom) ov++;
@@ -177,7 +193,7 @@ for (cfg in list(list("landscape 932x430", 932, 430, TRUE), list("desktop 1024",
   b <- ui_open(url, cfg[[2]], cfg[[3]], cfg[[4]]); load_sample(b, "ibm"); ui_wait_idle(b, 1.5)
   r <- steps_ok(b)
   chk("AT38", sprintf("%s: step-bar labels never collide or get cut (%d labels shown; clipped %d, overlapping %d, cut tabs %d)", cfg[[1]], r$shown, r$clip, r$overlap, r$cut),
-      r$clip == 0 && r$overlap == 0 && r$cut == 0 && (cfg[[2]] < 1200 || r$shown == 13) && r$sw <= r$vw + 1, jsonlite::toJSON(r, auto_unbox = TRUE))
+      r$clip == 0 && r$overlap == 0 && r$cut == 0 && (cfg[[2]] < 1120 || r$shown == 14) && r$sw <= r$vw + 1, jsonlite::toJSON(r, auto_unbox = TRUE))
   b$close()
 }
 write_results(file.path(OUT, "at_v14_ui_results.csv"))

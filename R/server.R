@@ -48,13 +48,13 @@ app_server <- function(input, output, session) {
                               part = list(mode = "random", test = 30, valid = 0, seed = 1, strat = TRUE, col = NULL, k = 5),
                               tree = NULL, algo = "partition", algo_states = list(), undo = list(), redo = list(), sel = "1", go = NULL, tv = NULL, prof = NULL,
                               scen = NULL, score = NULL, test_reads = 0L,
-                              src = NULL, dlog = list(), tlog = list(), bulk_undo = NULL, spec_rev = 0L, order_open = NULL, score_meta = NULL, tv_vars = NULL)
+                              src = NULL, dlog = list(), tlog = list(), bulk_undo = NULL, spec_rev = 0L, order_open = NULL, score_meta = NULL, tv_vars = NULL, runlog = list(), run_seq = 0L)
 
   notify_err <- function(e) shiny::showNotification(friendly_msg(e), type = "error", duration = 6)
   toast_secs <- function(default) default   # toasts always time out (a test-only hold lives in tests/test_hooks.R, not in the app)
 
   # ---------- data loading ----------
-  load_df <- function(df, name, preset = NULL) {
+  load_df <- function(df, name, preset = NULL, key = NULL) {
     df <- clean_columns(df)
     spec <- detect_column_types(df)
     lv <- list()
@@ -69,20 +69,29 @@ app_server <- function(input, output, session) {
     rv$src <- list(kind = if (is.null(preset)) "upload" else "sample", file = if (is.null(preset)) name else preset$file, label = name,
                    types = if (is.null(preset)) list() else preset$types, levels = lv)
     rv$dlog <- list(list(title = paste0("Outcome: Y = ", ysel), code = sprintf("spec <- spec_set_y(spec, %s)", rc_lit(ysel))))
+    rl_clear(rv)   # a new dataset starts a new R Code session log (AT40)
     rv$bulk_undo <- NULL; rv$order_open <- NULL
     rv$preset_y <- ysel
     shiny::updateSelectInput(session, "y_var", choices = ych, selected = ysel)
     shiny::updateSelectInput(session, "part_col", choices = c("(choose)" = "", spec$column))
+    session$sendCustomMessage("dtp_dataset", list(key = key %||% "", rows = nrow(df), cols = ncol(df)))   # tick on the built-in dataset card (v2.0)
   }
   shiny::observeEvent(input$load_sample, {
     s <- SAMPLES[[input$sample %||% "ibm"]]
     if (is.null(s)) return()
-    tryCatch(load_df(read_data_file(sample_path(s$file)), s$label, s), error = notify_err)
+    tryCatch(load_df(read_data_file(sample_path(s$file)), s$label, s, input$sample %||% "ibm"), error = notify_err)
   }, ignoreNULL = FALSE)
+  # v2.0 landing screen: a built-in dataset card loads its sample at once (same path as Load sample).
+  shiny::observeEvent(input$sample_pick, {
+    key <- input$sample_pick; s <- SAMPLES[[key]]
+    if (is.null(s)) return()
+    shiny::updateSelectInput(session, "sample", selected = key)
+    tryCatch(load_df(read_data_file(sample_path(s$file)), s$label, s, key), error = notify_err)
+  })
   shiny::observeEvent(input$upload, {
     f <- input$upload
     if (f$size > 50 * 1024^2) { shiny::showNotification("Files over 50 MB are not supported.", type = "error"); return() }
-    tryCatch(load_df(read_data_file(f$datapath), f$name), error = notify_err)
+    tryCatch(load_df(read_data_file(f$datapath, f$name), f$name), error = notify_err)
   })
 
   output$data_notes <- shiny::renderUI({
@@ -348,6 +357,10 @@ app_server <- function(input, output, session) {
   })
   event_idx <- shiny::reactive({ c0 <- ctx(); if (c0$tree_type == "classification" && c0$K == 2) { i <- match(input$event_level, c0$ylev); if (is.na(i)) 2L else i } else NULL })
 
+  # AT40: the script has one outcome and one partition, so runs that depend on them are dropped when they change (a new dataset clears everything).
+  shiny::observeEvent(prep_ok(), rl_drop(rv, RL_PREP_KINDS), ignoreInit = TRUE)
+  shiny::observeEvent(sets(), rl_drop(rv, RL_PARTITION_KINDS), ignoreInit = TRUE)
+
   shiny::observe({
     s <- sets(); p <- prep_ok()
     shiny::isolate({
@@ -379,7 +392,7 @@ app_server <- function(input, output, session) {
     rv$menu_node <- NULL; rv$tv <- NULL; rv$tv_vars <- NULL
     shiny::showNotification(sprintf("Switched to %s. %s", algo_label(new), if (is.null(st)) "Starting from one node." else "Restored its tree."), type = "message", duration = 3)
   }, ignoreInit = TRUE)
-  tstep <- function(title, code) list(title = title, code = code, settings = cur_settings())
+  tstep <- function(title, code) list(title = title, code = code, settings = cur_settings(), seq = rl_next(rv))
   set_tree <- function(t, keep_go = FALSE, step = NULL) {
     rv$undo <- c(utils::tail(rv$undo, 29), list(list(tree = rv$tree, go = rv$go, tlog = rv$tlog))); rv$redo <- list()
     rv$tree <- t; if (!keep_go) rv$go <- NULL
@@ -883,7 +896,7 @@ app_server <- function(input, output, session) {
   output$dl_sql <- shiny::downloadHandler("tree_rules.sql", function(file) writeLines(export_sql(rv$tree, ctx()), file))
 
   # ---------- score ----------
-  score_raw <- shiny::reactive({ f <- input$score_file; shiny::req(f); tryCatch(clean_columns(read_data_file(f$datapath)), error = function(e) { notify_err(e); NULL }) })
+  score_raw <- shiny::reactive({ f <- input$score_file; shiny::req(f); tryCatch(clean_columns(read_data_file(f$datapath, f$name)), error = function(e) { notify_err(e); NULL }) })
   req_vars <- shiny::reactive({ v <- tree_split_vars(rv$tree); if (!length(v)) character(0) else v })
   output$score_required <- shiny::renderUI({
     v <- req_vars()
@@ -900,6 +913,7 @@ app_server <- function(input, output, session) {
     map <- list(); for (i in seq_along(miss)) { m <- input[[paste0("map_", i)]]; map[[miss[i]]] <- if (!is.null(m) && nzchar(m)) m else "" }
     rv$score <- score_rows(rv$tree, c0, df, map, event_idx(), input$threshold %||% 0.5, isTRUE(input$include_probs))
     rv$score_meta <- list(file = input$score_file$name, map = map, include_probs = isTRUE(input$include_probs))
+    rl_add(rv, "score", "Score a new file", input$score_file$name %||% "file", rc_score_lines(rv$score_meta), "scored")
   }))
   output$score_table <- DT::renderDT({ s <- rv$score; shiny::req(s); dt_opts(s$out, 10, data_cols = intersect(names(s$out), names(tryCatch(score_raw(), error = function(e) NULL)))) })
   output$score_summary <- shiny::renderUI({
@@ -927,6 +941,7 @@ app_server <- function(input, output, session) {
       tv <- tryCatch(fit_tree_vars_model(p, s$Training, vars, event = input$event_level, other_sets = s[c("Validation", "Test")], contrib_order = cc, progress = prog), error = function(e) structure(list(msg = friendly_msg(e)), class = "tv_err"))
     })
     rv$tv <- tv; rv$tv_vars <- if (inherits(tv, "tv_err")) NULL else vars
+    if (!inherits(tv, "tv_err")) rl_add(rv, "model", "Tree-variables model", sprintf("%d variable%s", length(vars), if (length(vars) == 1) "" else "s"), rc_tv_lines(vars, cc), "tv")
     if (!inherits(tv, "tv_err")) { rv$prof <- profiler_defaults(tv); shiny::updateCheckboxGroupInput(session, "prof_lock", choices = tv$vars, selected = character(0)) }
   }
   shiny::observeEvent(input$btn_refit, fit_tv(input$tv_vars %||% character(0)))
@@ -1042,7 +1057,7 @@ app_server <- function(input, output, session) {
            dist_type = input$eda_dist_type %||% "hist", pair_x = input$eda_pair_x %||% p$y, pair_y = input$eda_pair_y %||% p$y, plots = rv$eda_plots) }
     list(src = rv$src, dlog = rv$dlog, final = list(assigned = stats::setNames(sp$assigned, sp$column), role = stats::setNames(sp$role, sp$column)),
          y_var = input$y_var, event_level = if (p$tree_type == "classification") input$event_level else NULL, lump = isTRUE(input$lump),
-         part = rv$part, settings0 = if (length(rv$tlog)) rv$tlog[[1]]$settings else cur_settings(), settings = cur_settings(), tlog = rv$tlog,
+         part = rv$part, settings0 = if (length(rv$tlog)) rv$tlog[[1]]$settings else cur_settings(), settings = cur_settings(), tlog = rv$tlog, tlog_all = rl_tree_steps(rv), runlog = rv$runlog,
          threshold = input$threshold %||% 0.5, tv_vars = if (!is.null(rv$tv) && !inherits(rv$tv, "tv_err")) rv$tv_vars else NULL,
          score = if (!is.null(rv$score)) rv$score_meta else NULL,
          hier_blocks = if (!is.null(hv$res) && !inherits(hv$res, "hier_err")) hv$fit_blocks else NULL, eda = eda, indirect = rv$ie_code, autodash = rv$ad_code, othermethods = rv$om_code, othermethods_si = rv$om_si_code, othermethods_cmp = rv$om_cmp_code, othermethods_er = rv$om_er_code, othermethods_ex = rv$om_ex_code)
@@ -1071,11 +1086,12 @@ app_server <- function(input, output, session) {
         pre(steps_l)))
   })
   output$rcode_summary <- shiny::renderUI({
-    st <- rcode_state(); n_t <- length(st$tlog); n_d <- length(st$dlog)
+    st <- rcode_state(); n_t <- length(st$tlog_all %||% st$tlog); n_d <- length(st$dlog)
     htmltools::tags$p(class = "rc-sum", htmltools::tags$span(class = "rc-chip", sprintf("%d data step%s", n_d, if (n_d == 1) "" else "s")),
       htmltools::tags$span(class = "rc-chip", sprintf("%d tree step%s", n_t, if (n_t == 1) "" else "s")),
       htmltools::tags$span(class = "rc-chip", sprintf("%d split%s", n_splits(rv$tree), if (n_splits(rv$tree) == 1) "" else "s")),
       if (!is.null(st$tv_vars)) htmltools::tags$span(class = "rc-chip", "model"), if (!is.null(st$score)) htmltools::tags$span(class = "rc-chip", "scoring"),
+      htmltools::tags$span(class = "rc-chip", sprintf("%d logged run%s", length(st$runlog), if (length(st$runlog) == 1) "" else "s")),
       if (!is.null(st$hier_blocks)) htmltools::tags$span(class = "rc-chip", "hierarchical"), if (!is.null(st$eda)) htmltools::tags$span(class = "rc-chip", "EDA"))
   })
   output$dl_session_r <- shiny::downloadHandler("decision_tree_pro_session.R", function(file) writeLines(rcode_lines(), file, useBytes = TRUE))
@@ -1088,7 +1104,7 @@ app_server <- function(input, output, session) {
               tree = !is.null(rv$tree) && n_splits(rv$tree) > 0, report = !is.null(rv$tree) && n_splits(rv$tree) > 0,
               model = !is.null(rv$tv) && !inherits(rv$tv, "tv_err"), score = !is.null(rv$score),
               hier = !is.null(hx$hv$res) && !inherits(hx$hv$res, "hier_err"), indirect = !is.null(ixs$res()),
-              othermethods = !is.null(omx$rules()) || !is.null(omx$si()) || !is.null(omx$er()) || !is.null(omx$cmp()), autodash = !is.null(adx$res()),
+              othermethods = !is.null(omx$rules()) || !is.null(omx$si()) || !is.null(omx$er()) || !is.null(omx$cmp()), predictive = !is.null(pdx$res()), autodash = !is.null(adx$res()),
               rcode = isTRUE(rv$visited[["rcode"]]))
     session$sendCustomMessage("dtp_progress", list(done = as.list(done)))
   })
@@ -1100,6 +1116,7 @@ app_server <- function(input, output, session) {
   adx <- autodash_server(input, output, session, rv, prep_ok, sets, ctx, shiny::reactive(input$event_level), sn)
   ixs <- indirect_server(input, output, session, rv, prep_ok, shiny::reactive(input$event_level))
   omx <- othermethods_server(input, output, session, rv, prep_ok, sets, sn, shiny::reactive(input$event_level))
+  pdx <- predictive_server(input, output, session, rv, prep_ok, sets, sn, shiny::reactive(input$event_level))   # AT42 hook (M3)
 }
 
 # One profiler cell (plotly). Continuous X: curve with bands; nominal X: points with error bars.

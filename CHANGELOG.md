@@ -1,4 +1,19 @@
 # Changelog
+## 2.0.0 (2026-12-17)
+
+**What is new, in plain words**
+
+- **Guided Studio redesign.** The app has a bright, bluish light look. The tabs along the top are replaced by a sidebar that groups them into six families (Data & Setup, Exploratory, Interactive Trees, Regression & Stats, Predictive & Discovery, R Code & Help). Each group can be collapsed, and the whole sidebar can shrink to a slim icon rail. On a phone, a menu button opens the same sidebar as a drawer.
+- **Data comes first.** The app opens on a clear start screen: drop a CSV, Excel (.xlsx, .xls) or RDS file, or pick one of the built-in datasets from cards. The outcome, column roles and data preview follow below.
+- **Ready for later.** The sidebar is modular, so a future AI group can be added without redesigning the navigation.
+- **Predictive Modeling Studio (new tab).** Fit a random forest, XGBoost, a decision tree and logistic or linear regression on the same Training / Validation / Test rows. See ROC curves and AUC, and a confusion matrix you can adjust with a threshold slider (with best-F1 and best-Youden shortcuts). Compare models on a leaderboard, then use Score a New Dataset to upload a CSV or Excel file and download the scored rows as CSV. Every fit and scoring run is added to the R Code tab.
+- **R Code keeps a session log.** The R Code tab now keeps an append-only log of the whole session: each analysis run is added in the order you ran it, with its own numbered result objects (for example model_1, model_2), so the exported script reproduces everything you did. The log starts fresh with a new dataset.
+
+**Details**
+
+- New files: R/predictive.R, R/ui_predictive.R, R/server_predictive.R. xgboost and readxl are optional (listed under Suggests); without them the app shows an install note and the other models and file types still work. rpart moved to Imports. The workflow now has 14 tabs.
+- Tests: AT40 (session log), AT41 (Guided Studio), AT42 (Predictive Modeling Studio).
+
 ## 1.5.0 (2026-12-11)
 
 **What is new, in plain words**
