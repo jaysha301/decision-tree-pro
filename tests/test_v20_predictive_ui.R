@@ -61,7 +61,7 @@ for (cfg in list(list("desktop", 1440, 900, FALSE), list("phone", 390, 844, TRUE
   tips <- jj(b, "(function(){ var els = Array.from(document.querySelectorAll('.pred-studio .form-group, .pred-studio .btn, .pred-studio .shiny-input-container')).filter(function(e){ return e.offsetParent !== null; });
     var bad = els.filter(function(e){ return !e.closest('[data-gloss]'); }).map(function(e){ return e.id || e.className; }); return {n: els.length, bad: bad}; })()")
   chk("AT42", sprintf("%s: every visible studio control carries a glossary tooltip", tag), tips$n >= 8 && length(tips$bad) == 0L, paste(tips$bad, collapse = ", "))
-  tt <- js(b, "Math.min.apply(null, Array.from(document.querySelectorAll('#pm_fit, #pm_fit_all, .pm-seg-wrap label > span')).map(function(e){ return e.getBoundingClientRect().height; }))")
+  tt <- js(b, "Math.min.apply(null, Array.from(document.querySelectorAll('#pm_fit, #pm_fit_all, .tab-pane[data-value=predictive] .pm-seg-wrap label > span')).map(function(e){ return e.getBoundingClientRect().height; }))")
   chk("AT42", sprintf("%s: fit buttons and section pills are touch-sized (>= 44 px)", tag), tt >= 43.5, round(tt))
   ov1 <- js(b, overflow)
   if (!phone) clip_shot(b, file.path(SHOTS, "v20_predictive_desktop.png"), ".tab-pane[data-value=predictive]", 2300, 1440, 900, FALSE)

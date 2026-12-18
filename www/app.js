@@ -610,7 +610,7 @@
   });
 
   // ---- v1.3 (AT29) step navigation progress: a tick on each finished step and a progress bar ----
-  var STEPS = ["data", "eda", "partition", "tree", "report", "model", "score", "hier", "indirect", "predictive", "othermethods", "autodash", "rcode"];   // workflow order (AT38); the same order as TAB_ORDER in R/ui_main.R, minus "help"; a test compares them
+  var STEPS = ["data", "eda", "partition", "tree", "report", "model", "score", "hier", "indirect", "predictive", "whatif", "causal", "othermethods", "autodash", "ai_studio", "rcode"];   // workflow order (AT38); the same order as TAB_ORDER in R/ui_main.R, minus "help"; a test compares them
   window.DTP_STEPS = STEPS;
   function setProgress(done) {
     var k = 0;

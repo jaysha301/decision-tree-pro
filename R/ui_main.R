@@ -18,6 +18,9 @@ asset_tags <- function() {
 # Step-bar icons are Bootstrap Icons v1.11.3 (MIT). Bundled source and the license are in www/icons/.
 # They are inlined here so the single-file build does not need that folder at run time.
 STEP_ICONS <- list(
+  "sparkles" = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\" fill=\"currentColor\" class=\"step-icon-svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M7.657 6.247c.11-.33.576-.33.686 0l.645 1.937a2.89 2.89 0 0 0 1.829 1.828l1.936.645c.33.11.33.576 0 .686l-1.937.645a2.89 2.89 0 0 0-1.828 1.829l-.645 1.936a.361.361 0 0 1-.686 0l-.645-1.937a2.89 2.89 0 0 0-1.828-1.828l-1.937-.645a.361.361 0 0 1 0-.686l1.937-.645a2.89 2.89 0 0 0 1.828-1.828zM3.794 1.148a.217.217 0 0 1 .412 0l.387 1.162c.173.518.579.924 1.097 1.097l1.162.387a.217.217 0 0 1 0 .412l-1.162.387A1.73 1.73 0 0 0 4.593 5.69l-.387 1.162a.217.217 0 0 1-.412 0L3.407 5.69A1.73 1.73 0 0 0 2.31 4.593l-1.162-.387a.217.217 0 0 1 0-.412l1.162-.387A1.73 1.73 0 0 0 3.407 2.31z\"/></svg>",
+  "sliders" = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\" fill=\"currentColor\" class=\"step-icon-svg\" aria-hidden=\"true\" focusable=\"false\"><path fill-rule=\"evenodd\" d=\"M11.5 2a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3M9.05 3a2.5 2.5 0 0 1 4.9 0H16v1h-2.05a2.5 2.5 0 0 1-4.9 0H0V3zM4.5 7a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3M2.05 8a2.5 2.5 0 0 1 4.9 0H16v1H6.95a2.5 2.5 0 0 1-4.9 0H0V8zm9.45 4a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3m-2.45 1a2.5 2.5 0 0 1 4.9 0H16v1h-2.05a2.5 2.5 0 0 1-4.9 0H0v-1z\"/></svg>",
+  "branches" = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\" fill=\"currentColor\" class=\"step-icon-svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M8 1.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3M3 11.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3m10 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3M8 4.5v3m0 0-4.2 4.2M8 7.5l4.2 4.2\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.4\" stroke-linecap=\"round\"/></svg>",
   "cpu" = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\" fill=\"currentColor\" class=\"step-icon-svg\" aria-hidden=\"true\" focusable=\"false\"><rect x=\"3.5\" y=\"3.5\" width=\"9\" height=\"9\" rx=\"1.6\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.3\"/><rect x=\"6\" y=\"6\" width=\"4\" height=\"4\" rx=\".6\"/><path d=\"M6 1v2.5M10 1v2.5M6 12.5V15M10 12.5V15M1 6h2.5M1 10h2.5M12.5 6H15M12.5 10H15\" stroke=\"currentColor\" stroke-width=\"1.3\" stroke-linecap=\"round\"/></svg>",
   "mediation" = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\" fill=\"currentColor\" class=\"step-icon-svg\" aria-hidden=\"true\" focusable=\"false\"><rect x=\"0.5\" y=\"10\" width=\"4.5\" height=\"4\" rx=\"1.2\"/><rect x=\"11\" y=\"10\" width=\"4.5\" height=\"4\" rx=\"1.2\"/><rect x=\"5.75\" y=\"1.5\" width=\"4.5\" height=\"4\" rx=\"1.2\" fill-opacity=\".55\"/><path d=\"M3.2 9.6 6.6 5.9M9.4 5.9l3.4 3.7M5.6 12h4.8\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.3\" stroke-linecap=\"round\"/></svg>",
   "rules" = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\" fill=\"currentColor\" class=\"step-icon-svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 4.25h6M8 11.75h5\" stroke=\"currentColor\" stroke-width=\"1.2\"/><circle cx=\"3\" cy=\"4.25\" r=\"1.9\"/><circle cx=\"9\" cy=\"4.25\" r=\"1.9\"/><circle cx=\"13\" cy=\"4.25\" r=\"1.9\" fill-opacity=\".3\"/><circle cx=\"3\" cy=\"8\" r=\"1.9\" fill-opacity=\".3\"/><circle cx=\"8\" cy=\"8\" r=\"1.9\"/><circle cx=\"13\" cy=\"8\" r=\"1.9\" fill-opacity=\".3\"/><circle cx=\"3\" cy=\"11.75\" r=\"1.9\" fill-opacity=\".3\"/><circle cx=\"8\" cy=\"11.75\" r=\"1.9\"/><circle cx=\"13\" cy=\"11.75\" r=\"1.9\"/></svg>",
@@ -40,7 +43,7 @@ step_icon_html <- function(name) {
 }
 # The workflow order of the tabs (AT38). Step numbers, the step bar, the phone icon bar, the progress meter and the R Code script all follow this one list.
 # "help" is a tab but not a step (no tick). app.js keeps a copy (STEPS) that tests check against this list.
-TAB_ORDER <- c("data", "eda", "partition", "tree", "report", "model", "score", "hier", "indirect", "predictive", "othermethods", "autodash", "rcode", "help")
+TAB_ORDER <- c("data", "eda", "partition", "tree", "report", "model", "score", "hier", "indirect", "predictive", "whatif", "causal", "othermethods", "autodash", "ai_studio", "rcode", "help")
 tab_no <- function(id) { i <- match(id, TAB_ORDER); if (is.na(i)) stop("Unknown tab id: ", id); i }
 
 # Step navigation title: icon, numbered label and a tick once the step is done (set by app.js).
@@ -58,8 +61,8 @@ step_title <- function(n, label, short = label, icon, gloss_key) htmltools::tags
 # append one entry here and put its tab ids in TAB_ORDER; group numbers come from the list position.
 # "sub" adds quick links under the active item that set a radio input on that tab.
 TAB_ICONS <- c(data = "table", eda = "search", partition = "layout-split", tree = "diagram-3", report = "graph-up", model = "bar-chart",
-               score = "bullseye", hier = "layers", indirect = "mediation", predictive = "cpu", othermethods = "rules",
-               autodash = "speedometer2", rcode = "code-slash", help = "question-circle")
+               score = "bullseye", hier = "layers", indirect = "mediation", predictive = "cpu", whatif = "sliders", causal = "branches", othermethods = "rules",
+               autodash = "speedometer2", ai_studio = "sparkles", rcode = "code-slash", help = "question-circle")
 NAV_GROUPS <- list(
   list(id = "setup", label = "Data & Setup", items = list(list(tab = "data", label = "Upload & Dataset"))),
   list(id = "explore", label = "Exploratory", items = list(list(tab = "eda", label = "Explore Data", sub = "eda_plot_kind"))),
@@ -68,7 +71,9 @@ NAV_GROUPS <- list(
     list(tab = "report", label = "Model Report"), list(tab = "model", label = "Tree-Variables Model"), list(tab = "score", label = "Tree Score"))),
   list(id = "stats", label = "Regression & Stats", items = list(list(tab = "hier", label = "Hierarchical Regression"), list(tab = "indirect", label = "Indirect Effects & Mediation"))),
   list(id = "predict", label = "Predictive & Discovery", items = list(list(tab = "predictive", label = "Predictive Modeling Studio"),
+    list(tab = "whatif", label = "What-If Simulator"), list(tab = "causal", label = "Causal Forest"),
     list(tab = "othermethods", label = "Discovery & Rules"), list(tab = "autodash", label = "Auto Dashboard"))),
+  list(id = "ai", label = "AI Studio", items = list(list(tab = "ai_studio", label = "AI Studio"))),
   list(id = "code", label = "R Code & Help", items = list(list(tab = "rcode", label = "R Code"), list(tab = "help", label = "Help & Documentation"))))
 nav_tabs <- function() unlist(lapply(NAV_GROUPS, function(g) vapply(g$items, function(it) it$tab, character(1))), use.names = FALSE)
 nav_label <- function(id) { for (g in NAV_GROUPS) for (it in g$items) if (identical(it$tab, id)) return(it$label); id }
@@ -570,6 +575,21 @@ tab_predictive <- function() {
     htmltools::tags$div(class = "pred-studio", id = "pred-studio", shiny::uiOutput("pred_studio"), pm_studio_ui()))
 }
 
+tab_whatif <- function() {
+  bslib::nav_panel(step_title(tab_no("whatif"), "What-If Simulator", "What-If", icon = "sliders", gloss_key = "tab_whatif"), value = "whatif",
+    htmltools::tags$div(class = "pred-studio", id = "whatif-studio", wi_studio_ui()))
+}
+
+tab_causal <- function() {
+  bslib::nav_panel(step_title(tab_no("causal"), "Causal Forest", "Causal", icon = "branches", gloss_key = "tab_causal"), value = "causal",
+    htmltools::tags$div(class = "pred-studio", id = "causal-studio", cf_studio_ui()))
+}
+
+tab_ai_studio <- function() {
+  bslib::nav_panel(step_title(tab_no("ai_studio"), "AI Studio", "AI", icon = "sparkles", gloss_key = "tab_ai_studio"), value = "ai_studio",
+    htmltools::tags$div(class = "pred-studio", id = "ai-studio", ai_studio_ui()))
+}
+
 tab_rcode <- function() {
   bslib::nav_panel(step_title(tab_no("rcode"), "R Code", "Code", icon = "code-slash", gloss_key = "tab_rcode"), value = "rcode",
     htmltools::tags$div(class = "rc-head card gcard", `data-gloss` = "rcode_tab",
@@ -648,7 +668,7 @@ app_ui <- function() {
                                 studio_sidebar(),
                                 htmltools::tags$div(class = "badge-row", shiny::uiOutput("type_badge", inline = TRUE), htmltools::tags$div(class = "step-progress gtip", id = "step-progress", tabindex = "0", `data-gloss` = "step_nav", `data-bs-title` = gloss("step_nav"),
                                   htmltools::tags$span(class = "sp-text", paste0("0 of ", length(TAB_ORDER) - 1L, " steps done")), htmltools::tags$span(class = "sp-track", htmltools::tags$span(class = "sp-fill")))))),
-    nav_opts, unname(lapply(TAB_ORDER, function(id) switch(id, data = tab_data(), eda = tab_eda(), partition = tab_partition(), tree = tab_tree(), report = tab_report(), model = tab_model(), score = tab_score(), hier = tab_hier(), indirect = tab_indirect(), predictive = tab_predictive(), othermethods = tab_othermethods(), autodash = tab_autodash(), rcode = tab_rcode(), help = tab_help())))))
+    nav_opts, unname(lapply(TAB_ORDER, function(id) switch(id, data = tab_data(), eda = tab_eda(), partition = tab_partition(), tree = tab_tree(), report = tab_report(), model = tab_model(), score = tab_score(), hier = tab_hier(), indirect = tab_indirect(), predictive = tab_predictive(), whatif = tab_whatif(), causal = tab_causal(), othermethods = tab_othermethods(), autodash = tab_autodash(), ai_studio = tab_ai_studio(), rcode = tab_rcode(), help = tab_help())))))
 }
 
 # Load plotly's scripts once at startup. Its typedarray polyfill throws in modern

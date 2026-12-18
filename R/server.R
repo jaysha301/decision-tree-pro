@@ -1104,7 +1104,7 @@ app_server <- function(input, output, session) {
               tree = !is.null(rv$tree) && n_splits(rv$tree) > 0, report = !is.null(rv$tree) && n_splits(rv$tree) > 0,
               model = !is.null(rv$tv) && !inherits(rv$tv, "tv_err"), score = !is.null(rv$score),
               hier = !is.null(hx$hv$res) && !inherits(hx$hv$res, "hier_err"), indirect = !is.null(ixs$res()),
-              othermethods = !is.null(omx$rules()) || !is.null(omx$si()) || !is.null(omx$er()) || !is.null(omx$cmp()), predictive = !is.null(pdx$res()), autodash = !is.null(adx$res()),
+              othermethods = !is.null(omx$rules()) || !is.null(omx$si()) || !is.null(omx$er()) || !is.null(omx$cmp()), predictive = !is.null(pdx$res()), whatif = !is.null(wix$res()), causal = !is.null(cfx$res()), autodash = !is.null(adx$res()), ai_studio = !is.null(aix$res()),
               rcode = isTRUE(rv$visited[["rcode"]]))
     session$sendCustomMessage("dtp_progress", list(done = as.list(done)))
   })
@@ -1117,6 +1117,9 @@ app_server <- function(input, output, session) {
   ixs <- indirect_server(input, output, session, rv, prep_ok, shiny::reactive(input$event_level))
   omx <- othermethods_server(input, output, session, rv, prep_ok, sets, sn, shiny::reactive(input$event_level))
   pdx <- predictive_server(input, output, session, rv, prep_ok, sets, sn, shiny::reactive(input$event_level))   # AT42 hook (M3)
+  wix <- what_if_server(input, output, session, rv, prep_ok, pdx, sn)                                           # AT45 hook
+  cfx <- causal_forest_server(input, output, session, rv, prep_ok, sn)                                          # AT44 hook
+  aix <- ai_studio_server(input, output, session, rv, prep_ok, sets, ctx, pdx, cfx, sn)                          # AT43 hook
 }
 
 # One profiler cell (plotly). Continuous X: curve with bands; nominal X: points with error bars.

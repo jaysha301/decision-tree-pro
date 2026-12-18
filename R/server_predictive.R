@@ -144,7 +144,8 @@ predictive_server <- function(input, output, session, rv, prep_ok, sets, sn, eve
       multiclass = sprintf("The %s puts %.0f%% of %s rows in the right %s class (Macro-F1 %s, n = %s).", pm_lc(m$label), 100 * g(es, "Accuracy"), es, m$y, pm_fmt(g(es, "Macro-F1"), 2), ne),
       sprintf("The %s explains %.0f%% of the variation in %s on %s rows; a typical error is %s (RMSE, n = %s).", pm_lc(m$label), 100 * max(0, g(es, "R-square")), m$y, es, pm_fmt_big(g(es, "RMSE")), ne))
     gap <- switch(m$task, binary = g("Training", "AUC") - g(es, "AUC"), multiclass = g("Training", "Accuracy") - g(es, "Accuracy"), g("Training", "R-square") - g(es, "R-square"))
-    summ <- if (es != "Training" && is.finite(gap) && gap > 0.1) sprintf("Training scores much higher than %s (a gap of %s): the model memorises Training rows, so judge it on %s and Test.", es, pm_fmt(gap, 2), es)
+    judge_str <- if (es == "Validation" && m$n[["Test"]] > 0) "Validation and Test" else es
+    summ <- if (es != "Training" && is.finite(gap) && gap > 0.1) sprintf("Training scores much higher than %s (a gap of %s): the model memorises Training rows, so judge it on %s.", es, pm_fmt(gap, 2), judge_str)
       else if (es != "Training") sprintf("Training and %s agree closely, so the model is not just memorising its Training rows.", es) else "There are no held-out rows, so these scores are optimistic."
     if (es == "Validation" && m$n[["Test"]] > 0) summ <- paste(summ, sprintf("On Test (n = %s): %s %s.", fmt_n(m$n[["Test"]]), e$primary, if (e$primary == "RMSE") pm_fmt_big(g("Test", e$primary)) else pm_fmt(g("Test", e$primary), 3)))
     cvl <- if (!is.null(m$cv)) sprintf("%d-fold cross-validation on Training: %s %s \u00b1 %s (mean \u00b1 SD over folds).", m$cv$k, m$cv$metric, if (m$cv$metric == "RMSE") pm_fmt_big(m$cv$mean) else pm_fmt(m$cv$mean, 3), if (m$cv$metric == "RMSE") pm_fmt_big(m$cv$sd) else pm_fmt(m$cv$sd, 3))
@@ -294,5 +295,5 @@ predictive_server <- function(input, output, session, rv, prep_ok, sets, sn, eve
   output$pm_dl_scored <- shiny::downloadHandler(filename = function() paste0(sub("[.][A-Za-z]+$", "", pv$score_file %||% "new"), "_scored.csv"),
     content = function(file) { sc <- pv$score; if (is.null(sc)) sc <- data.frame(note = "Score a file first."); attr(sc, "score_info") <- NULL; utils::write.csv(sc, file, row.names = FALSE) })
   shiny::outputOptions(output, "pm_dl_scored", suspendWhenHidden = FALSE)
-  list(res = res)
+  list(res = res, fit_default = function(algo = "rf") { e <- NULL; shiny::withProgress(message = "Fitting default model", value = 0.3, { e <- fit_algo(algo) }); after_fit(e); e })
 }

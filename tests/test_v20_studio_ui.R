@@ -13,9 +13,9 @@ RDSF <- file.path(normalizePath(OUT), "small_v20.rds")
 saveRDS(data.frame(Tenure = c(1:40), Dept = factor(rep(c("Sales", "HR"), 20)), Left = rep(c("Yes", "No", "No", "No"), 10)), RDSF)
 
 # ---------- Part 1: navigation metadata and file reading ----------
-GROUPS_EXPECTED <- c("1. Data & Setup", "2. Exploratory", "3. Interactive Trees", "4. Regression & Stats", "5. Predictive & Discovery", "6. R Code & Help")
-chk("AT41", "TAB_ORDER has 14 tabs with predictive after indirect, and NAV_GROUPS lists every tab once in the same order", identical(TAB_ORDER, TAB_ORDER_EXPECTED) && identical(nav_tabs(), TAB_ORDER) && length(NAV_GROUPS) == 6L)
-chk("AT41", "app.js STEPS matches TAB_ORDER without help", grepl('"indirect", "predictive", "othermethods"', paste(readLines("www/app.js"), collapse = "\n"), fixed = TRUE))
+GROUPS_EXPECTED <- c("1. Data & Setup", "2. Exploratory", "3. Interactive Trees", "4. Regression & Stats", "5. Predictive & Discovery", "6. AI Studio", "7. R Code & Help")
+chk("AT41", "TAB_ORDER has 17 tabs with predictive/whatif/causal and ai_studio, and NAV_GROUPS lists every tab once in the same order", identical(TAB_ORDER, TAB_ORDER_EXPECTED) && identical(nav_tabs(), TAB_ORDER) && length(NAV_GROUPS) == 7L)
+chk("AT41", "app.js STEPS matches TAB_ORDER without help", grepl('"indirect", "predictive", "whatif", "causal", "othermethods"', paste(readLines("www/app.js"), collapse = "\n"), fixed = TRUE))
 chk("AT41", "every sidebar group and the new landing keys have glossary entries", all(vapply(c(paste0("navg_", vapply(NAV_GROUPS, function(g) g$id, "")), "tab_predictive", "sample_card", "landing_workflow", "studio_privacy", "nav_collapse", "nav_drawer"), function(k) nzchar(gloss(k)), logical(1))))
 sizes_ok <- all(vapply(BUILTIN_CARDS, function(k) { s <- SAMPLES[[k]]; d <- read_data_file(file.path("data", s$file)); nrow(d) == s$rows && ncol(d) == s$cols }, logical(1)))
 chk("AT41", "built-in dataset cards: row and column counts match the bundled files", sizes_ok)

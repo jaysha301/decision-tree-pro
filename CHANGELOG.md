@@ -1,4 +1,19 @@
 # Changelog
+## 2.1.0 (2026-12-17)
+
+**What is new, in plain words**
+
+- **AI Studio (new sidebar Group 6).** Added an AI Studio section to the modular Guided Studio sidebar (moving R Code & Help to Group 7), with matching phone drawer navigation and support for OpenAI, Claude (Anthropic), and Snowflake Cortex (`ellmer::chat_snowflake()`). Uses environment variables automatically when present and offers password-masked, session-only key entry otherwise (never saved to disk, logged, or exported in R Code, and cleared automatically when switching providers).
+  - **Talk to Your Data (SQL):** Translates plain-English questions into read-only SQL against the active dataset (using `querychat::DBISource` + `RSQLite`), displays the generated SQL, result table with `n` (checking minimum group counts on aggregated `GROUP BY` tables and warning below `n = 30`), CSV download, and append-only R Code logging.
+  - **In-App AI Analyst:** Streaming chat (`ellmer` + `shinychat`) with one-click prompt chips that read active dataset, tree, Predictive Modeling Studio, and Causal Forest context to draft an Executive Summary (What / So What / Now What + Keep in mind) or explain a selected row's prediction.
+- **Causal Forest (new tab under Predictive & Discovery).** Fits `grf::causal_forest()` for a binary treatment `W`, numeric or binary outcome `Y`, and covariates `X`. Reports overall ATE with 95% CI and complete-case `n`, propensity-overlap diagnostics (with automatic fallback to Overlap-weighted ATE / ATO when propensity overlap is poor), CATE distribution chart, subgroup responsiveness table (with `n < 30` warnings), heterogeneity calibration test (`grf::test_calibration()`), variable importance, causal-assumption caveats, and append-only R Code logging.
+- **Interactive What-If Simulator (new tab under Predictive & Discovery).** Works with any fitted Predictive Modeling Studio model (Random Forest, XGBoost, Decision Tree, Logistic/Linear Regression). Start from a typical profile or an existing row by ID/search, adjust sliders and dropdowns to see live prediction changes vs. baseline and side-by-side across fitted models, inspect sparse/out-of-range warnings and caveats, and save scenarios to the append-only R Code log.
+- **Predictive Modeling Studio wording fix.** Corrected the validation-set vs. test-set guidance wording so it accurately directs users to tune thresholds on Validation and evaluate on Test.
+
+**Details**
+
+- New files: R/ai_studio.R, R/ui_ai_studio.R, R/server_ai_studio.R, R/causal_forest.R, R/ui_causal_forest.R, R/server_causal_forest.R, R/what_if.R, R/ui_what_if.R, R/server_what_if.R. Optional packages: `grf`, `ellmer`, `shinychat`, `querychat`, `DBI`, `RSQLite`. The workflow now has 17 tabs across 7 sidebar groups.
+
 ## 2.0.0 (2026-12-17)
 
 **What is new, in plain words**

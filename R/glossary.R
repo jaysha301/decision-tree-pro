@@ -410,6 +410,65 @@ pm_score_run|Score the file|Predictive|Predict every row of the new file. The ru
 pm_schema|Column check|Predictive|Checks the new file has every predictor the model needs, and reports missing values filled in and category levels the model has not seen.
 pm_scored|Scored rows|Predictive|The new rows with the prediction columns first: .pred_class and .pred_prob_ (classes) or .pred_value (a number).
 pm_dl_scored|Download scored CSV|Predictive|Save the whole scored file, every original column plus the prediction columns, as a CSV.
+tab_causal|Causal Forest|Causal Forest|Estimate how a binary treatment (W) affects an outcome (Y) overall (ATE) and across subgroups (CATE) using grf::causal_forest, controlling for covariates (X).
+cf_controls|Causal Forest setup|Causal Forest|Choose a binary treatment column (W), an outcome (Y), covariates (X) to control for, number of trees, and a random seed.
+cf_w|Binary treatment (W)|Causal Forest|A two-level column representing the treatment or intervention being compared (coded 1 = treated, 0 = control).
+cf_w_treated|Treated level|Causal Forest|Which of the two levels of W counts as treated (1); the other level is control (0).
+cf_y|Outcome (Y)|Causal Forest|The numeric or two-level outcome whose treatment effect you want to estimate.
+cf_y_event|Outcome event level|Causal Forest|For a two-level outcome Y, which level is coded as 1 so effects are in percentage points.
+cf_x|Covariates (X)|Causal Forest|Pre-treatment variables to control for and test as sources of treatment-effect heterogeneity.
+cf_trees|Number of trees|Causal Forest|More trees stabilize CATE estimates and confidence intervals (1000 is a solid default).
+cf_seed|Random seed|Causal Forest|Fixes the random subsampling so the Causal Forest reproduces the same estimates on re-run.
+cf_run|Run Causal Forest|Causal Forest|Fit grf::causal_forest on complete cases, compute overall ATE with 95% CI, CATE distribution, subgroup profile, and append to R Code.
+cf_takeaway|Causal Forest takeaway|Causal Forest|Plain-English summary of the overall Average Treatment Effect (ATE), 95% confidence interval, complete-case n, and largest validated subgroup.
+cf_cate_plot|CATE distribution|Causal Forest|Distribution of out-of-bag individual treatment effect estimates (CATE), with dashed cobalt line at the overall ATE and solid line at zero.
+cf_subgroups|Subgroup responsiveness profile|Causal Forest|Rows grouped by predicted CATE (lowest to highest responders), showing group n, arm counts, mean CATE, and observed treated vs. control outcomes. Groups with small n are flagged and never headlined.
+cf_importance|Heterogeneity variable importance|Causal Forest|Which covariates the causal forest split on most often when separating high from low responders (aggregated back to original predictors, top = 100).
+cf_caveats|Causal assumptions|Causal Forest|Observational causal forests rely on unconfoundedness (no unmeasured confounders) and overlap across treatment arms; treat subgroup findings as exploratory until validated.
+tab_whatif|What-If Simulator|What-If|Adjust predictor sliders and dropdowns from a baseline row or typical profile to see live predicted probability or outcome changes across all fitted Predictive Modeling Studio models.
+wi_empty|Fit a model first|What-If|The What-If Simulator uses models fitted in Predictive Modeling Studio. Click Fit Default Model for a quick Random Forest or open Predictive Modeling Studio.
+wi_fit_default|Fit default model|What-If|Fit a default Random Forest on the current Training set so you can start simulating right away.
+wi_go_pm|Open Predictive Modeling Studio|What-If|Jump to Predictive Modeling Studio to fit Random Forest, XGBoost, Decision Tree, or Logistic/Linear Regression.
+wi_baseline|Baseline profile|What-If|Choose the primary model and whether to start from a typical Training profile (median/mode) or an existing row in the dataset.
+wi_model|Primary model|What-If|The fitted model used for the headline prediction and top-predictor ordering; all other fitted models are still compared side by side.
+wi_base_mode|Baseline source|What-If|Start from the Training median/mode (typical profile) or pick any existing row by ID/search.
+wi_row_idx|Pick a row|What-If|Search by row number or identifier to load an actual observation as the starting baseline.
+wi_reset|Reset to baseline|What-If|Restore every slider and dropdown back to the baseline values.
+wi_save_code|Save scenario to R Code|What-If|Append this What-If scenario (baseline, changed inputs, and predictions across fitted models) to the R Code tab as a numbered object.
+wi_controls|Adjust predictors|What-If|Move sliders or change dropdowns to watch predictions update live relative to the baseline.
+wi_extra_vars|Add other predictors|What-If|Add any additional predictor beyond the top 6 most important variables to the interactive controls.
+wi_takeaway|Live What-If prediction|What-If|Baseline vs. simulated prediction and change (delta) for the primary model, along with Training n.
+wi_compare|Side-by-side model comparison|What-If|Compare Baseline vs. Simulated predictions and deltas across every fitted Predictive Modeling Studio model at once.
+wi_caveats|What-If caveats|What-If|Predictive models capture historical associations, not guaranteed causal outcomes; watch for amber warnings when inputs are sparse or out of range.
+navg_ai|6. AI Studio|Navigation|Talk to your data in plain English (SQL via querychat + RSQLite) and chat with the In-App AI Analyst (ellmer + shinychat).
+tab_ai_studio|AI Studio|AI Studio|Query the active dataset in plain English (translated to read-only SQL) and draft executive takeaways or row explanations with OpenAI, Claude, or Snowflake Cortex.
+ai_provider_card|LLM Provider & Session Credentials|AI Studio|Choose OpenAI, Claude (Anthropic), or Snowflake Cortex. Uses server environment keys automatically when set, or password-masked session-only keys stored strictly in memory.
+ai_provider|LLM Provider|AI Studio|Select OpenAI (ellmer::chat_openai), Claude (ellmer::chat_anthropic), or Snowflake Cortex (ellmer::chat_snowflake, recommended for confidential internal data).
+ai_model|Model name|AI Studio|Optional model override for the chosen provider (leave as default or enter a specific model ID).
+ai_sf_account|Snowflake Account|AI Studio|Snowflake account identifier (e.g. xy12345.us-east-1) used by ellmer::chat_snowflake when SNOWFLAKE_ACCOUNT is not set on the server.
+ai_api_key|Session-only API key|AI Studio|Password-masked key held in memory for this session only. Never saved to disk, never printed to logs, and never exported to R Code.
+ai_cred_apply|Apply session key|AI Studio|Store the masked key in session memory for AI Studio calls during this session.
+ai_cred_clear|Clear session key|AI Studio|Remove the session key from memory immediately.
+ai_setup_guide|AI Studio setup guide|AI Studio|Quick guide for configuring OpenAI, Claude, or Snowflake Cortex on public shinyapps.io or private Posit / RStudio servers.
+ai_section|AI Studio mode|AI Studio|Switch between Talk to Your Data (live read-only SQL against the active dataset) and the In-App AI Analyst (streaming assistant reading active app context).
+ai_talk_ask|Ask your data in plain English|AI Studio|Type a question in plain English to translate it into a read-only SQLite SELECT query on active_data, or click a preset SQL query.
+ai_nl_question|Plain-English question|AI Studio|Ask about counts, rates, averages, filters, or subgroup comparisons in the active dataset.
+ai_nl_run|Ask & Query Data|AI Studio|Translate your question to read-only SQL using the selected provider, run it against active_data, and append the query to R Code (without any API key).
+ai_sql_card|Generated SQL|AI Studio|Inspect or edit the read-only SELECT query executed against the in-memory SQLite copy of the active dataset (table active_data).
+ai_sql_text|SQL query|AI Studio|Single read-only SELECT (or WITH ... SELECT) statement on active_data. Write/DDL keywords are blocked automatically.
+ai_sql_run|Run SQL|AI Studio|Validate and run the SQL query against active_data, show n (with small-group warnings if n < 30), and log it to R Code.
+ai_sql_result|Query result|AI Studio|Rows returned by the SQL query with sample size n, small-group warning when n < 30, and CSV download.
+ai_dl_csv|Download result CSV|AI Studio|Save the queried result table as a CSV file.
+ai_privacy|Privacy & Verification|AI Studio|Prompts and schema summaries are sent to the chosen LLM provider; use Snowflake Cortex or private Posit for confidential data and always verify numbers.
+ai_chips|One-click prompt chips|AI Studio|Pre-built prompts grounded in your active dataset, tree, Predictive Modeling Studio leaderboard, and Causal Forest results.
+ai_chip_exec|Draft Executive Takeaway|AI Studio|Generate an Executive Summary -> What / So What / Now What takeaway plus a Keep in mind note using only the active app numbers.
+ai_chip_models|Compare Fitted Models|AI Studio|Compare Predictive Modeling Studio models on Validation/Test, overfitting gaps, and sample sizes.
+ai_chip_next|Suggest Next Steps|AI Studio|Recommend practical next analysis steps based on your progress so far.
+ai_row_idx|Row to explain|AI Studio|Pick a row by index or ID to include its values and model predictions in the AI Analyst context.
+ai_chip_row|Explain Row Prediction|AI Studio|Explain the selected row profile and model prediction(s) in plain language.
+ai_context_card|Active context sent to AI|AI Studio|Transparent preview of the exact text summary sent to the AI Analyst (never includes API keys or tokens).
+ai_chat_card|AI Analyst chat|AI Studio|Streaming chat assistant powered by ellmer and shinychat, grounded in the active app context.
+ai_privacy_analyst|Privacy & Verification|AI Studio|Prompts and active summaries are sent to the chosen LLM provider; use Snowflake Cortex / private Posit for internal data and verify all numbers.
 ')
 
 stopifnot(!anyDuplicated(GLOSSARY$key))
