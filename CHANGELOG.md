@@ -1,4 +1,21 @@
 # Changelog
+
+## 2.2.0 (2026-12-21)
+
+**What is new, in plain words**
+
+- **AI Summary tab (Group 6: AI Studio, AT46).** After running analyses across Decision Tree Pro, open **AI Summary** in the seven-group Guided Studio sidebar to generate a 1–3 page executive report grounded in Industrial-Organizational (I/O) psychology (Job Demands–Resources, organizational justice, person–job/org fit, work design, motivation/retention, turnover contagion, and measurement validity—written in plain executive language).
+- **Automatic Session Analysis Collector & Privacy Audit.** Automatically gathers aggregated metrics, exact `n`, splits, top variables, and `n < 30` small-group warnings from every completed analysis in the session (Data & Setup, Exploratory, Interactive Trees, Hierarchical Regression, Tree-Variables / LMG, Indirect Effects & Mediation, Predictive Modeling Studio, Causal Forest, What-If Simulator, Discovery & Rules, and Auto Dashboard), cleanly skipping unrun tabs. Includes an **Included Completed Sections** checklist with `n` badges and a collapsible **Preview data sent to OpenAI** digest confirming zero raw row-level PII is sent.
+- **Security-first OpenAI Controls.** Uses `ellmer::chat_openai()`. Automatically reuses `OPENAI_API_KEY` from environment variables or the session-only OpenAI key already entered in AI Studio, and offers a password-masked session-only key input + Clear button right on the tab. Keys are never saved to disk, never logged, and never exported.
+- **Executive Format, One-Click Export & R Code Logging.** Enforces the 4-part executive structure (1. Executive Summary & Prioritized Recommendations -> 2. Overall Key Findings -> 3. Section-by-Section What / So What / Now What -> 4. Keep in mind), with one-click **Copy**, **Word (.docx)**, **HTML (.html)**, and **Markdown (.md)** downloads, plus key-free reproducible snippets appended to the **R Code** tab (AT40).
+
+**Details**
+
+- New files: `R/ai_summary.R`, `R/ui_ai_summary.R`, `R/server_ai_summary.R`, `tests/test_ai_summary.R`.
+- Word (`.docx`) export uses a pure-R standards-compliant OpenXML writer via CRAN `zip` (zero additional system-library build dependencies; `rsconnect::appDependencies()` 0 warnings).
+- The workflow now has 18 tabs (17 numbered steps + Help) across 7 sidebar groups.
+- Tests: AT46 (AI Summary collector, I/O prompt structure, key security, mocked OpenAI report generation, and `.docx`/`.html`/`.md` export checks).
+
 ## 2.1.0 (2026-12-17)
 
 **What is new, in plain words**

@@ -58,7 +58,7 @@ SB_JS <- "JSON.stringify((function(){ var sb = document.getElementById('studio-s
     w: r.width, left: r.left, shown: vis(sb) && r.width > 0,
     sw: document.documentElement.scrollWidth, vw: document.documentElement.clientWidth,
     prog: (document.querySelector('#step-progress .sp-text')||{}).textContent || ''}; })())"
-SB_ORDER <- "data>eda>partition>tree>report>model>score>hier>indirect>predictive>whatif>causal>othermethods>autodash>ai_studio>rcode>help"
+SB_ORDER <- "data>eda>partition>tree>report>model>score>hier>indirect>predictive>whatif>causal>othermethods>autodash>ai_studio>ai_summary>rcode>help"
 
 # ===================== desktop 1366x768 =====================
 b <- ui_open(url, 1366, 768)
@@ -72,7 +72,7 @@ nav <- jsj(b, "JSON.stringify((function(){ var ul = document.querySelector('.nav
   return {n: as.length, nums: as.filter(function(a){ return a.querySelector('.step-num'); }).length, fits: ul.scrollWidth <= ul.clientWidth + 1, oneRow: as.every(function(a){ return Math.abs(a.getBoundingClientRect().top - as[0].getBoundingClientRect().top) < 2; }),
     vis: as.every(function(a){ var q = a.getBoundingClientRect(); return q.left >= r.left - 1 && q.right <= r.right + 1; }), prog: document.querySelector('#step-progress .sp-text').textContent, active: (document.querySelector('.navbar a.nav-link.active')||{}).dataset.value}; })())")
 sbd <- jsj(b, SB_JS)
-chk("AT29", "UI desktop: clear step navigation: the 6-group Guided Studio sidebar lists all 14 tabs in workflow order, with a progress meter", isTRUE(sbd$exists) && sbd$groups == 7 && sbd$n == 17 && identical(sbd$tabs, SB_ORDER) && grepl("of 16 steps done", sbd$prog), sprintf("%s groups; %d tabs; %s; %s", sbd$groups, sbd$n, sbd$prog, sbd$tabs))
+chk("AT29", "UI desktop: clear step navigation: the 6-group Guided Studio sidebar lists all 14 tabs in workflow order, with a progress meter", isTRUE(sbd$exists) && sbd$groups == 7 && sbd$n == 18 && identical(sbd$tabs, SB_ORDER) && grepl("of 17 steps done", sbd$prog), sprintf("%s groups; %d tabs; %s; %s", sbd$groups, sbd$n, sbd$prog, sbd$tabs))
 p0 <- as.integer(js(b, "+document.getElementById('step-progress').dataset.done"))
 tab(b, "tree"); click(b, "btn_go"); ui_wait_idle(b, 3)
 for (k in 1:8) click(b, "btn_split"); ui_wait_idle(b, 2)   # grow past Go so the tree has small nodes too
@@ -250,9 +250,9 @@ for (sz in list(c(1280, 720), c(1366, 768), c(1440, 900), c(1920, 1080))) { set_
   js(b, "window.scrollTo(0, 0); 1"); Sys.sleep(0.2)
   vshot(b, sprintf("v131_steps_%d", sz[1]))
   sbz <- jsj(b, SB_JS)
-  chk("AT29", sprintf("UI %dx%d: all 14 steps visible in the Guided Studio sidebar without page sideways scroll", sz[1], sz[2]), isTRUE(sbz$exists) && isTRUE(sbz$shown) && sbz$n == 17 && sbz$labels == 17 && sbz$left >= -1 && sbz$sw <= sbz$vw + 1, sprintf("sidebar %.0f px; %s of %s labels shown; page %s/%s", sbz$w, sbz$labels, sbz$n, sbz$sw, sbz$vw))
+  chk("AT29", sprintf("UI %dx%d: all 14 steps visible in the Guided Studio sidebar without page sideways scroll", sz[1], sz[2]), isTRUE(sbz$exists) && isTRUE(sbz$shown) && sbz$n == 18 && sbz$labels == 18 && sbz$left >= -1 && sbz$sw <= sbz$vw + 1, sprintf("sidebar %.0f px; %s of %s labels shown; page %s/%s", sbz$w, sbz$labels, sbz$n, sbz$sw, sbz$vw))
   chk("AT34", sprintf("UI %dx%d: sidebar steps are touch-sized (at least 40 px), each with an inline icon and a tooltip", sz[1], sz[2]),
-      isTRUE(sbz$n == 17) && isTRUE(sbz$minH >= 40) && isTRUE(sbz$icons == 17) && isTRUE(sbz$tips),
+      isTRUE(sbz$n == 18) && isTRUE(sbz$minH >= 40) && isTRUE(sbz$icons == 18) && isTRUE(sbz$tips),
       sprintf("font %.1f px; height %.0f; icons %s; gloss %s; %s", nv$minFs, nv$minH, nv$nicon, nv$ngloss, nv$icons)) }
 # A later Go on the R Code path rebuilds the default tree; grow it again so Fit can be checked on a wide tree.
 grow_tree <- function(sess, min_nodes = 13L) {
@@ -552,12 +552,12 @@ pn <- jsj(m, STEP_PHONE_JS)
 sbp <- jsj(m, SB_JS)
 mbp <- jsj(m, "JSON.stringify((function(){ var mb = document.getElementById('studio-mbar'), bg = document.getElementById('sb_open'); var r = mb ? mb.getBoundingClientRect() : {width: 0, height: 0}; var g = bg ? bg.getBoundingClientRect() : {width: 0, height: 0};
   return {disp: mb ? getComputedStyle(mb).display : 'none', w: r.width, h: r.height, burger: Math.min(g.width, g.height), title: (document.getElementById('mbar-title')||{}).textContent || '', drawerHidden: !document.body.classList.contains('sb-open')}; })())")
-chk("AT29", "UI phone: the Guided Studio header spans the top with a menu button that opens the sidebar drawer; no page sideways scroll", mbp$disp == "flex" && mbp$w >= 380 && mbp$h >= 44 && mbp$burger >= 44 && isTRUE(mbp$drawerHidden) && sbp$n == 17 && pn$sw <= pn$vw + 1, sprintf("header %.0fx%.0f (%s); menu %.0f px; %s tabs; page %s/%s", mbp$w, mbp$h, mbp$disp, mbp$burger, sbp$n, pn$sw, pn$vw))
+chk("AT29", "UI phone: the Guided Studio header spans the top with a menu button that opens the sidebar drawer; no page sideways scroll", mbp$disp == "flex" && mbp$w >= 380 && mbp$h >= 44 && mbp$burger >= 44 && isTRUE(mbp$drawerHidden) && sbp$n == 18 && pn$sw <= pn$vw + 1, sprintf("header %.0fx%.0f (%s); menu %.0f px; %s tabs; page %s/%s", mbp$w, mbp$h, mbp$disp, mbp$burger, sbp$n, pn$sw, pn$vw))
 vshot(m, "v13_phone_nav")
 vshot(m, "v131_steps_phone390")
 vshot(m, "v131_steps_phone390_start")
 chk("AT34", "UI phone: the sidebar drawer lists all 14 steps with icons and tooltips, and stays inside the page (no page sideways scroll)",
-    isTRUE(sbp$n == 17) && isTRUE(sbp$icons == 17) && isTRUE(sbp$tips) && isTRUE(sbp$sw <= sbp$vw + 1),
+    isTRUE(sbp$n == 18) && isTRUE(sbp$icons == 18) && isTRUE(sbp$tips) && isTRUE(sbp$sw <= sbp$vw + 1),
     sprintf("%d steps; %s icons; tooltips %s; page %s/%s", sbp$n, sbp$icons, sbp$tips, sbp$sw, sbp$vw))
 js(m, "document.getElementById('sb_open').click(); 1"); Sys.sleep(0.6)
 dro <- jsj(m, "JSON.stringify((function(){ var sb = document.getElementById('studio-sidebar'), r = sb.getBoundingClientRect(); var items = Array.from(sb.querySelectorAll('.sb-item'));
@@ -570,7 +570,7 @@ dro <- jsj(m, "JSON.stringify((function(){ var sb = document.getElementById('stu
     gap: isFinite(gap) ? gap : 0, overlap: ov, sw: document.documentElement.scrollWidth, vw: document.documentElement.clientWidth}; })())")
 vshot(m, "v131_steps_phone390_drawer")
 chk("AT34", "UI phone: opening the menu shows the drawer with all 14 step labels, touch-sized steps (at least 44 px), no overlap and no page sideways scroll",
-    isTRUE(dro$open) && dro$left >= -1 && dro$right <= 390 + 1 && dro$vis == "visible" && dro$labels == 17 && dro$minH >= 44 && !isTRUE(dro$overlap) && dro$gap >= 0 && dro$sw <= dro$vw + 1,
+    isTRUE(dro$open) && dro$left >= -1 && dro$right <= 390 + 1 && dro$vis == "visible" && dro$labels == 18 && dro$minH >= 44 && !isTRUE(dro$overlap) && dro$gap >= 0 && dro$sw <= dro$vw + 1,
     sprintf("open %s; drawer %.0f-%.0f; labels %s; min height %.0f; gap %.1f; overlap %s; page %s/%s", dro$open, dro$left, dro$right, dro$labels, dro$minH, dro$gap, dro$overlap, dro$sw, dro$vw))
 js(m, "var c = document.getElementById('sb_close'); if (c) c.click(); 1"); Sys.sleep(0.5)
 chk("AT34", "UI phone: a visible scroll affordance (chevron, edge fade or a thin scrollbar) shows that there are more steps", isTRUE(pn$afford), sprintf("hint %s fade %s", pn$hintOn, pn$fade))

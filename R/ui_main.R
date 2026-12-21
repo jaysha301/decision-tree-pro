@@ -18,6 +18,7 @@ asset_tags <- function() {
 # Step-bar icons are Bootstrap Icons v1.11.3 (MIT). Bundled source and the license are in www/icons/.
 # They are inlined here so the single-file build does not need that folder at run time.
 STEP_ICONS <- list(
+  "file-text" = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\" fill=\"currentColor\" class=\"step-icon-svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M5.5 7a.5.5 0 0 0 0 1h5a.5.5 0 0 0 0-1zM5 9.5a.5.5 0 0 1 .5-.5h5a.5.5 0 0 1 0 1h-5a.5.5 0 0 1-.5-.5m0 2a.5.5 0 0 1 .5-.5h2a.5.5 0 0 1 0 1h-2a.5.5 0 0 1-.5-.5\"/><path d=\"M9.5 0H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V4.5zm0 1v2A1.5 1.5 0 0 0 11 4.5h2V14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1z\"/></svg>",
   "sparkles" = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\" fill=\"currentColor\" class=\"step-icon-svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M7.657 6.247c.11-.33.576-.33.686 0l.645 1.937a2.89 2.89 0 0 0 1.829 1.828l1.936.645c.33.11.33.576 0 .686l-1.937.645a2.89 2.89 0 0 0-1.828 1.829l-.645 1.936a.361.361 0 0 1-.686 0l-.645-1.937a2.89 2.89 0 0 0-1.828-1.828l-1.937-.645a.361.361 0 0 1 0-.686l1.937-.645a2.89 2.89 0 0 0 1.828-1.828zM3.794 1.148a.217.217 0 0 1 .412 0l.387 1.162c.173.518.579.924 1.097 1.097l1.162.387a.217.217 0 0 1 0 .412l-1.162.387A1.73 1.73 0 0 0 4.593 5.69l-.387 1.162a.217.217 0 0 1-.412 0L3.407 5.69A1.73 1.73 0 0 0 2.31 4.593l-1.162-.387a.217.217 0 0 1 0-.412l1.162-.387A1.73 1.73 0 0 0 3.407 2.31z\"/></svg>",
   "sliders" = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\" fill=\"currentColor\" class=\"step-icon-svg\" aria-hidden=\"true\" focusable=\"false\"><path fill-rule=\"evenodd\" d=\"M11.5 2a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3M9.05 3a2.5 2.5 0 0 1 4.9 0H16v1h-2.05a2.5 2.5 0 0 1-4.9 0H0V3zM4.5 7a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3M2.05 8a2.5 2.5 0 0 1 4.9 0H16v1H6.95a2.5 2.5 0 0 1-4.9 0H0V8zm9.45 4a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3m-2.45 1a2.5 2.5 0 0 1 4.9 0H16v1h-2.05a2.5 2.5 0 0 1-4.9 0H0v-1z\"/></svg>",
   "branches" = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\" fill=\"currentColor\" class=\"step-icon-svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M8 1.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3M3 11.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3m10 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3M8 4.5v3m0 0-4.2 4.2M8 7.5l4.2 4.2\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.4\" stroke-linecap=\"round\"/></svg>",
@@ -43,7 +44,7 @@ step_icon_html <- function(name) {
 }
 # The workflow order of the tabs (AT38). Step numbers, the step bar, the phone icon bar, the progress meter and the R Code script all follow this one list.
 # "help" is a tab but not a step (no tick). app.js keeps a copy (STEPS) that tests check against this list.
-TAB_ORDER <- c("data", "eda", "partition", "tree", "report", "model", "score", "hier", "indirect", "predictive", "whatif", "causal", "othermethods", "autodash", "ai_studio", "rcode", "help")
+TAB_ORDER <- c("data", "eda", "partition", "tree", "report", "model", "score", "hier", "indirect", "predictive", "whatif", "causal", "othermethods", "autodash", "ai_studio", "ai_summary", "rcode", "help")
 tab_no <- function(id) { i <- match(id, TAB_ORDER); if (is.na(i)) stop("Unknown tab id: ", id); i }
 
 # Step navigation title: icon, numbered label and a tick once the step is done (set by app.js).
@@ -62,7 +63,7 @@ step_title <- function(n, label, short = label, icon, gloss_key) htmltools::tags
 # "sub" adds quick links under the active item that set a radio input on that tab.
 TAB_ICONS <- c(data = "table", eda = "search", partition = "layout-split", tree = "diagram-3", report = "graph-up", model = "bar-chart",
                score = "bullseye", hier = "layers", indirect = "mediation", predictive = "cpu", whatif = "sliders", causal = "branches", othermethods = "rules",
-               autodash = "speedometer2", ai_studio = "sparkles", rcode = "code-slash", help = "question-circle")
+               autodash = "speedometer2", ai_studio = "sparkles", ai_summary = "file-text", rcode = "code-slash", help = "question-circle")
 NAV_GROUPS <- list(
   list(id = "setup", label = "Data & Setup", items = list(list(tab = "data", label = "Upload & Dataset"))),
   list(id = "explore", label = "Exploratory", items = list(list(tab = "eda", label = "Explore Data", sub = "eda_plot_kind"))),
@@ -73,7 +74,7 @@ NAV_GROUPS <- list(
   list(id = "predict", label = "Predictive & Discovery", items = list(list(tab = "predictive", label = "Predictive Modeling Studio"),
     list(tab = "whatif", label = "What-If Simulator"), list(tab = "causal", label = "Causal Forest"),
     list(tab = "othermethods", label = "Discovery & Rules"), list(tab = "autodash", label = "Auto Dashboard"))),
-  list(id = "ai", label = "AI Studio", items = list(list(tab = "ai_studio", label = "AI Studio"))),
+  list(id = "ai", label = "AI Studio", items = list(list(tab = "ai_studio", label = "AI Studio"), list(tab = "ai_summary", label = "AI Summary"))),
   list(id = "code", label = "R Code & Help", items = list(list(tab = "rcode", label = "R Code"), list(tab = "help", label = "Help & Documentation"))))
 nav_tabs <- function() unlist(lapply(NAV_GROUPS, function(g) vapply(g$items, function(it) it$tab, character(1))), use.names = FALSE)
 nav_label <- function(id) { for (g in NAV_GROUPS) for (it in g$items) if (identical(it$tab, id)) return(it$label); id }
@@ -590,6 +591,11 @@ tab_ai_studio <- function() {
     htmltools::tags$div(class = "pred-studio", id = "ai-studio", ai_studio_ui()))
 }
 
+tab_ai_summary <- function() {
+  bslib::nav_panel(step_title(tab_no("ai_summary"), "AI Summary", "Summary", icon = "file-text", gloss_key = "tab_ai_summary"), value = "ai_summary",
+    htmltools::tags$div(class = "pred-studio", id = "ai-summary", ai_summary_ui()))
+}
+
 tab_rcode <- function() {
   bslib::nav_panel(step_title(tab_no("rcode"), "R Code", "Code", icon = "code-slash", gloss_key = "tab_rcode"), value = "rcode",
     htmltools::tags$div(class = "rc-head card gcard", `data-gloss` = "rcode_tab",
@@ -612,7 +618,7 @@ tab_help <- function() {
       htmltools::tags$p("Grow JMP-style classification and regression trees on any CSV, check them honestly on held-out rows, score new files, and see the tree's variables in a regression with relative weights and a prediction profiler."),
       htmltools::tags$h4("How to use each tab"),
       htmltools::tags$ol(
-        htmltools::tags$li(htmltools::tags$b("Data: "), "the sidebar groups the tabs into six families (Data & Setup, Exploratory, Interactive Trees, Regression & Stats, Predictive & Discovery, R Code & Help); on a phone open them with the menu button. Upload a CSV, Excel (.xlsx, .xls) or RDS file, or pick a built-in dataset, choose Y, and check each column's modeling type. Your type choice decides the tree: Continuous Y gives a regression tree, any other type a classification tree. Tick rows (shift-click for a range) to set the role or type of many columns at once, with Undo; an Ordinal column has a Set order button in its row (drag the levels or use the arrows)."),
+        htmltools::tags$li(htmltools::tags$b("Data: "), "the sidebar groups the tabs into seven families (Data & Setup, Exploratory, Interactive Trees, Regression & Stats, Predictive & Discovery, AI Studio with AI Summary, R Code & Help); on a phone open them with the menu button. Upload a CSV, Excel (.xlsx, .xls) or RDS file, or pick a built-in dataset, choose Y, and check each column's modeling type. Your type choice decides the tree: Continuous Y gives a regression tree, any other type a classification tree. Tick rows (shift-click for a range) to set the role or type of many columns at once, with Undo; an Ordinal column has a Set order button in its row (drag the levels or use the arrows)."),
         htmltools::tags$li(htmltools::tags$b("Explore data: "), "correlations, distributions, pairwise views and missing values on the full data, with an optional filter."),
         htmltools::tags$li(htmltools::tags$b("Partition: "), "by default 70% Training and 30% Test, stratified, seed 1. Add a Validation set if you want Go to use it."),
         htmltools::tags$li(htmltools::tags$b("Tree: "), "Split, Prune and Go. Right-click a node (long-press on a phone) for its menu: candidate splits from most to least significant (click any to split on it), a custom split with a live preview, Prune below, Lock and node details. Go keeps your manual splits (tagged manual) fixed and grows below them. Pick a Focus class to highlight it in every node; drag nodes to rearrange the picture (Reset layout restores it); branch widths show n. The Node panel button opens the selected node details and candidate table (a bottom sheet on a phone). Each node shows n for Training and, in grey, the other sets."),
@@ -652,7 +658,8 @@ tab_help <- function() {
       htmltools::tags$p("These are the same definitions shown in the tooltips throughout the app."),
       glossary_ui(),
       htmltools::tags$h4("Changelog"),
-      htmltools::tags$p(paste0("v", APP_VERSION, " (2026-12-17): bright bluish Guided Studio redesign with a collapsible six-group sidebar (a drawer on a phone), a data-first start screen (upload a CSV, Excel or RDS file, or pick a built-in dataset) and room for a future AI group; the new Predictive Modeling Studio (random forest, XGBoost, decision tree and logistic or linear regression on Training / Validation / Test rows, ROC / AUC, a confusion matrix with an adjustable threshold, a model comparison leaderboard, and Score a New Dataset with a CSV download); and an app-wide append-only R Code session log that numbers each run's results.")),
+      htmltools::tags$p(paste0("v", APP_VERSION, " (2026-12-21): adds the new AI Summary tab inside Group 6 (AI Studio) of the collapsible seven-group sidebar (a drawer on a phone). AI Summary automatically collects aggregated results and sample sizes (n, flagging n < 30) from every completed analysis in the session, lets you audit the exact summary sent to OpenAI (zero raw row-level PII), and uses ellmer::chat_openai() to draft a 1-3 page executive report grounded in Industrial-Organizational (I/O) psychology (Executive Summary & Prioritized Recommendations -> Overall Key Findings -> Section-by-Section What / So What / Now What -> Keep in mind) with one-click Copy and Word (.docx), HTML (.html), and Markdown (.md) downloads plus reproducible key-free R Code logging.")),
+      htmltools::tags$p("v2.1.0 (2026-12-17): adds Group 6 (AI Studio: Talk to Your Data SQL + In-App AI Analyst supporting OpenAI, Claude, and Snowflake Cortex), Causal Forest (grf), and the Interactive What-If Simulator inside the seven-group Guided Studio sidebar."),
       htmltools::tags$p("v1.5.0 (2026-12-11): new Indirect effects tab (mediation and path analysis), right after Hierarchical regression: classic regression with the Sobel test, bootstrap causal mediation (mediation package) and path analysis / SEM (lavaan) with parallel or serial mediators and control variables; an interactive path diagram with hover or tap details and SVG / PNG export; an effect decomposition chart; and R Code support. Statistical mediation does not prove causation."),
       htmltools::tags$p("v1.4.0 (2026-12-10): five tree algorithms, Explore data moved up front, Other methods and Auto dashboard tabs."),
       htmltools::tags$p("v1.0.0 (2026-11-29): first release.")))
@@ -668,7 +675,7 @@ app_ui <- function() {
                                 studio_sidebar(),
                                 htmltools::tags$div(class = "badge-row", shiny::uiOutput("type_badge", inline = TRUE), htmltools::tags$div(class = "step-progress gtip", id = "step-progress", tabindex = "0", `data-gloss` = "step_nav", `data-bs-title` = gloss("step_nav"),
                                   htmltools::tags$span(class = "sp-text", paste0("0 of ", length(TAB_ORDER) - 1L, " steps done")), htmltools::tags$span(class = "sp-track", htmltools::tags$span(class = "sp-fill")))))),
-    nav_opts, unname(lapply(TAB_ORDER, function(id) switch(id, data = tab_data(), eda = tab_eda(), partition = tab_partition(), tree = tab_tree(), report = tab_report(), model = tab_model(), score = tab_score(), hier = tab_hier(), indirect = tab_indirect(), predictive = tab_predictive(), whatif = tab_whatif(), causal = tab_causal(), othermethods = tab_othermethods(), autodash = tab_autodash(), ai_studio = tab_ai_studio(), rcode = tab_rcode(), help = tab_help())))))
+    nav_opts, unname(lapply(TAB_ORDER, function(id) switch(id, data = tab_data(), eda = tab_eda(), partition = tab_partition(), tree = tab_tree(), report = tab_report(), model = tab_model(), score = tab_score(), hier = tab_hier(), indirect = tab_indirect(), predictive = tab_predictive(), whatif = tab_whatif(), causal = tab_causal(), othermethods = tab_othermethods(), autodash = tab_autodash(), ai_studio = tab_ai_studio(), ai_summary = tab_ai_summary(), rcode = tab_rcode(), help = tab_help())))))
 }
 
 # Load plotly's scripts once at startup. Its typedarray polyfill throws in modern

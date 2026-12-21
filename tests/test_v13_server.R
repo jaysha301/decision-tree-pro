@@ -183,10 +183,10 @@ ui <- as.character(app_ui())
   nums <- as.integer(sub('.*class="step-num"[^>]*>([0-9]+)<.*', "\\1", regmatches(ui, gregexpr('class="step-num"[^>]*>[0-9]+<', ui))[[1]]))
   js_steps <- regmatches(paste(readLines("www/app.js"), collapse = "\n"), regexpr('var STEPS = \\[[^]]*\\]', paste(readLines("www/app.js"), collapse = "\n")))
   js_steps <- strsplit(gsub('[^a-z_,]', "", sub('.*= ', "", js_steps)), ",")[[1]]
-  chk("AT38", "tab order: TAB_ORDER, the rendered nav links and the step numbers all follow the workflow order (Data, Explore, Partition, Tree, Report, Model, Score, Hierarchical, Indirect effects, Predictive studio, Other methods, Auto dashboard, R Code, Help)", identical(TAB_ORDER, TAB_ORDER_EXPECTED) && identical(dv, TAB_ORDER_EXPECTED) && identical(nums, 1:17), paste(dv, collapse = ">"))
+  chk("AT38", "tab order: TAB_ORDER, the rendered nav links and the step numbers all follow the workflow order (Data, Explore, Partition, Tree, Report, Model, Score, Hierarchical, Indirect effects, Predictive studio, Other methods, Auto dashboard, R Code, Help)", identical(TAB_ORDER, TAB_ORDER_EXPECTED) && identical(dv, TAB_ORDER_EXPECTED) && identical(nums, 1:18), paste(dv, collapse = ">"))
   chk("AT38", "tab order: the step list in app.js (progress ticks and meter) is the same order, without Help", identical(js_steps, setdiff(TAB_ORDER_EXPECTED, "help")), paste(js_steps, collapse = ">"))
-  chk("AT38", "tab order: the progress meter starts at 0 of 13 steps, matching the 13 steps in app.js", grepl("0 of 16 steps done", ui, fixed = TRUE)) }
-chk("AT29", "step navigation: fourteen numbered steps (Data ... Hierarchical, Indirect effects, Predictive studio, Other methods, Auto dashboard, R Code, Help) and a progress meter", length(gregexpr('class="step-num"', ui)[[1]]) == 17 && grepl('id="step-progress"', ui, fixed = TRUE) &&
+  chk("AT38", "tab order: the progress meter starts at 0 of 13 steps, matching the 13 steps in app.js", grepl("0 of 17 steps done", ui, fixed = TRUE)) }
+chk("AT29", "step navigation: fourteen numbered steps (Data ... Hierarchical, Indirect effects, Predictive studio, Other methods, Auto dashboard, R Code, Help) and a progress meter", length(gregexpr('class="step-num"', ui)[[1]]) == 18 && grepl('id="step-progress"', ui, fixed = TRUE) &&
     all(vapply(c("data", "partition", "tree", "report", "score", "model", "hier", "eda", "autodash", "rcode", "help"), function(v) grepl(sprintf('data-value="%s"', v), ui, fixed = TRUE), logical(1))))
   want_icons <- c(data = "table", partition = "layout-split", tree = "diagram-3", report = "graph-up", score = "bullseye",
                   model = "bar-chart", hier = "layers", eda = "search", othermethods = "rules", autodash = "speedometer2", rcode = "code-slash", help = "question-circle")
@@ -204,7 +204,7 @@ chk("AT29", "step navigation: fourteen numbered steps (Data ... Hierarchical, In
 keys <- unique(unlist(regmatches(ui, gregexpr('data-gloss="[a-z_0-9]+"', ui)))); keys <- gsub('data-gloss="|"', "", keys)
 chk("AT29", "every tooltip key on the page exists in the shared glossary (new v1.3 controls included)", all(keys %in% GLOSSARY$key), paste(setdiff(keys, GLOSSARY$key), collapse = ","))
 chk("AT28", "the separate, disconnected Ordinal level order panel is gone (the order lives in the Column roles row)", !grepl('id="order_col"', ui, fixed = TRUE))
-chk("AT29", "version is 2.1.0", identical(APP_VERSION, "2.1.0"))
+chk("AT29", "version is 2.2.0", identical(APP_VERSION, "2.2.0"))
 
 write_results(file.path(OUT, "at_v13_server_results.csv"))
 cat(sprintf("\nv1.3 server checks: %d pass, %d fail\n", sum(AT$res$pass), sum(!AT$res$pass)))

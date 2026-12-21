@@ -6,10 +6,10 @@ suppressMessages(load_app_code("."))
 # 1. Sidebar Group 6 (AI Studio), Group 7 (R Code & Help), and v2.1.0 version badge
 chk("AT43", "NAV_GROUPS has 7 groups with Group 6 = AI Studio and Group 7 = R Code & Help",
     length(NAV_GROUPS) == 7L && identical(NAV_GROUPS[[6]]$label, "AI Studio") && identical(NAV_GROUPS[[7]]$label, "R Code & Help"))
-chk("AT43", "TAB_ORDER includes ai_studio right before rcode and matches nav_tabs()",
-    identical(TAB_ORDER, TAB_ORDER_EXPECTED) && identical(nav_tabs(), TAB_ORDER) && match("ai_studio", TAB_ORDER) == match("rcode", TAB_ORDER) - 1L)
+chk("AT43", "TAB_ORDER includes ai_studio and ai_summary right before rcode and matches nav_tabs()",
+    identical(TAB_ORDER, TAB_ORDER_EXPECTED) && identical(nav_tabs(), TAB_ORDER) && match("ai_studio", TAB_ORDER) == match("ai_summary", TAB_ORDER) - 1L && match("ai_summary", TAB_ORDER) == match("rcode", TAB_ORDER) - 1L)
 desc_ver <- sub("^Version:\\s*", "", grep("^Version:", readLines("DESCRIPTION"), value = TRUE)[1])
-chk("AT43", "APP_VERSION and DESCRIPTION are both 2.1.0", identical(APP_VERSION, "2.1.0") && identical(desc_ver, "2.1.0"))
+chk("AT43", "APP_VERSION and DESCRIPTION are both 2.2.0", identical(APP_VERSION, "2.2.0") && identical(desc_ver, "2.2.0"))
 ai_keys <- c("navg_ai", "tab_ai_studio", "ai_provider_card", "ai_provider", "ai_model", "ai_sf_account", "ai_api_key",
              "ai_cred_apply", "ai_cred_clear", "ai_setup_guide", "ai_section", "ai_talk_ask", "ai_nl_question",
              "ai_nl_run", "ai_sql_card", "ai_sql_text", "ai_sql_run", "ai_sql_result", "ai_dl_csv", "ai_privacy",

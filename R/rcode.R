@@ -162,7 +162,7 @@ RC_ENTRY <- c("read_data_file", "clean_columns", "detect_column_types", "prepare
   "spec_preset_types", "spec_bulk", "spec_check", "spec_restore", "make_partition", "partition_from_column", "make_ctx", "new_tree", "split_best_leaf", "apply_split", "prune_below",
   "tree_go", "dtp_split", "dtp_expect_split", "dtp_lock", "dtp_event_idx", "dtp_sets", "dtp_tree_table", "metrics_table", "leaf_report", "column_contributions",
   "fit_tree_vars_model", "score_rows", "hier_fit", "hier_steps_display", "eda_cor", "eda_filter", "explore_prepare", "explore_draw", "explore_title", "explore_note", "explore_opts", "explore_missing", "run_indirect_effects", "prep_indirect_data", "om_rules", "om_sort", "om_note", "om_table", "om_anatomy", "om_upset", "om_has_upset", "om_sirus", "om_sirus_table", "om_sirus_note", "om_compare", "om_compare_table", "om_compare_note", "om_errors", "om_err_title", "om_err_note", "om_err_table", "om_exception_plot", "om_error_groups", "om_error_groups_title", "om_explain", "om_dalex_plot", "om_shap_plot", "fit_predictive_model", "eval_predictive_model", "build_predictive_leaderboard", "score_predictive_new_data", "pm_best_threshold", "print.dtp_pm", "print.dtp_pm_eval", "fit_causal_forest", "print.dtp_cf", "wi_typical_baseline", "wi_row_baseline", "wi_simulate", "print.dtp_whatif", "ai_run_sql", "print.dtp_ai_query", "autodash_missing", "autodash_prepare", "autodash_build", "autodash_save_html", "missing_summary", "cramers_table", "dtp_summary", "n_splits")
-RC_SKIP <- c("app_server", "app_ui", "hier_eda_server", "indirect_server", "causal_forest_server", "what_if_server", "ai_studio_server", "rcode_build", "rcode_engine")
+RC_SKIP <- c("app_server", "app_ui", "hier_eda_server", "indirect_server", "causal_forest_server", "what_if_server", "ai_studio_server", "ai_summary_server", "rcode_build", "rcode_engine")
 
 # The engine: every app function the script needs (found by walking the calls), copied verbatim.
 rcode_engine <- local({
@@ -359,6 +359,8 @@ rcode_build <- function(st, engine = TRUE) {
   else if (!is.null(st$autodash)) { step("Auto dashboard (modelStudio): a random forest on a sample of the Training rows, explained for chosen rows"); add(rc_autodash_lines(st$autodash)) }
   # ---- AI Studio SQL Queries (AT43, key-free) ----
   if (use_log("ai_query")) emit_steps("ai_query")
+  # ---- AI Summary (AT46, key-free) ----
+  if (use_log("ai_summary")) emit_steps("ai_summary")
   step("Comparison record")
   add("dtp_result <- dtp_summary(tree, ctx, sets, event_idx, threshold, tv, hier, scored)",
       "if (nzchar(DTP_RESULT_FILE)) saveRDS(dtp_result, DTP_RESULT_FILE)",
@@ -395,7 +397,7 @@ spec_restore <- function(spec, assigned, role) {
 # reproduces every run without overwriting an earlier one. The log is cleared only when a new dataset is loaded
 # (runs that depend on the outcome or on the partition are dropped when those change, because the script has one of each).
 # ============================================================================
-RL_PREFIX <- c(eda = "eda", model = "model", score = "score", hier = "hier", indirect = "indirect", other = "other", autodash = "autodash", pred_rf = "pred_rf", pred_xgb = "pred_xgb", pred_tree = "pred_tree", pred_reg = "pred_reg", pred_score = "pred_score", whatif = "whatif", cf = "cf", ai_query = "ai_query")
+RL_PREFIX <- c(eda = "eda", model = "model", score = "score", hier = "hier", indirect = "indirect", other = "other", autodash = "autodash", pred_rf = "pred_rf", pred_xgb = "pred_xgb", pred_tree = "pred_tree", pred_reg = "pred_reg", pred_score = "pred_score", whatif = "whatif", cf = "cf", ai_query = "ai_query", ai_summary = "ai_summary")
 RL_PRED_KINDS <- c("pred_rf", "pred_xgb", "pred_tree", "pred_reg", "pred_score", "whatif")   # Predictive Modeling Studio (AT42): one numbered object series per model family
 RL_PARTITION_KINDS <- c("model", "score", "other", "autodash", RL_PRED_KINDS)   # depend on the partition
 RL_PREP_KINDS <- c("eda", "hier", "model", "score", "other", "autodash", RL_PRED_KINDS)   # depend on the outcome and the modeling frame (Indirect effects uses the full file)

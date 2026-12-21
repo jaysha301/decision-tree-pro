@@ -11,7 +11,7 @@ T0 <- Sys.time()
 IBMF <- normalizePath("data/WA_Fn-UseC_-HR-Employee-Attrition.csv")
 
 # ---------- Part 1: server and R Code ----------
-chk("AT39", "TAB_ORDER puts indirect right after hier, and predictive right after indirect (14 tabs); app.js STEPS agrees", identical(TAB_ORDER, TAB_ORDER_EXPECTED) && length(TAB_ORDER) == 17L && match("indirect", TAB_ORDER) == match("hier", TAB_ORDER) + 1L &&
+chk("AT39", "TAB_ORDER puts indirect right after hier, and predictive right after indirect (14 tabs); app.js STEPS agrees", identical(TAB_ORDER, TAB_ORDER_EXPECTED) && length(TAB_ORDER) == 18L && match("indirect", TAB_ORDER) == match("hier", TAB_ORDER) + 1L &&
     match("predictive", TAB_ORDER) == match("indirect", TAB_ORDER) + 1L && grepl('"hier", "indirect", "predictive", "whatif", "causal", "othermethods"', paste(readLines("www/app.js"), collapse = "\n"), fixed = TRUE))
 L1 <- NULL; s1 <- NULL; s2 <- NULL; s3 <- NULL
 shiny::testServer(app_server, {
@@ -60,7 +60,7 @@ for (cfg in list(list("desktop", 1440, 900, FALSE), list("phone", 390, 844, TRUE
       vis: (function(){ var r = ia.getBoundingClientRect(); return r.width > 10 && r.height > 10; })()}; })())"))
   if (phone) { js(b, "var c = document.getElementById('sb_close'); if (c) c.click(); 1"); Sys.sleep(0.5) }
   chk("AT39", sprintf("%s: %s has 14 tabs with Indirect (step 9, own icon) right after Hier and Predictive right after Indirect, the app.js steps agree, and the meter counts 13 steps", tag, if (phone) "phone drawer" else "desktop sidebar"),
-      identical(nv$ids, TAB_ORDER_EXPECTED) && length(nv$ids) == 17L && nv$num == "9" && nv$ids[match("indirect", nv$ids) + 1L] == "predictive" && grepl("Indirect", nv$full) && isTRUE(nv$icon) && isTRUE(nv$vis) && identical(nv$steps, setdiff(TAB_ORDER_EXPECTED, "help")) && grepl("of 16 steps", nv$prog), paste(nv$ids, collapse = ">"))
+      identical(nv$ids, TAB_ORDER_EXPECTED) && length(nv$ids) == 18L && nv$num == "9" && nv$ids[match("indirect", nv$ids) + 1L] == "predictive" && grepl("Indirect", nv$full) && isTRUE(nv$icon) && isTRUE(nv$vis) && identical(nv$steps, setdiff(TAB_ORDER_EXPECTED, "help")) && grepl("of 17 steps", nv$prog), paste(nv$ids, collapse = ">"))
   tab(b, "indirect"); ui_wait_idle(b, 1.5)
   aud <- jsonlite::fromJSON(js(b, "JSON.stringify((function(){ var bad = [], n = 0; document.querySelectorAll('.tab-pane[data-value=indirect] input, .tab-pane[data-value=indirect] select, .tab-pane[data-value=indirect] button').forEach(function(el){ if (el.offsetParent === null || el.type === 'hidden') return; n++; if (!el.closest('.gtip')) bad.push(el.id || el.name || el.className); }); return {n: n, bad: bad}; })())"))
   chk("AT39", sprintf("%s: every visible control on the tab (%d checked) sits inside a glossary tooltip", tag, aud$n), length(aud$bad) == 0 && aud$n >= 8, paste(aud$bad, collapse = ","))

@@ -469,6 +469,26 @@ ai_chip_row|Explain Row Prediction|AI Studio|Explain the selected row profile an
 ai_context_card|Active context sent to AI|AI Studio|Transparent preview of the exact text summary sent to the AI Analyst (never includes API keys or tokens).
 ai_chat_card|AI Analyst chat|AI Studio|Streaming chat assistant powered by ellmer and shinychat, grounded in the active app context.
 ai_privacy_analyst|Privacy & Verification|AI Studio|Prompts and active summaries are sent to the chosen LLM provider; use Snowflake Cortex / private Posit for internal data and verify all numbers.
+tab_ai_summary|AI Summary|AI Summary|Automatically collect completed session analyses and draft a 1-3 page executive report grounded in Industrial-Organizational (I/O) psychology using OpenAI (ellmer::chat_openai).
+ais_key_card|OpenAI Configuration & Report Options|AI Summary|Configure a session-only OpenAI API key (or automatically reuse OPENAI_API_KEY or your AI Studio OpenAI key), choose model and report length, and add optional executive context.
+ais_api_key|Session-only OpenAI API key|AI Summary|Password-masked OpenAI key held strictly in memory for this session. Never saved to disk, never printed to logs, and never exported to R Code or downloads.
+ais_key_apply|Apply session key|AI Summary|Store the masked OpenAI key in session memory for AI Summary calls during this session.
+ais_key_clear|Clear session key|AI Summary|Immediately remove the AI Summary session key from memory.
+ais_model|OpenAI Model|AI Summary|Choose gpt-4.1 (recommended), gpt-4.1-mini, gpt-4o, or enter a custom OpenAI model ID.
+ais_custom_model|Custom OpenAI Model ID|AI Summary|Enter any OpenAI chat model identifier supported by your account when Custom model is selected.
+ais_length|Target Report Length|AI Summary|Choose 1 page (Brief), 2 pages (Standard), or 3 pages (Comprehensive) for the executive report.
+ais_org_context|Organization / Audience Context|AI Summary|Optional short note about your organization, audience, or business goal so the I/O psychology narrative matches your executive framing.
+ais_sections_card|Included Completed Sections|AI Summary|Live checklist of completed analyses from this session with exact n badges and small-group warnings (n < 30). Unrun tabs are skipped automatically.
+ais_sections|Select completed sections|AI Summary|Check or uncheck completed session analyses to control which sections are summarized in the executive report.
+ais_digest_preview|Preview data sent to OpenAI|AI Summary|Expand to audit the exact aggregated session summary text sent to OpenAI. Confirm that only aggregated metrics (zero raw row-level PII) are shared.
+ais_generate|Generate Executive AI Summary|AI Summary|Call ellmer::chat_openai() to draft the 1-3 page I/O psychology executive report and append a reproducible, key-free snippet to the R Code tab.
+ais_setup_card|AI Summary Setup Guide|AI Summary|Shown when no OpenAI key is configured yet. Inspect your live session digest preview first, then supply OPENAI_API_KEY or a session-only key.
+ais_report_card|Executive AI Summary|AI Summary|Renders the 4-part executive report: 1. Executive Summary & Prioritized Recommendations, 2. Overall Key Findings, 3. Section-by-Section Findings (What / So What / Now What), and 4. Keep in mind.
+ais_copy|Copy summary|AI Summary|Copy the generated executive summary Markdown text to your clipboard.
+ais_dl_docx|Download Word (.docx)|AI Summary|Download the executive summary as a formatted Microsoft Word (.docx) document.
+ais_dl_html|Download HTML (.html)|AI Summary|Download the executive summary as a standalone, print-ready light-theme HTML report.
+ais_dl_md|Download Markdown (.md)|AI Summary|Download the executive summary as a clean Markdown (.md) file.
+ais_privacy|Keep in mind (Privacy & Verification)|AI Summary|Only aggregated session summaries (no raw row-level PII) are sent to OpenAI; keys are never saved or exported; always verify numbers against the app.
 ')
 
 stopifnot(!anyDuplicated(GLOSSARY$key))

@@ -151,8 +151,8 @@ for (cfg in list(list("desktop 1366", 1366, 768, FALSE), list("phone 390", 390, 
       first: (document.querySelector('.navbar a.nav-link.active')||{}).getAttribute('data-value') === 'data'}; })())"))
   if (phone) { js(b, "var c = document.getElementById('sb_close'); if (c) c.click(); 1"); Sys.sleep(0.5) }
   chk("AT38", sprintf("%s: the Guided Studio sidebar lists the 14 tabs in workflow order (Data, Explore, Partition, Tree, Report, Model, Score, Hierarchical, Indirect, Predictive, Other methods, Auto dashboard, R Code, Help), numbered 1 to 14, top to bottom", tag),
-      identical(sv$ids, TAB_ORDER_EXPECTED) && length(TAB_ORDER_EXPECTED) == 17L && identical(as.integer(sv$nums), 1:17) && isTRUE(sv$asc) && all(sv$icons) && sv$groups == 7L, paste(sv$ids, collapse = ">"))
-  chk("AT38", sprintf("%s: Data is first and open at the start, Explore data is second, and the progress meter counts 13 steps (%s)", tag, sv$prog), isTRUE(sv$first) && sv$ids[2] == "eda" && grepl("of 16 steps done", sv$prog), sv$prog)
+      identical(sv$ids, TAB_ORDER_EXPECTED) && length(TAB_ORDER_EXPECTED) == 18L && identical(as.integer(sv$nums), 1:18) && isTRUE(sv$asc) && all(sv$icons) && sv$groups == 7L, paste(sv$ids, collapse = ">"))
+  chk("AT38", sprintf("%s: Data is first and open at the start, Explore data is second, and the progress meter counts 13 steps (%s)", tag, sv$prog), isTRUE(sv$first) && sv$ids[2] == "eda" && grepl("of 17 steps done", sv$prog), sv$prog)
   chk("AT38", sprintf("%s: the step list that draws the ticks (app.js) is the same order as the bar, without Help", tag), identical(as.character(nv$steps), setdiff(TAB_ORDER_EXPECTED, "help")), paste(nv$steps, collapse = ">"))
   ok <- TRUE; bad <- character(0)
   for (id in TAB_ORDER_EXPECTED) {
@@ -193,7 +193,7 @@ for (cfg in list(list("landscape 932x430", 932, 430, TRUE), list("desktop 1024",
   b <- ui_open(url, cfg[[2]], cfg[[3]], cfg[[4]]); load_sample(b, "ibm"); ui_wait_idle(b, 1.5)
   r <- steps_ok(b)
   chk("AT38", sprintf("%s: step-bar labels never collide or get cut (%d labels shown; clipped %d, overlapping %d, cut tabs %d)", cfg[[1]], r$shown, r$clip, r$overlap, r$cut),
-      r$clip == 0 && r$overlap == 0 && r$cut == 0 && (cfg[[2]] < 1120 || r$shown == 17) && r$sw <= r$vw + 1, jsonlite::toJSON(r, auto_unbox = TRUE))
+      r$clip == 0 && r$overlap == 0 && r$cut == 0 && (cfg[[2]] < 1120 || r$shown == 18) && r$sw <= r$vw + 1, jsonlite::toJSON(r, auto_unbox = TRUE))
   b$close()
 }
 write_results(file.path(OUT, "at_v14_ui_results.csv"))

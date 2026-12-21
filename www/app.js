@@ -610,7 +610,28 @@
   });
 
   // ---- v1.3 (AT29) step navigation progress: a tick on each finished step and a progress bar ----
-  var STEPS = ["data", "eda", "partition", "tree", "report", "model", "score", "hier", "indirect", "predictive", "whatif", "causal", "othermethods", "autodash", "ai_studio", "rcode"];   // workflow order (AT38); the same order as TAB_ORDER in R/ui_main.R, minus "help"; a test compares them
+  var STEPS = ["data", "eda", "partition", "tree", "report", "model", "score", "hier", "indirect", "predictive", "whatif", "causal", "othermethods", "autodash", "ai_studio", "ai_summary", "rcode"];
+  // ---- v2.2 (AT46) AI Summary: one-click copy executive summary ----
+  document.addEventListener("click", function (e) {
+    var btn = e.target.closest && e.target.closest("#ais_copy");
+    if (!btn) return;
+    var ta = document.getElementById("ais_raw_md");
+    var txt = ta ? ta.value : "";
+    function done(ok) {
+      window.DTP_AIS_LAST_COPY = { ok: ok, chars: txt.length };
+      var orig = btn.getAttribute("data-orig") || btn.textContent;
+      btn.setAttribute("data-orig", orig);
+      btn.textContent = ok ? "Copied!" : "Copy failed";
+      setTimeout(function () { btn.textContent = orig; }, 2200);
+    }
+    function fallback() {
+      var el = document.createElement("textarea"); el.value = txt; el.setAttribute("readonly", ""); el.style.position = "fixed"; el.style.opacity = "0";
+      document.body.appendChild(el); el.select(); var ok = false; try { ok = document.execCommand("copy"); } catch (x) {} document.body.removeChild(el); done(ok);
+    }
+    if (!txt) { done(false); return; }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(function () { done(true); }, fallback); else fallback();
+  });
+   // workflow order (AT38); the same order as TAB_ORDER in R/ui_main.R, minus "help"; a test compares them
   window.DTP_STEPS = STEPS;
   function setProgress(done) {
     var k = 0;
