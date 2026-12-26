@@ -31,7 +31,7 @@ explore_missing <- function(kind) {
   if (is.null(pk) || requireNamespace(pk, quietly = TRUE)) NULL else explore_install_hint(pk)
 }
 
-# Prepare the selected columns: numeric columns for the correlation views, a capped row sample, pairwise n, and r with small pairs blanked.
+# Prepare the selected columns: numeric columns for the correlation views, a capped row sample, pairwise n, and r kept for every pair (AT48/S1: small pairs are drawn in full colour and marked *).
 explore_prepare <- function(df, vars, y = NULL, method = "pearson", order = "sorted", small_n = 30L, cap = EXPLORE_CAP, seed = 1L) {
   vars <- intersect(vars, names(df)); n_total <- nrow(df)
   isn <- vapply(vars, function(v) is.numeric(df[[v]]), logical(1))
@@ -40,16 +40,16 @@ explore_prepare <- function(df, vars, y = NULL, method = "pearson", order = "sor
   d <- df
   if (n_total > cap) { set.seed(seed); d <- df[sort(sample.int(n_total, cap)), , drop = FALSE] }
   cr <- if (sum(isn) >= 2) eda_cor(d, vars[isn], method, order) else NULL
-  r <- NULL; p <- NULL; blanked <- 0L
+  r <- NULL; p <- NULL; blanked <- 0L; small <- NULL
   if (!is.null(cr)) {
     r <- cr$r; nn <- cr$n; diag(r) <- NA_real_
     small <- nn < small_n; small[is.na(small)] <- TRUE; diag(small) <- FALSE
     blanked <- sum(small[upper.tri(small)] & !is.na(r[upper.tri(r)]))
-    r[small] <- NA_real_
+    # AT48/S1: keep r for small pairs (drawn in full colour, marked * with their pairwise n)
     tt <- r * sqrt(pmax(nn - 2, 1) / pmax(1 - r^2, 1e-12)); p <- 2 * stats::pt(-abs(tt), pmax(nn - 2, 1)); p[is.na(r)] <- NA_real_
   }
   list(data = d, vars = vars, numeric = vars[isn], left_out = vars[!isn], y = y, method = method, order = order, small_n = small_n, n_total = n_total, n_used = nrow(d),
-       sampled = n_total > cap, cap = cap, seed = seed, r = r, p = p, n_pair = if (!is.null(cr)) cr$n else NULL, blanked = blanked,
+       sampled = n_total > cap, cap = cap, seed = seed, r = r, p = p, n_pair = if (!is.null(cr)) cr$n else NULL, blanked = blanked, small_pair = small,
        n_min = if (!is.null(cr)) min(cr$n[upper.tri(cr$n)]) else NA_real_)
 }
 
@@ -83,7 +83,7 @@ explore_title <- function(kind, ex, opts = explore_opts()) {
   sprintf("%s; %d of %d pairs %s |r| of %s", lead, k, nrow(lk), if (k == 1) "reaches" else "reach", fmt_fix(thr, 2))
 }
 
-# A note under the plot: n, what was left out, what was blanked.
+# A note under the plot: n, what was left out, which pairs are small (marked *).
 explore_note <- function(kind, ex, opts = explore_opts()) {
   out <- character(0)
   if (kind == "ggpairs") {
@@ -96,8 +96,49 @@ explore_note <- function(kind, ex, opts = explore_opts()) {
   out <- c(out, sprintf("n = %s rows%s; %s correlation of %d numeric columns (each pair uses the rows where both have a value, fewest = %s).", fmt_n(ex$n_used),
     if (ex$sampled) sprintf(" (a random sample of %s, seed %d)", fmt_n(ex$n_total), ex$seed) else "", if (ex$method == "spearman") "Spearman" else "Pearson", length(ex$numeric), fmt_n(ex$n_min)))
   if (length(ex$left_out)) out <- c(out, sprintf("Left out (not numeric): %s. Category pairs are in the Cramer's V table below.", paste(ex$left_out, collapse = ", ")))
-  if (ex$blanked > 0) out <- c(out, sprintf("%d pair(s) with fewer than %d rows are left blank, never highlighted.", ex$blanked, ex$small_n))
+  if (ex$blanked > 0) {
+    out <- c(out, sprintf("%d pair(s) with fewer than %d rows are drawn in full colour and marked *%s.", ex$blanked, ex$small_n,
+      if (kind %in% c("qgraph", "circlize")) "; this view draws links, so see the heatmap for each pair's r and n" else ""))
+    if (!(kind %in% c("qgraph", "circlize")) && !is.null(ex$small_pair) && !is.null(ex$n_pair)) {
+      sm <- ex$small_pair; nn <- ex$n_pair
+      idx <- which(upper.tri(sm) & sm & !is.na(ex$r), arr.ind = TRUE)
+      if (nrow(idx)) {
+        bits <- sprintf("%s vs %s n = %s", rownames(sm)[idx[, 1]], colnames(sm)[idx[, 2]], nn[idx])
+        out <- c(out, paste0("Pairwise n for pairs marked *: ", paste(bits, collapse = "; "), "."))
+      }
+    }
+  }
   out
+}
+
+# AT48/S1: mark small-n pairs with * (as the main heatmap does) and, when coefficients are shown, add the pairwise n.
+explore_mark_small <- function(gp, ex, opts = explore_opts()) {
+  sm <- ex$small_pair
+  if (is.null(sm) || is.null(ex$r) || !any(sm & !is.na(ex$r))) return(gp)
+  b <- suppressWarnings(suppressMessages(ggplot2::ggplot_build(gp)))
+  pp <- b$layout$panel_params[[1]]
+  xl <- pp$x$get_labels(); yl <- pp$y$get_labels()
+  if (is.null(xl) || is.null(yl)) return(gp)
+  cells <- b$data[[1]]
+  li <- which(vapply(b$data, function(z) "label" %in% names(z), logical(1)))
+  lab <- if (length(li)) b$data[[li[1]]] else NULL
+  vx <- xl[cells$x]; vy <- yl[cells$y]
+  ii <- match(vx, rownames(ex$r)); jj <- match(vy, colnames(ex$r))
+  ok <- !is.na(ii) & !is.na(jj)
+  is_small <- rep(FALSE, nrow(cells))
+  is_small[ok] <- sm[cbind(ii[ok], jj[ok])] & !is.na(ex$r[cbind(ii[ok], jj[ok])]) & vx[ok] != vy[ok]
+  if (!any(is_small)) return(gp)
+  nn <- rep(NA_real_, nrow(cells)); nn[ok] <- ex$n_pair[cbind(ii[ok], jj[ok])]
+  if (isTRUE(opts$coef) && !is.null(lab) && nrow(lab) == nrow(cells)) {
+    # keep the cell compact: coefficient plus *, on a small white pad that covers the plain coefficient.
+    # The pairwise n is listed in the note under the plot, so the label stays inside the cell.
+    d <- data.frame(x = cells$x[is_small], y = cells$y[is_small], label = paste0(lab$label[is_small], "*"), col = lab$colour[is_small], stringsAsFactors = FALSE)
+    gp + ggplot2::geom_label(data = d, ggplot2::aes(x = x, y = y, label = label), inherit.aes = FALSE, colour = d$col, fill = "#FFFFFF", linewidth = 0, label.padding = grid::unit(0.02, "lines"), size = 3)
+  } else {
+    # numbers are off: mark the small pair with * only, so the mark fits the cell
+    d <- data.frame(x = cells$x[is_small], y = cells$y[is_small], stringsAsFactors = FALSE)
+    gp + ggplot2::geom_text(data = d, ggplot2::aes(x = x, y = y), inherit.aes = FALSE, label = "*", colour = "#3C4043", size = 4, vjust = 0.75)
+  }
 }
 
 explore_wrap <- function(title, width = 70) if (is.null(title)) NULL else paste(strwrap(title, width), collapse = "\n")
@@ -136,12 +177,14 @@ explore_draw <- function(kind, ex, opts = explore_opts(), title = NULL, caption 
   if (kind == "ggcorrplot") {
     gp <- ggcorrplot::ggcorrplot(ex$r, method = opts$shape, type = opts$type, hc.order = FALSE, lab = opts$coef, lab_size = 3, colors = c("#7A8088", "#FFFFFF", NAVY), outline.color = "#FFFFFF",
       p.mat = if (opts$sig) ex$p else NULL, sig.level = 0.05, insig = "pch", pch = 4, pch.col = "#5F6368", pch.cex = 4, ggtheme = ggplot2::theme_minimal(base_size = 12), legend.title = "r")
+    gp <- explore_mark_small(gp, ex, opts)
     gp <- gp + ggplot2::theme(panel.grid = ggplot2::element_blank(), plot.title = ggplot2::element_text(face = "bold", hjust = 0, size = 13), plot.title.position = "plot", axis.text.x = ggplot2::element_text(size = 10, colour = "#3C4043"), axis.text.y = ggplot2::element_text(size = 10, colour = "#3C4043"))
     if (!is.null(title) || !is.null(cap_txt)) gp <- gp + ggplot2::labs(title = title, caption = cap_txt)
     suppressWarnings(suppressMessages(print(gp)))
   } else if (kind == "complexheatmap") {
     m <- ex$r; f <- m; f[is.na(f)] <- 0; diag(f) <- 1; hc <- stats::hclust(stats::as.dist(1 - abs(f)), method = "average")
-    cf <- if (ncol(m) <= 14) function(j, i, x, y, w, h, fill) { z <- m[i, j]; if (!is.na(z)) grid::grid.text(heat_label(z), x, y, gp = grid::gpar(fontsize = 8, col = heat_text_color(z))) } else NULL
+    sm <- ex$small_pair
+    cf <- if (ncol(m) <= 14) function(j, i, x, y, w, h, fill) { z <- m[i, j]; if (!is.na(z)) { star <- !is.null(sm) && isTRUE(sm[i, j]); grid::grid.text(paste0(heat_label(z), if (star) paste0("* n=", ex$n_pair[i, j]) else ""), x, y, gp = grid::gpar(fontsize = if (star) 6.5 else 8, col = heat_text_color(z))) } } else NULL
     ht <- ComplexHeatmap::Heatmap(m, name = "r", col = circlize::colorRamp2(c(-1, 0, 1), c("#7A8088", "#FFFFFF", NAVY)), na_col = "#FFFFFF", cluster_rows = hc, cluster_columns = hc,
       row_dend_width = grid::unit(14, "mm"), column_dend_height = grid::unit(12, "mm"), rect_gp = grid::gpar(col = "#FFFFFF", lwd = 1), cell_fun = cf,
       row_names_gp = grid::gpar(fontsize = 9), column_names_gp = grid::gpar(fontsize = 9), heatmap_legend_param = list(title = "r", at = c(-1, -0.5, 0, 0.5, 1)))

@@ -204,7 +204,35 @@
   });
   // node offsets from dragging (screen layout only; kept across re-renders by node id)
   var offsets = {};
-  function isBelow(d, id) { d = Number(d); id = Number(id); while (d > id) d = Math.floor(d / 2); return d === id; }
+  function parentNodeId(box, root) {
+    if (!box) return "";
+    var id = box.getAttribute("data-node") || "";
+    if (id === "1") return "";
+    var dp = box.getAttribute("data-parent");
+    if (dp) return dp;
+    var tk = box.closest && box.closest(".tkids");
+    if (tk && tk.parentElement) {
+      var pb = tk.parentElement.querySelector(":scope > .nbox[data-node]");
+      if (pb) return pb.getAttribute("data-node") || "";
+    }
+    var B = Number((root && root.getAttribute("data-branch-base")) || 2) || 2;
+    return String(Math.floor(Number(id) / B));
+  }
+  function isBelow(d, id) {
+    d = String(d); id = String(id);
+    if (d === id) return true;
+    var root = document.querySelector(".tree-root");
+    var seen = 0, cur = d;
+    while (cur && cur !== "1" && seen < 64) {
+      seen++;
+      var box = root && root.querySelector('.nbox[data-node="' + cur + '"]');
+      var pid = box ? parentNodeId(box, root) : String(Math.floor(Number(cur) / (Number((root && root.getAttribute("data-branch-base")) || 2) || 2)));
+      if (!pid || pid === cur) break;
+      if (pid === id) return true;
+      cur = pid;
+    }
+    return false;
+  }
   function applyOffsets() {
     Array.prototype.forEach.call(document.querySelectorAll(".tree-root .nbox[data-node]"), function (b) {
       var o = offsets[b.getAttribute("data-node")]; b.style.transform = o ? "translate(" + o.dx + "px," + o.dy + "px)" : ""; b.classList.toggle("moved", !!o);
@@ -213,22 +241,45 @@
   function drawEdges() {
     var root = document.querySelector(".tree-root"); if (!root) return;
     root.classList.add("svg-edges");
+    var NS = "http://www.w3.org/2000/svg";
     var svg = root.querySelector("svg.tree-edges");
-    if (!svg) { svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"); svg.setAttribute("class", "tree-edges"); svg.setAttribute("aria-hidden", "true"); root.insertBefore(svg, root.firstChild); }
+    if (!svg) { svg = document.createElementNS(NS, "svg"); svg.setAttribute("class", "tree-edges"); svg.setAttribute("aria-hidden", "true"); root.insertBefore(svg, root.firstChild); }
     var rr = root.getBoundingClientRect(), boxes = {}, nroot = 0, k = fitScale || 1;
     Array.prototype.forEach.call(root.querySelectorAll(".nbox[data-node]"), function (b) { boxes[b.getAttribute("data-node")] = b; });
     if (boxes["1"]) nroot = Number(boxes["1"].getAttribute("data-n")) || 1;
-    svg.setAttribute("width", root.scrollWidth); svg.setAttribute("height", root.scrollHeight);
-    var out = [];
+    var maxW = Math.max(1, root.scrollWidth), maxH = Math.max(1, root.scrollHeight);
+    var frag = document.createDocumentFragment();
     Object.keys(boxes).forEach(function (id) {
-      if (id === "1") return; var pid = String(Math.floor(Number(id) / 2)), p = boxes[pid], c = boxes[id]; if (!p) return;
+      if (id === "1") return;
+      var c = boxes[id], pid = parentNodeId(c, root), p = boxes[pid];
+      if (!p) return;
       var pr = p.getBoundingClientRect(), cr = c.getBoundingClientRect(), n = Number(c.getAttribute("data-n")) || 0;
-      var x1 = (pr.left + pr.width / 2 - rr.left) / k, y1 = (pr.bottom - rr.top) / k, x2 = (cr.left + cr.width / 2 - rr.left) / k, y2 = (cr.top - rr.top) / k, my = (y1 + y2) / 2;
-      var w = Math.max(1.5, 16 * n / nroot);
-      out.push('<path class="edge" data-child="' + id + '" data-n="' + n + '" stroke-width="' + w.toFixed(2) + '" d="M' + x1.toFixed(1) + ',' + y1.toFixed(1) + ' C' + x1.toFixed(1) + ',' + my.toFixed(1) + ' ' + x2.toFixed(1) + ',' + my.toFixed(1) + ' ' + x2.toFixed(1) + ',' + y2.toFixed(1) +
-        '"><title>Branch to node ' + id + ': n = ' + n.toLocaleString("en-US") + ' (' + (100 * n / nroot).toFixed(1) + '% of Training)</title></path>');
+      var x1 = (pr.left + pr.width / 2 - rr.left) / k, y1 = (pr.bottom - rr.top) / k;
+      var x2 = (cr.left + cr.width / 2 - rr.left) / k, y2 = (cr.top - rr.top) / k;
+      var my = (y1 + y2) / 2;
+      maxW = Math.max(maxW, Math.ceil(Math.max(x1, x2) + 24));
+      maxH = Math.max(maxH, Math.ceil(Math.max(y1, y2) + 24));
+      var ratio = nroot > 0 ? Math.max(0, Math.min(1, n / nroot)) : 0;
+      var w = Math.max(1.5, 16 * ratio);
+      var path = document.createElementNS(NS, "path");
+      path.setAttribute("class", "edge");
+      path.setAttribute("data-parent", pid);
+      path.setAttribute("data-child", id);
+      path.setAttribute("data-n", String(n));
+      path.setAttribute("stroke-width", w.toFixed(2));
+      path.setAttribute("d", "M" + x1.toFixed(1) + "," + y1.toFixed(1) + " C" + x1.toFixed(1) + "," + my.toFixed(1) + " " + x2.toFixed(1) + "," + my.toFixed(1) + " " + x2.toFixed(1) + "," + y2.toFixed(1));
+      var title = document.createElementNS(NS, "title");
+      title.textContent = "Branch to node " + id + ": n = " + n.toLocaleString("en-US") + " (" + (100 * ratio).toFixed(1) + "% of Training)";
+      path.appendChild(title);
+      frag.appendChild(path);
     });
-    svg.innerHTML = out.join("");
+    svg.setAttribute("width", String(maxW));
+    svg.setAttribute("height", String(maxH));
+    svg.setAttribute("viewBox", "0 0 " + maxW + " " + maxH);
+    svg.style.width = maxW + "px";
+    svg.style.height = maxH + "px";
+    while (svg.firstChild) svg.removeChild(svg.firstChild);
+    svg.appendChild(frag);
   }
   // Fit tree: scale the picture to the box width. Auto: on when a shrink to 60% or more is enough; the button toggles it.
   // On a phone, default Fit keeps every node number and label at least 11 px and lets you pan the rest.
@@ -471,7 +522,7 @@
   document.addEventListener("pointerup", endDrag); document.addEventListener("pointercancel", endDrag);
   document.addEventListener("contextmenu", function (e) { if (suppressClick && e.target.closest && e.target.closest(".nbox")) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
   document.addEventListener("click", function (e) { if (e.target.closest && e.target.closest("#btn_reset_layout")) { offsets = {}; relayout(); } });
-  document.addEventListener("shiny:value", function (e) { if (e.name === "tree_html") setTimeout(relayout, 40); });
+  document.addEventListener("shiny:value", function (e) { if (e.name === "tree_html") { requestAnimationFrame(relayout); setTimeout(relayout, 60); } });
   var fitResizeTimer = null;
   window.addEventListener("resize", function () {
     clearTimeout(fitResizeTimer);

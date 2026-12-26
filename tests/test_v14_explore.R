@@ -18,7 +18,21 @@ exb <- explore_prepare(big, vars, y = "Attrition", cap = 5000L)
 chk("AT35", "row cap: 11,760 rows are sampled down to the cap (5,000) with a fixed seed, and the sample is reproducible", exb$sampled && exb$n_used == 5000L && identical(exb$data, explore_prepare(big, vars, y = "Attrition", cap = 5000L)$data) && exb$n_total == nrow(big))
 chk("AT35", "preparing a sample does not change the caller's random stream", { set.seed(7); a <- runif(1); set.seed(7); invisible(explore_prepare(big, vars, cap = 5000L)); identical(a, runif(1)) })
 ts <- ibm[1:25, ]; ts$Z <- seq_len(25); exs <- explore_prepare(ts, c("Age", "MonthlyIncome", "Z"), small_n = 30L)
-chk("AT35", "pairs with fewer rows than the small-group setting are blanked, never drawn, and counted", all(is.na(exs$r)) && exs$blanked == 3L && any(grepl("3 pair\\(s\\) with fewer than 30 rows are left blank", explore_note("ggcorrplot", exs))), explore_note("ggcorrplot", exs)[length(explore_note("ggcorrplot", exs))])
+chk("AT35", "S1 (AT48): pairs with fewer rows than the small-group setting keep their r (drawn in full colour), are counted, and the note says they are marked * with pairwise n",
+    all(is.na(diag(exs$r))) && all(!is.na(exs$r[upper.tri(exs$r)])) && abs(exs$r["Age", "MonthlyIncome"] - stats::cor(ts$Age, ts$MonthlyIncome)) < 1e-12 && exs$blanked == 3L &&
+    all(exs$small_pair[upper.tri(exs$small_pair)]) && any(grepl("3 pair\\(s\\) with fewer than 30 rows are drawn in full colour and marked \\*", explore_note("ggcorrplot", exs))) &&
+    !any(grepl("left blank", explore_note("ggcorrplot", exs))), explore_note("ggcorrplot", exs)[length(explore_note("ggcorrplot", exs))])
+s1_png <- function(kind, ex, opts = explore_opts()) { f <- tempfile(fileext = ".png"); grDevices::png(f, 1400, 1000, res = 120); explore_draw(kind, ex, opts); grDevices::dev.off(); f }
+s1_labels <- function(kind, ex, opts) { g <- NULL; f <- tempfile(fileext = ".png"); grDevices::png(f, 1400, 1000, res = 120)
+  if (kind == "ggcorrplot") { gp <- ggcorrplot::ggcorrplot(ex$r, method = opts$shape, type = opts$type, lab = opts$coef, colors = c("#7A8088", "#FFFFFF", NAVY)); gp <- explore_mark_small(gp, ex, opts); b <- ggplot2::ggplot_build(gp)
+    out <- unlist(lapply(b$data, function(z) if ("label" %in% names(z)) as.character(z$label) else NULL)) } else out <- character(0)
+  grDevices::dev.off(); out }
+s1_lab <- s1_labels("ggcorrplot", exs, explore_opts(coef = TRUE))
+chk("AT35", "S3: ggcorrplot with Show numbers labels small pairs with the coefficient and a compact *, not a wide n label", length(s1_lab) > 0 && sum(grepl("\\*$", s1_lab)) >= 3L && !any(grepl("n=", s1_lab)) && any(grepl("Pairwise n for pairs marked", explore_note("ggcorrplot", exs))) && any(grepl("n = 25", explore_note("ggcorrplot", exs))), paste(c(s1_lab, explore_note("ggcorrplot", exs)), collapse = " | "))
+s1_star <- s1_labels("ggcorrplot", exs, explore_opts(coef = FALSE))
+chk("AT35", "S3: ggcorrplot without coefficient labels marks small pairs with * only, and the note lists the pairwise n", sum(s1_star == "*") >= 3L && !any(grepl("n=", s1_star)) && any(grepl("Pairwise n for pairs marked", explore_note("ggcorrplot", exs))), paste(s1_star, collapse = " | "))
+s1_ok <- tryCatch({ s1_png("ggcorrplot", exs, explore_opts(coef = TRUE)); s1_png("complexheatmap", exs); s1_png("qgraph", exs); s1_png("circlize", exs); TRUE }, error = function(e) conditionMessage(e))
+chk("AT35", "S1 (AT48): all four correlation views draw data that contains small pairs without error", isTRUE(s1_ok), as.character(s1_ok))
 exn <- explore_prepare(ibm, c("Age", "Attrition"), y = "Attrition")
 chk("AT35", "fewer than two numeric columns gives no matrix, and the title asks for more columns", is.null(exn$r) && grepl("at least two numeric", explore_title("ggcorrplot", exn)))
 chk("AT35", "a takeaway title names the finding with its numbers (ggcorrplot, heatmap family)", grepl("move together \\(r = 0\\.77\\); 7 of 21 pairs reach", explore_title("ggcorrplot", ex)), explore_title("ggcorrplot", ex))

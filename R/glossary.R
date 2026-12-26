@@ -194,7 +194,7 @@ explore_ggpairs|Scatterplot matrix|Explore|Every pair of columns as a small scat
 explore_shape|Cell shape|Explore|Squares fill each cell. Circles grow with the strength of the link.
 explore_type|Show|Explore|The lower triangle shows each pair once. The full grid repeats every pair on both sides.
 explore_coef|Show numbers|Explore|Print the correlation inside each cell.
-explore_sig|Cross out chance pairs|Explore|Put a cross on pairs whose link could be chance (p of 0.05 or more). Pairs with very few rows are left blank instead.
+explore_sig|Cross out chance pairs|Explore|Put a cross on pairs whose link could be chance (p of 0.05 or more). Pairs with very few rows are still drawn, marked *.
 explore_threshold|Show links from|Explore|Only pairs whose correlation, ignoring the sign, is at least this value are drawn. Raise it to see just the strongest links.
 explore_layout|Layout|Explore|Spring puts strongly related columns close together. Circle spaces them evenly.
 explore_png|Download PNG|Explore|Save the plot on screen as a picture, with its takeaway title.
@@ -252,7 +252,7 @@ om_focus|Focus class|Other methods|For a category Y, the class whose rate each g
 om_min_n|Minimum group size|Other methods|Groups with fewer rows than this are never searched or shown. It starts at the small-group setting so small groups are never highlighted.
 om_max_len|Conditions per group|Other methods|The most conditions combined into one group. More conditions find sharper but smaller and harder-to-act-on groups.
 om_sort|Sort groups by|Other methods|Order of the chart and the table: how far the group is above (or below) the baseline, its size, or its adjusted p value.
-om_top|Groups in the chart|Other methods|How many of the sorted groups the anatomy chart draws. Groups under the small-group setting are left out of the chart.
+om_top|Groups in the chart|Other methods|How many of the sorted groups the anatomy chart draws, up to 15. Groups under the small-group setting are drawn too when Minimum group size allows them, in full colour with their exact n, and they are not accented.
 om_run|Find groups|Other methods|Run the search. A progress bar shows while the groups are tested.
 om_anatomy|Anatomy chart|Other methods|Each row is a group. Filled dots are the conditions it needs; grey dots are columns it leaves open. The bar is the group\'s rate (or mean), the dashed line is the baseline, and lift is rate divided by baseline. Only large groups clearly above the baseline get the accent colour.
 om_png|Download PNG|Other methods|Save the anatomy chart as a PNG with its title and n.

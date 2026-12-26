@@ -134,7 +134,7 @@ hier_eda_server <- function(input, output, session, rv, prep_ok, event_level) {
                        xaxis = axis_sl(v), yaxis = axis_sl("Rows"), bargap = 0.05, title = list(text = ttl, font = list(size = 12)))
     } else { tab <- sort(table(as.character(x)), decreasing = TRUE); lv <- names(tab); sm <- as.numeric(tab) < sn()
       sl_layout(plotly::plot_ly(y = factor(lv, levels = rev(lv)), x = as.numeric(tab), type = "bar", orientation = "h",
-        marker = list(color = ifelse(sm, "#BFC4CA", NAVY), line = list(color = ifelse(sm, AMBER, NAVY), width = ifelse(sm, 2, 0))),
+        marker = list(color = rep(NAVY, length(lv)), line = list(color = rep(NAVY, length(lv)), width = 0)),
         text = paste0(sprintf("%s (%.1f%%)", fmt_n(as.numeric(tab)), 100 * as.numeric(tab) / length(x)), ifelse(sm, paste0(" n<", sn()), "")), textposition = "outside", hoverinfo = "text",
         hovertext = paste0(lv, ": n = ", fmt_n(as.numeric(tab)), ifelse(sm, paste0("<br>n<", sn(), ": Very small group, results unreliable"), ""))),
         xaxis = axis_sl("Rows", range = c(0, max(tab) * 1.3)), yaxis = axis_sl(""), title = list(text = ttl, font = list(size = 12)))
@@ -150,17 +150,16 @@ hier_eda_server <- function(input, output, session, rv, prep_ok, event_level) {
           sl_layout(xaxis = axis_sl(a), yaxis = axis_sl(b), showlegend = FALSE)
       } else if (na != nb) { num <- if (na) a else b; cat <- if (na) b else a; g <- as.character(d[[cat]]); y <- d[[num]]
         cnt <- table(g); labs <- paste0(names(cnt), " (n=", as.numeric(cnt), ")", ifelse(as.numeric(cnt) < sn(), paste0(" n<", sn()), "")); lab_g <- labs[match(g, names(cnt))]
-        sm <- (as.numeric(cnt) < sn())[match(g, names(cnt))]; vio <- identical(input$eda_box_type, "violin"); pp <- plotly::plot_ly()
-        for (s_ in c(FALSE, TRUE)) { ix <- sm == s_; if (!any(ix)) next
-          ln <- list(color = if (s_) AMBER else NAVY); fc <- if (s_) "rgba(213,217,222,0.6)" else "rgba(154,160,166,0.35)"; nm_ <- if (s_) paste0("n<", sn()) else "Groups"
-          pp <- if (vio) plotly::add_trace(pp, x = lab_g[ix], y = y[ix], type = "violin", box = list(visible = TRUE), meanline = list(visible = TRUE), line = ln, fillcolor = fc, points = FALSE, hoverinfo = "y", name = nm_)
-                else plotly::add_trace(pp, x = lab_g[ix], y = y[ix], type = "box", marker = list(color = GREY), line = ln, fillcolor = fc, boxpoints = FALSE, name = nm_) }
+        vio <- identical(input$eda_box_type, "violin"); pp <- plotly::plot_ly()
+        ln <- list(color = NAVY); fc <- "rgba(154,160,166,0.35)"
+        pp <- if (vio) plotly::add_trace(pp, x = lab_g, y = y, type = "violin", box = list(visible = TRUE), meanline = list(visible = TRUE), line = ln, fillcolor = fc, points = FALSE, hoverinfo = "y", name = "Groups")
+              else plotly::add_trace(pp, x = lab_g, y = y, type = "box", marker = list(color = GREY), line = ln, fillcolor = fc, boxpoints = FALSE, name = "Groups")
         pp %>% sl_layout(xaxis = c(axis_sl(cat), list(categoryorder = "array", categoryarray = labs)), yaxis = axis_sl(num), showlegend = FALSE)
       } else { tab <- table(as.character(xa), as.character(yb)); nx <- rowSums(tab); w <- nx / sum(nx); x1 <- cumsum(w); x0 <- x1 - w; xm <- (x0 + x1) / 2
         greys <- c(NAVY, "#9AA0A6", "#C9CED6", "#5F6368", "#DADCE0", "#7A8088", "#B0B7C3"); smx <- nx < sn()
         p <- plotly::plot_ly()
         for (j in seq_len(ncol(tab))) { sh <- tab[, j] / nx
-          p <- plotly::add_bars(p, x = xm, y = sh, width = w, name = colnames(tab)[j], marker = list(color = ifelse(smx, SMALL_GREYS[(j - 1) %% 3 + 1], greys[(j - 1) %% length(greys) + 1]), line = list(color = ifelse(smx, AMBER, "#FFFFFF"), width = ifelse(smx, 2, 1))),
+          p <- plotly::add_bars(p, x = xm, y = sh, width = w, name = colnames(tab)[j], marker = list(color = rep(greys[(j - 1) %% length(greys) + 1], length(nx)), line = list(color = "#FFFFFF", width = 1)),
             hovertext = paste0(sprintf("%s = %s, n = %s<br>%s = %s: %.1f%% (n = %s)", a, rownames(tab), fmt_n(nx), b, colnames(tab)[j], 100 * sh, fmt_n(tab[, j])), ifelse(smx, paste0("<br>n<", sn(), ": Very small group, results unreliable"), "")), hoverinfo = "text", textposition = "none") }
         sl_layout(p, barmode = "stack", bargap = 0, xaxis = c(axis_sl(paste0(a, " (width = n)"), range = c(0, 1), showgrid = FALSE), list(tickvals = xm, ticktext = paste0(sprintf("%s / n=%s", rownames(tab), fmt_n(nx)), ifelse(smx, paste0(" n<", sn()), "")), automargin = TRUE)),
                   yaxis = axis_sl(paste("Share of", b), tickformat = ".0%", range = c(0, 1)), legend = list(orientation = "h", y = -0.35))

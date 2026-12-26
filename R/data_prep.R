@@ -3,6 +3,83 @@
 
 MODEL_TYPES <- c("Continuous", "Binary", "Nominal", "Ordinal")
 
+# AT49: decode a CSV/TSV as text before parsing. Read the raw bytes, keep valid UTF-8
+# (dropping a leading UTF-8 BOM), and transcode anything that is not valid UTF-8 from
+# Windows-1252, falling back to Latin-1, so a stray byte never stops the read early.
+# UTF-16 files (Excel Unicode Text) are converted from their BOM. Embedded NUL bytes
+# are removed so a stray 0x00 cannot stop the read. The five bytes Windows-1252 leaves
+# undefined (0x81, 0x8D, 0x8F, 0x90, 0x9D) are mapped as Latin-1, and the rest of the
+# file is still decoded as Windows-1252, so an em dash stays an em dash.
+decode_text_file <- function(path) {
+  sz <- file.info(path)$size
+  if (length(sz) != 1L || is.na(sz) || sz <= 0) return("")
+  raw <- readBin(path, what = "raw", n = as.integer(sz))
+  utf16 <- function(raw, little = TRUE) {
+    if (length(raw) < 2L) return("")
+    if (length(raw) %% 2L == 1L) raw <- raw[-length(raw)]
+    ints <- as.integer(raw)
+    odd <- seq(1L, length(ints), 2L)
+    even <- seq(2L, length(ints), 2L)
+    cp <- if (little) ints[odd] + 256L * ints[even] else ints[even] + 256L * ints[odd]
+    out <- integer(0)
+    i <- 1L
+    while (i <= length(cp)) {
+      u <- cp[i]
+      if (u >= 0xD800L && u <= 0xDBFFL && i < length(cp) && cp[i + 1L] >= 0xDC00L && cp[i + 1L] <= 0xDFFFL) {
+        out <- c(out, 0x10000L + (u - 0xD800L) * 0x400L + (cp[i + 1L] - 0xDC00L))
+        i <- i + 2L
+      } else {
+        if (u == 0L) { i <- i + 1L; next }
+        out <- c(out, u)
+        i <- i + 1L
+      }
+    }
+    txt <- intToUtf8(out)
+    if (length(txt) != 1L || is.na(txt)) return("")
+    Encoding(txt) <- "UTF-8"
+    txt
+  }
+  if (length(raw) >= 2L && identical(raw[1:2], as.raw(c(0xff, 0xfe)))) return(utf16(raw[-seq_len(2L)], TRUE))
+  if (length(raw) >= 2L && identical(raw[1:2], as.raw(c(0xfe, 0xff)))) return(utf16(raw[-seq_len(2L)], FALSE))
+  if (length(raw) >= 3L && identical(raw[1:3], as.raw(c(0xef, 0xbb, 0xbf)))) raw <- raw[-seq_len(3L)]
+  raw <- raw[raw != as.raw(0x00)]
+  if (!length(raw)) return("")
+  txt <- rawToChar(raw)
+  probe <- txt
+  Encoding(probe) <- "UTF-8"
+  if (isTRUE(validUTF8(probe))) {
+    Encoding(txt) <- "UTF-8"
+    return(txt)
+  }
+  undef <- as.raw(c(0x81, 0x8d, 0x8f, 0x90, 0x9d))
+  hit <- raw %in% undef
+  if (any(hit)) {
+    marks <- as.raw(1:31)
+    marks <- marks[!(marks %in% raw)]
+    if (length(marks) >= 1L) {
+      mark <- marks[1]
+      raw2 <- raw
+      raw2[hit] <- mark
+      out <- tryCatch(iconv(rawToChar(raw2), from = "CP1252", to = "UTF-8"), error = function(e) NA_character_, warning = function(w) NA_character_)
+      if (length(out) == 1L && !is.na(out)) {
+        pieces <- strsplit(out, rawToChar(mark), fixed = TRUE)[[1]]
+        repl <- vapply(raw[hit], function(b) iconv(rawToChar(b), from = "latin1", to = "UTF-8"), character(1))
+        rebuilt <- pieces[1]
+        if (length(repl)) for (i in seq_along(repl)) rebuilt <- paste0(rebuilt, repl[i], if (i + 1L <= length(pieces)) pieces[i + 1L] else "")
+        Encoding(rebuilt) <- "UTF-8"
+        return(rebuilt)
+      }
+    }
+  }
+  out <- tryCatch(iconv(txt, from = "CP1252", to = "UTF-8"), error = function(e) NA_character_, warning = function(w) NA_character_)
+  if (length(out) != 1L || is.na(out)) out <- tryCatch(iconv(txt, from = "latin1", to = "UTF-8"), error = function(e) NA_character_, warning = function(w) NA_character_)
+  if (length(out) != 1L || is.na(out)) out <- iconv(txt, from = "CP1252", to = "UTF-8", sub = "")
+  if (length(out) != 1L || is.na(out)) out <- iconv(txt, from = "latin1", to = "UTF-8", sub = "")
+  if (length(out) != 1L || is.na(out)) out <- ""
+  Encoding(out) <- "UTF-8"
+  out
+}
+
 # Read a data file. CSV / text: delimiter sniffing and BOM handling. Excel (.xlsx, .xls): first sheet via readxl
 # (optional package). RDS: a saved data frame. Returns a data.frame of raw (character, numeric or logical)
 # columns with the original names kept. The type comes from the file name's extension.
@@ -31,7 +108,9 @@ read_data_file <- function(path, name = path) {
     rownames(df) <- NULL
     return(df)
   }
-  first <- readLines(path, n = 5L, warn = FALSE, encoding = "UTF-8")
+  txt <- decode_text_file(path)
+  if (!nzchar(txt)) stop("The file is empty.")
+  first <- utils::head(strsplit(txt, "\r\n|\n|\r", perl = TRUE)[[1]], 5L)
   if (!length(first)) stop("The file is empty.")
   first[1] <- sub("^\ufeff", "", first[1])
   cand <- c(",", ";", "\t", "|")
@@ -40,9 +119,11 @@ read_data_file <- function(path, name = path) {
     if (min(k) < 2L) 0 else min(k)
   }, numeric(1))
   sep <- if (max(counts) > 0) cand[which.max(counts)] else ","
-  df <- utils::read.csv(path, sep = sep, check.names = FALSE, stringsAsFactors = FALSE,
+  con <- textConnection(txt, encoding = "UTF-8")
+  on.exit(close(con), add = TRUE)
+  df <- utils::read.csv(con, sep = sep, check.names = FALSE, stringsAsFactors = FALSE,
                         na.strings = c("", "NA", "N/A", "NaN", "null", "NULL", "."),
-                        fileEncoding = "UTF-8-BOM", strip.white = TRUE)
+                        strip.white = TRUE)
   names(df) <- sub("^\ufeff", "", names(df))
   names(df) <- make.unique(ifelse(nchar(trimws(names(df))) == 0, "V", trimws(names(df))))
   df

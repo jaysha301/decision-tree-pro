@@ -30,6 +30,8 @@ othermethods_server <- function(input, output, session, rv, prep_ok, sets, sn, e
   })
   sorted <- shiny::reactive({ r <- om$rules; shiny::req(r); by <- input$om_sort %||% "lift_high"
     om_sort(r, by = sub("_(high|low)$", "", by), direction = if (grepl("_low$", by)) "low" else "high") })
+  chart_sorted <- shiny::reactive({ r <- om$rules; shiny::req(r); by <- input$om_sort %||% "lift_high"
+    om_sort(r, by = sub("_(high|low)$", "", by), direction = if (grepl("_low$", by)) "low" else "high", small_last = FALSE) })
   shiny::observeEvent(list(input$om_sort, input$om_top), { if (!is.null(rv$om_code)) { cd <- rv$om_code; cd$sort <- input$om_sort; cd$top <- as.integer(input$om_top %||% 8L); rv$om_code <- cd; rl_update_last(rv, "other", "rules", rc_om_lines(cd)) } })
   output$om_status <- shiny::renderUI({
     miss <- om_note_missing()
@@ -42,9 +44,9 @@ othermethods_server <- function(input, output, session, rv, prep_ok, sets, sn, e
     d <- sorted(); htmltools::tagList(htmltools::tags$h5(class = "explore-title", id = "om_title", om_title(d)), htmltools::tags$div(class = "explore-note", id = "om_note", lapply(om_note(d), htmltools::tags$p)))
   })
   top_k <- shiny::reactive(max(3L, min(15L, as.integer(input$om_top %||% 8L))))
-  output$om_anatomy <- shiny::renderPlot({ d <- sorted(); om_anatomy(d, top = top_k(), phone = is_phone("om_anatomy"), show_title = FALSE) }, res = 96,
-    height = function() { if (is.null(om$rules)) 10 else { k <- min(top_k(), sum(!om$rules$small)); (if (is_phone("om_anatomy")) 220 else 230) + k * (if (is_phone("om_anatomy")) 30 else 40) } })
-  output$om_upset <- shiny::renderPlot({ d <- sorted(); shiny::validate(shiny::need(om_has_upset(), "The overlap view needs the ComplexUpset package: install.packages(\"ComplexUpset\").")); om_upset(d, top = top_k(), phone = is_phone("om_upset")) },
+  output$om_anatomy <- shiny::renderPlot({ d <- chart_sorted(); om_anatomy(d, top = top_k(), phone = is_phone("om_anatomy"), show_title = FALSE) }, res = 96,
+    height = function() { if (is.null(om$rules)) 10 else { k <- min(top_k(), nrow(om$rules)); (if (is_phone("om_anatomy")) 220 else 230) + k * (if (is_phone("om_anatomy")) 30 else 40) } })
+  output$om_upset <- shiny::renderPlot({ d <- chart_sorted(); shiny::validate(shiny::need(om_has_upset(), "The overlap view needs the ComplexUpset package: install.packages(\"ComplexUpset\").")); om_upset(d, top = top_k(), phone = is_phone("om_upset")) },
     res = 96, height = function() if (is.null(om$rules)) 10 else if (is_phone("om_upset")) 460 else 520)
   output$om_table <- DT::renderDT({
     d <- sorted(); tb <- om_table(d)
@@ -61,7 +63,7 @@ othermethods_server <- function(input, output, session, rv, prep_ok, sets, sn, e
         sprintf(" Adjusted p = %s.", format(signif(r$p_adj, 2))), if (r$small) htmltools::tags$span(class = "coef-note", " Small group: not a finding.")))
   })
   output$dl_om_png <- shiny::downloadHandler(filename = "decision_tree_pro_rule_anatomy.png", content = function(file) {
-    d <- shiny::isolate(sorted()); k <- min(shiny::isolate(top_k()), sum(!d$small)); grDevices::png(file, width = 1800, height = 520 + 90 * k, res = 200); print(om_anatomy(d, top = k)); grDevices::dev.off() })
+    d <- shiny::isolate(chart_sorted()); k <- min(shiny::isolate(top_k()), nrow(d)); grDevices::png(file, width = 1800, height = 520 + 90 * k, res = 200); print(om_anatomy(d, top = k)); grDevices::dev.off() })
   output$dl_om_csv <- shiny::downloadHandler(filename = "decision_tree_pro_rules.csv", content = function(file) utils::write.csv(om_table(shiny::isolate(sorted())), file, row.names = FALSE))
 
   # ---- (b) SIRUS-style rules ----

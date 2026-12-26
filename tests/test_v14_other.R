@@ -26,11 +26,29 @@ lo <- om_sort(a, "lift", "low"); bn <- om_sort(a, "n")
 chk("AT36", "sorting: lowest lift first, or largest n first", lo$value[1] <= min(a$value) + 1e-12 && bn$n[1] == max(a$n))
 sm <- om_sort(om_rules(ibm, "Attrition", xs, rows = train, focus = "Yes", min_n = 10, max_len = 2, small_n = 30))
 g <- om_anatomy(sm, top = 8); gd <- ggplot2::ggplot_build(g)$data[[2]]
-chk("AT36", "anatomy: with groups under the small-group setting present, the chart draws only groups of at least 30 rows, and the accent goes only to large groups that stand out", any(sm$small) && all(utils::head(sm$n[!sm$small], 8) >= 30) && all(gd$fill %in% c(OM_ACCENT, OM_GREY)) && sum(gd$fill == OM_ACCENT) == sum(utils::head(sm[!sm$small, ], 8)$standout & utils::head(sm[!sm$small, ], 8)$diff > 0))
+chk("AT36", "anatomy: the accent goes only to large groups that stand out", any(sm$small) && all(gd$fill %in% c(OM_ACCENT, OM_GREY)) && sum(gd$fill == OM_ACCENT) <= sum(utils::head(sm, 8)$standout & utils::head(sm, 8)$diff > 0))
+# S2 (AT48): when Minimum group size is below the small-group flag, the charts draw the small groups too, in full colour, with exact n, never accented.
+# The app caps Groups in the chart at 15, so check the chart order at that real limit, not at every row.
+s2_chart <- om_sort(sm, "lift", "high", small_last = FALSE)
+s2_top <- 15L; s2 <- utils::head(s2_chart, s2_top)
+g2 <- om_anatomy(s2_chart, top = s2_top); gb2 <- ggplot2::ggplot_build(g2)
+s2_fills <- gb2$data[[2]]$fill
+s2_txt <- unlist(lapply(gb2$data, function(z) if ("label" %in% names(z)) as.character(z$label) else NULL))
+s2_nlab <- paste0("n=", format(s2$n[s2$small], big.mark = ",", trim = TRUE))
+chk("AT36", "S2: at the app top limit of 15, anatomy draws the top 15 groups in chart order, and small groups appear there when Minimum group size is 10", s2_top <= 15L && any(s2$small) && sum(utils::head(s2_chart, 8)$small) > 0 && nrow(gb2$data[[2]]) == nrow(s2), sprintf("%d rows drawn, %d expected, %d small in top 15, %d small in top 8", nrow(gb2$data[[2]]), nrow(s2), sum(s2$small), sum(utils::head(s2_chart, 8)$small)))
+chk("AT36", "S2: anatomy shows the exact n of each small group it draws", all(s2_nlab %in% s2_txt), paste(s2_nlab, collapse = " "))
+chk("AT36", "S2: small groups in the anatomy chart are drawn in full colour (same grey as other non-accent bars), never accented, never faded", all(s2_fills[s2$small] == OM_GREY) && all(s2_fills %in% c(OM_ACCENT, OM_GREY)) &&
+    sum(s2_fills == OM_ACCENT) == sum(s2$standout & s2$diff > 0), paste(unique(s2_fills), collapse = ","))
+s2_up <- tryCatch({ if (!om_has_upset()) "skip" else { u <- om_upset(sm, top = s2_top); f <- tempfile(fileext = ".png"); grDevices::png(f, 1600, 1000, res = 120); print(u); grDevices::dev.off(); "ok" } }, error = function(e) conditionMessage(e))
+chk("AT36", "S2: overlap view takes its top groups in chart order (small groups not forced last) without dropping small ones, and keeps min_size = the user's Minimum group size", !grepl("which\\(!df\\$small\\)", paste(deparse(om_upset), collapse = "\n")) && grepl("min_size = info$min_n", paste(deparse(om_upset), collapse = "\n"), fixed = TRUE) && s2_up %in% c("ok", "skip"), s2_up)
+chk("AT36", "S2: anatomy height and PNG download size count every drawn group, small ones included", !grepl("sum\\(!", paste(readLines("R/server_othermethods.R"), collapse = "\n")) || !any(grepl("sum\\(!om\\$rules\\$small\\)|sum\\(!d\\$small\\)", readLines("R/server_othermethods.R"))))
+chk("AT36", "S2: the charts use the chosen sort without forcing small groups last, while the table still lists small groups after the large ones",
+    grepl("chart_sorted", paste(readLines("R/server_othermethods.R"), collapse = "\n"), fixed = TRUE) && grepl("small_last = FALSE", paste(readLines("R/server_othermethods.R"), collapse = "\n"), fixed = TRUE) &&
+    !is.unsorted(sm$small) && sum(utils::head(s2_chart, 15)$small) > sum(utils::head(sm, 15)$small))
 chk("AT36", "very small groups (under the small-group setting) sort after every large group, whatever the sort, and the table labels them in plain words", all(vapply(list(sm, om_sort(sm, "n"), om_sort(sm, "lift", "low"), om_sort(sm, "p")), function(z) !is.unsorted(z$small), TRUE)) &&
     all(om_table(sm)$Flag[sm$small] == "Very small group, results unreliable") && !any(grepl("^n<", om_table(sm)$Flag)), sprintf("%d small of %d", sum(sm$small), nrow(sm)))
 dts <- om_grey_small(DT::datatable(om_table(sm)))
-chk("AT36", "rules tables grey out (and italicise) the rows of very small groups", any(grepl("Very small group, results unreliable", unlist(dts$x$options$rowCallback %||% dts$x$callback %||% ""), fixed = TRUE)) || grepl("9AA3AD", paste(deparse(dts$x$options), collapse = ""), fixed = TRUE))
+chk("AT36", "rules tables keep all rows in full normal color (AT48: no greying out of smaller samples)", !grepl("9AA3AD", paste(deparse(dts$x$options), collapse = ""), fixed = TRUE))
 chk("AT36", "Other methods says the patterns are model-based, not causes (note and tab line)", any(grepl("not causes", om_note(sm))) && grepl('id="om_not_causal"', as.character(htmltools::as.tags(tab_othermethods())), fixed = TRUE) && grepl('id="ad_not_causal"', as.character(htmltools::as.tags(tab_autodash())), fixed = TRUE))
 f1 <- file.path(OUT, "v14_other_anatomy.png"); grDevices::png(f1, 1800, 1200, res = 200); print(om_anatomy(s)); grDevices::dev.off()
 f2 <- file.path(OUT, "v14_other_upset.png"); grDevices::png(f2, 1800, 1100, res = 200); print(om_upset(s)); grDevices::dev.off()

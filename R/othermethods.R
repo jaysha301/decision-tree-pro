@@ -124,11 +124,14 @@ om_rules <- function(data, y, x_vars, rows = seq_len(nrow(data)), focus = NULL, 
 }
 
 # Sort the rules for display. by = "lift" (or the mean difference for a numeric Y), "value", "n", "p"; direction "high" or "low" for lift.
-om_sort <- function(df, by = "lift", direction = "high") {
+om_sort <- function(df, by = "lift", direction = "high", small_last = TRUE) {
   info <- attr(df, "info")
   key <- switch(by, lift = df$diff, value = df$value, n = df$n, p = -df$p_adj, df$diff)
   if (identical(by, "lift") && identical(direction, "low")) key <- -key
-  o <- order(df$small, -key, df$conditions, -df$n, na.last = TRUE); out <- df[o, , drop = FALSE]   # very small groups always sort last
+  # The table keeps very small groups last. The anatomy and overlap charts pass small_last = FALSE
+  # so those groups follow the chosen sort and can appear inside the chart's top 15.
+  o <- if (isTRUE(small_last)) order(df$small, -key, df$conditions, -df$n, na.last = TRUE) else order(-key, df$conditions, -df$n, na.last = TRUE)
+  out <- df[o, , drop = FALSE]
   attr(out, "info") <- info; attr(out, "combos") <- attr(df, "combos")[o]; attr(out, "cm") <- attr(df, "cm"); rownames(out) <- NULL
   out
 }
@@ -150,8 +153,8 @@ om_note <- function(df) {
 }
 OM_NOT_CAUSAL <- "Model-based patterns, not causes: a group that stands out is worth a closer look, not proof that its conditions change the outcome."
 OM_SMALL_LABEL <- "Very small group, results unreliable"
-# Grey out the rows of very small groups in a rules table (they are never highlighted).
-om_grey_small <- function(dt) DT::formatStyle(dt, "Flag", target = "row", color = DT::styleEqual(OM_SMALL_LABEL, "#9AA3AD"), fontStyle = DT::styleEqual(OM_SMALL_LABEL, "italic"))
+# Keep all rules table rows in full normal color (AT48: never grey out smaller samples).
+om_grey_small <- function(dt) dt
 
 # Display table (rounded, plain column names).
 om_table <- function(df) {
@@ -167,7 +170,7 @@ om_table <- function(df) {
 # Anatomy chart: a dot matrix of conditions (columns) for the top rules (rows), the rate (or mean) bar, a dashed baseline, lift and n.
 om_anatomy <- function(df, top = 8L, phone = FALSE, show_title = TRUE) {
   info <- attr(df, "info"); combos <- attr(df, "combos"); cm <- attr(df, "cm")
-  keep <- utils::head(which(!df$small), top); if (!length(keep)) stop("No group is large enough to draw.")
+  keep <- utils::head(seq_len(nrow(df)), top); if (!length(keep)) stop("No group to draw.")   # AT48/S2: small groups the user allowed (min_n) are drawn too, in full colour
   d <- df[keep, , drop = FALSE]; cc <- combos[keep]
   conds <- unique(unlist(lapply(cc, function(z) names(cm)[z]))); K <- length(conds); R <- nrow(d)
   cl <- function(z) if (phone && nchar(z) > 18) paste0(substr(z, 1, 17), "..") else z
@@ -207,7 +210,7 @@ om_anatomy <- function(df, top = 8L, phone = FALSE, show_title = TRUE) {
 om_upset <- function(df, top = 6L, phone = FALSE) {
   if (!om_has_upset()) stop("The overlap view needs the ComplexUpset package.")
   info <- attr(df, "info"); combos <- attr(df, "combos"); cm <- attr(df, "cm")
-  keep <- utils::head(which(!df$small), top); conds <- unique(unlist(lapply(combos[keep], function(z) names(cm)[z])))
+  keep <- utils::head(seq_len(nrow(df)), top); conds <- unique(unlist(lapply(combos[keep], function(z) names(cm)[z])))   # AT48/S2: include small groups the user allowed
   conds <- utils::head(conds, if (phone) 5L else 7L)
   dd <- cm[, conds, drop = FALSE]; short <- if (phone) ifelse(nchar(conds) > 18, paste0(substr(conds, 1, 17), ".."), conds) else conds
   short <- make.unique(short); names(dd) <- short

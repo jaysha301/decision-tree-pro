@@ -51,8 +51,8 @@ table.mini td { padding: 2px 6px; font-size: .88rem; }
 .nbox.onpath { border-color: #7A8CA3; }
 .nbox.sel { border: 3px solid var(--navy); box-shadow: 0 0 0 3px rgba(29,78,216,.15); }
 .nbox.hit { background: #EEF2F7; }
-.nbox.small { border-style: dashed; border-color: #B26B00; }
-.nbox.small.hit, .nbox.small.onpath { background: #FFF8EC; }
+.nbox.small { border-style: solid; border-color: var(--line); }
+.nbox.small.hit { background: #EEF2F7; }
 /* m3: Upload is a large primary button */
 .btn-file { background: #1D4ED8; border-color: #1D4ED8; color: #FFFFFF; font-weight: 600; min-height: 44px; display: inline-flex; align-items: center; padding: 0 18px; }
 .btn-file:hover, .btn-file:focus-within { background: #17304F; color: #FFFFFF; }
@@ -191,15 +191,15 @@ table.menu-cands { width: 100%; border-collapse: collapse; font-size: .82rem; }
 .branch-legend { font-size: .8rem; color: #5F6368; display: inline-flex; align-items: center; gap: 4px; }
 .ntab tr.focus-row td { font-weight: 700; color: #1F3A5F; background: #E3EAF3; }
 .ntab tr.focus-row td.fc-count, .ntab tr.focus-row td.fc-rate { font-size: .95rem; }
-.nbox.small tr.focus-row td { color: #5F6B7A; background: #FFF4E0; }
+.nbox.small tr.focus-row td { color: #1F3A5F; background: #E3EAF3; }
 .nstat .focus-val { font-weight: 700; font-size: .95rem; color: #1F3A5F; background: #E3EAF3; padding: 0 4px; border-radius: 3px; }
-.nbox.small .nstat .focus-val { color: #5F6B7A; background: #FFF4E0; }
+.nbox.small .nstat .focus-val { color: #1F3A5F; background: #E3EAF3; }
 .tree-root { position: relative; }
 .tree-root.svg-edges .tkids::before, .tree-root.svg-edges .tkids > .tnode::before { display: none; }
-.tree-root.svg-edges .tkids { padding-top: 26px; }
-svg.tree-edges { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; z-index: 0; }
-svg.tree-edges path.edge { fill: none; stroke: #9AA5B1; stroke-linecap: round; pointer-events: visibleStroke; opacity: .85; }
-svg.tree-edges path.edge:hover { stroke: #1D4ED8; }
+.tree-root.svg-edges .tkids { padding-top: 38px; }
+svg.tree-edges { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; z-index: 0; display: block; }
+svg.tree-edges path.edge { fill: none; stroke: #5B7BA8; stroke-linecap: round; pointer-events: visibleStroke; opacity: .92; transition: stroke .12s ease, opacity .12s ease; }
+svg.tree-edges path.edge:hover { stroke: #1D4ED8; opacity: 1; }
 .tree-root .nbox { position: relative; z-index: 1; }
 .nbox .ndrag { float: right; color: #9AA5B1; cursor: grab; padding: 0 2px 0 6px; font-size: .95rem; line-height: 1; touch-action: none; }
 .nbox.moved { box-shadow: 0 2px 8px rgba(29,78,216,.18); }
@@ -943,7 +943,7 @@ a { color: var(--navy); }
 
 /* v2.1 Causal Forest (AT44) & What-If Simulator (AT45) */
 .cf-row-accent td { background: #EFF6FF !important; color: var(--ink); }
-.cf-row-small td { color: var(--muted); }
+.cf-row-small td { color: var(--ink); }
 .cf-caveat-list { margin: 0; padding-left: 18px; }
 .cf-caveat-list li { margin-bottom: 6px; }
 .wi-ctrl { margin-bottom: 10px; }

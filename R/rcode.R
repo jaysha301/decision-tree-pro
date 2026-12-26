@@ -459,8 +459,9 @@ rc_om_lines <- function(oi) { srt <- oi$sort %||% "lift_high"
             if (is.null(oi$focus)) "NULL" else rc_lit(oi$focus), rc_lit(as.integer(oi$min_n)), rc_lit(as.integer(oi$max_len)), rc_lit(as.integer(oi$small_n))),
     sprintf("om <- om_sort(om, by = %s, direction = %s)", rc_lit(sub("_(high|low)$", "", srt)), rc_lit(if (grepl("_low$", srt)) "low" else "high")),
     "print(om_note(om)); print(utils::head(om_table(om), 20))",
-    sprintf("grDevices::png(\"decision_tree_pro_rule_anatomy.png\", width = 1800, height = 1300, res = 200); print(om_anatomy(om, top = %s)); invisible(grDevices::dev.off())", rc_lit(as.integer(oi$top %||% 8L))),
-    "if (om_has_upset()) { grDevices::png(\"decision_tree_pro_rule_overlap.png\", width = 1800, height = 1100, res = 200); print(om_upset(om)); invisible(grDevices::dev.off()) }") }
+    sprintf("om_chart <- om_sort(om, by = %s, direction = %s, small_last = FALSE)   # charts follow the chosen sort, so small groups the user allowed can appear in the top rows", rc_lit(sub("_(high|low)$", "", srt)), rc_lit(if (grepl("_low$", srt)) "low" else "high")),
+    sprintf("grDevices::png(\"decision_tree_pro_rule_anatomy.png\", width = 1800, height = 1300, res = 200); print(om_anatomy(om_chart, top = %s)); invisible(grDevices::dev.off())", rc_lit(as.integer(oi$top %||% 8L))),
+    "if (om_has_upset()) { grDevices::png(\"decision_tree_pro_rule_overlap.png\", width = 1800, height = 1100, res = 200); print(om_upset(om_chart)); invisible(grDevices::dev.off()) }") }
 rc_si_lines <- function(si) c(sprintf("si <- om_sirus(prep$data, prep$y, prep$x_vars, rows = sets$Training, focus = %s, trees = %s, p0 = %s, min_n = %s, small_n = %s, seed = %s)   # SIRUS-style rules (in-app)",
                   if (is.null(si$focus)) "NULL" else rc_lit(si$focus), rc_lit(as.integer(si$trees)), format(si$p0), rc_lit(as.integer(si$min_n)), rc_lit(as.integer(si$small_n)), rc_lit(as.integer(si$seed))),
           "cat(om_sirus_note(si), \"\\n\"); print(om_sirus_table(si))")

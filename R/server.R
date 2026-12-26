@@ -29,8 +29,6 @@ LEAF_CLICK_JS <- "function(el){ if (el._dtpLeafClick) return; el._dtpLeafClick =
     var px = e.clientX - r.left - xa._offset, py = e.clientY - r.top - ya._offset;
     if (px < 0 || px > xa._length || py < 0 || py > ya._length) return;
     Shiny.setInputValue('leaf_click_x', xa.p2l(px), {priority: 'event'}); }); }"
-SMALL_GREYS <- c("#D5D9DE", "#E6E8EB", "#C4C9CF")
-AMBER <- "#B26B00"
 # Metric tables: plain row labels, each with its own glossary tooltip on the label cell.
 metric_dt <- function(df) {
   DT::datatable(df, container = dt_container(names(df)), rownames = FALSE, selection = "none", options = list(dom = "t", ordering = FALSE, pageLength = 20,
@@ -658,8 +656,9 @@ app_server <- function(input, output, session) {
                   htmltools::tags$th(class = "gtip", `data-gloss` = "rate", `data-bs-title` = gloss("rate"), "Rate"), htmltools::tags$th(class = "gtip", `data-gloss` = "prob", `data-bs-title` = gloss("prob"), "Prob")),
                   lapply(seq_len(c0$K), function(k) htmltools::tags$tr(class = if (isTRUE(k == fk)) "focus-row", `data-class` = c0$ylev[k], htmltools::tags$td(c0$ylev[k]), htmltools::tags$td(class = "fc-count", s$counts[k]), htmltools::tags$td(class = "fc-rate", sprintf("%.1f%%", 100 * s$counts[k] / max(1, s$n))), htmltools::tags$td(sprintf("%.3f", pr[k]))))) }
       hit <- nzchar(q) && !is.null(nd$split) && grepl(q, tolower(nd$split$var), fixed = TRUE)
+      pid_attr <- if (id == "1") "" else parent_id(t, id)
       box <- htmltools::tags$div(class = paste("nbox", if (id == rv$sel) "sel", if (id %in% path) "onpath", if (hit) "hit", if (is.null(nd$split)) "leaf", if (small) "small"),
-        id = paste0("node-", id), `data-node` = id, `data-n` = s$n, role = "button", tabindex = "0", `aria-label` = paste("Node", id),
+        id = paste0("node-", id), `data-node` = id, `data-parent` = pid_attr, `data-n` = s$n, role = "button", tabindex = "0", `aria-label` = paste("Node", id),
         htmltools::tags$div(class = "nedge", edge, htmltools::tags$span(class = "ndrag gtip", `data-gloss` = "drag_node", `data-bs-title` = gloss("drag_node"), `aria-hidden` = "true", "\u2237")),
         htmltools::tags$div(class = "nhead", htmltools::tags$span(class = "nid", paste0(if (is.null(nd$split)) "Leaf " else "Node ", id)),
           htmltools::tags$span(class = "nlab gtip", `data-gloss` = "training", `data-bs-title` = gloss("training"), paste0("n = ", fmt_n(s$n))),
@@ -671,7 +670,7 @@ app_server <- function(input, output, session) {
       kids <- if (!is.null(nd$split)) htmltools::tags$div(class = paste("tkids", if (split_k(nd$split) > 2) "tkids-multi"), lapply(kid_ids(t, id), render_node))
       htmltools::tags$div(class = "tnode", box, kids)
     }
-    htmltools::tags$div(class = "tree-root", `data-splits` = n_splits(t), render_node("1"))
+    htmltools::tags$div(class = "tree-root", `data-splits` = n_splits(t), `data-branch-base` = tree_B(t), render_node("1"))
   })
 
   output$sel_label <- shiny::renderUI({ htmltools::tags$span(class = "sel-label", paste("Selected:", if (is.null(rv$tree$nodes[[rv$sel]]$split)) "Leaf" else "Node", rv$sel)) })
@@ -745,14 +744,12 @@ app_server <- function(input, output, session) {
       greys <- c("#9AA0A6", "#C9CED6", "#5F6368", "#DADCE0", "#7A8088", "#B0B7C3", "#E8EAED")
       p <- plotly::plot_ly(source = "leaf")
       for (j in seq_along(lv_order)) { k <- lv_order[j]; y <- d$share[, k]
-        col <- if (j == 1) ifelse(d$small, "#BFC4CA", NAVY) else ifelse(d$small, SMALL_GREYS[(j - 2) %% 3 + 1], greys[(j - 2) %% length(greys) + 1])
+        col <- rep(if (j == 1) NAVY else greys[(j - 2) %% length(greys) + 1], nrow(d))
         p <- plotly::add_bars(p, x = d$xmid, y = y, width = d$pct, name = k, customdata = d$leaf, legendgroup = k, showlegend = FALSE,
-          marker = list(color = col, line = list(color = ifelse(is_sel, NAVY, "#FFFFFF"), width = ifelse(is_sel, 3, 1)),
-                        pattern = list(shape = ifelse(d$small, "/", ""), fgcolor = AMBER, size = 6)),
+          marker = list(color = col, line = list(color = ifelse(is_sel, NAVY, "#FFFFFF"), width = ifelse(is_sel, 3, 1))),
           hovertext = paste0(tip_base, sprintf("<br>%s: %.1f%%", k, 100 * y)), hoverinfo = "text", textposition = "none") }
-      # Legend swatches must not come from the first bar: that leaf may be hatched (n<30), which would
-      # make every class look the same in the key. Unhatched, visible, empty traces (off the axis)
-      # hold the colours at full opacity. They are added after the data traces so clicks and width
+      # Legend swatches come from separate, visible, empty traces (off the axis) rather than the first
+      # bar, so the key always shows each class colour. They hold the colours at full opacity. They are added after the data traces so clicks and width
       # checks still see a real column first. Legend clicks are disabled so the key cannot toggle traces.
       for (j in seq_along(lv_order)) { k <- lv_order[j]; leg <- if (j == 1) NAVY else greys[(j - 2) %% length(greys) + 1]
         p <- plotly::add_bars(p, x = -1, y = 0, width = 0.01, name = k, legendgroup = k, visible = TRUE,
@@ -767,13 +764,13 @@ app_server <- function(input, output, session) {
       yr <- range(y, na.rm = TRUE)
       p <- plotly::plot_ly(source = "leaf") %>%
         plotly::add_bars(x = d$xmid, y = rep(diff(yr) * 1.04, nrow(d)), base = rep(yr[1] - diff(yr) * 0.02, nrow(d)), width = d$pct, customdata = d$leaf, name = "Leaf",
-          marker = list(color = ifelse(d$small, "rgba(178,107,0,0.08)", ifelse(is_sel, "rgba(31,58,95,0.08)", "rgba(0,0,0,0.02)")), line = list(color = "#FFFFFF", width = 1)),
+          marker = list(color = ifelse(is_sel, "rgba(31,58,95,0.08)", "rgba(0,0,0,0.02)"), line = list(color = "#FFFFFF", width = 1)),
           hovertext = paste0(tip_base, sprintf("<br>Mean %s", vapply(d$mean, fmt_num, ""))), hoverinfo = "text", textposition = "none", showlegend = FALSE) %>%
         plotly::add_markers(x = xx, y = y, marker = list(color = "rgba(154,160,166,0.5)", size = 4), name = "Rows", hoverinfo = "skip", showlegend = FALSE) %>%
         plotly::add_segments(x = 0, xend = 1, y = mean(y), yend = mean(y), line = list(color = GREY, dash = "dot", width = 1.5), name = "Overall mean", hoverinfo = "text",
           text = sprintf("Overall mean %s (n = %s)", fmt_num(mean(y)), fmt_n(length(y))), showlegend = FALSE)
       for (k in seq_len(nrow(d))) p <- plotly::add_segments(p, x = d$x0[k] + d$pct[k] * 0.05, xend = d$x1[k] - d$pct[k] * 0.05, y = d$mean[k], yend = d$mean[k],
-          line = if (d$small[k]) list(color = AMBER, width = 3, dash = "dash") else list(color = if (is_sel[k]) NAVY else "#5F6368", width = 3),
+          line = list(color = if (is_sel[k]) NAVY else "#5F6368", width = 3),
           hoverinfo = "text", text = paste0(tip_base[k], "<br>Mean ", fmt_num(d$mean[k])), customdata = d$leaf[k], showlegend = FALSE)
       p <- sl_layout(p, xaxis = xa, yaxis = axis_sl(c0$y_name, fixedrange = TRUE), showlegend = FALSE, hovermode = "closest", bargap = 0)
     }

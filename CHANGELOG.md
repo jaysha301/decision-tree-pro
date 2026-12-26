@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.2.1 (2026-12-26)
+
+**What is new, in plain words**
+
+- **Interactive Tree branch connector lines restored & strengthened (AT47).** Fixed the bug where multiway trees (CHAID and C5.0, where `MULTIWAY_B = 12`) drew zero connector paths because `www/app.js` assumed binary `id / 2` parent math, and strengthened connector visibility across all 5 tree algorithms. Every parent-to-child branch now draws a high-contrast slate-blue curve (`#5B7BA8`, hover `#1D4ED8`) with a clearer 38 px vertical gap and stroke width distinctly scaled by sample size `n`. Subtree dragging, Reset layout, Fit tree, wide horizontal scroll, and phone layouts now keep all connectors aligned across all 5 algorithms.
+- **Stop greying out smaller samples app-wide (AT48).** Removed all small-sample greying, muting, desaturation, amber hatching, and dashed-amber washout from charts, bars, tree nodes, and tables across the entire app (Interactive Tree leaf mosaic & regression plots, Tree node focus highlights, Explore Data distribution bars / pairwise box & violin / categorical mosaic bars, Discovery & Rules tables, and Causal Forest subgroup rows). Every bar, node, and data point now renders in full normal color while keeping exact `n` clearly displayed everywhere.
+
+**Details**
+
+- Updated `R/server.R` (`data-parent` / `data-branch-base` on tree nodes, full-color `leaf_plot`), `www/app.js` (DOM/`data-parent` edge resolution and subtree dragging, `createElementNS` SVG path rendering, distinct `n`-scaled stroke widths), `www/app.css` (38 px connector gap, high-contrast `#5B7BA8` strokes, full-color `.nbox.small` and `.cf-row-small`), `R/server_hier_eda.R` (full-color EDA distribution and pairwise charts), `R/othermethods.R` (full-color rules tables), and `R/ui_main.R` (matching branch legend & Help changelog).
+- **CSV files from Excel on Windows load every row (AT49).** A CSV or TSV that is not UTF-8, such as a Windows-1252 Excel export with an em dash, smart quotes or accented letters, used to stop at the first such byte and drop the rest of the rows with no message in the app. The file is now read as bytes first. Valid UTF-8 is kept, and a leading UTF-8 BOM is removed. Anything that is not valid UTF-8 is converted from Windows-1252, with a Latin-1 fallback, before it is parsed, so every row loads.
+- **RC2.** Explore correlation views (ggcorrplot, ComplexHeatmap, qgraph, circlize) no longer blank pairs with fewer rows than the small-group setting. Those pairs keep their r in full colour and are marked * with the pairwise n, matching the main correlation heatmap. Discovery anatomy and overlap charts draw every group the user allowed with Minimum group size, including groups under the small-group flag, in full colour with exact n; small groups stay un-accented. Anatomy height and PNG download size count those groups. Unused SMALL_GREYS and AMBER constants were removed, and the mosaic legend comment no longer mentions hatched leaves. Hierarchical Regression still greys separation and instability rows, which flag invalid estimates rather than small samples.
+- **RC3.** Discovery anatomy and overlap charts follow the chosen sort, so small groups allowed by a lowered Minimum group size can appear in the top 8 or 15; the table still lists small groups after the large ones, and small groups stay un-accented with exact n. ggcorrplot marks small pairs with a compact * (or the coefficient plus *) so the label stays inside the cell, and lists each small pair's pairwise n under the plot. CSV files with embedded NUL bytes load instead of stopping, UTF-16 Excel exports with a BOM load, and a Windows-1252 file that also contains a byte Windows-1252 does not define still decodes characters such as the em dash correctly.
+- Tests: added `tests/test_v221_tree_color.R` covering AT47 (all 5 tree algorithms, non-zero path bounding boxes, strictly thicker strokes for larger `n`, Fit tree / Reset layout / phone viewport) and AT48 (full-color small-sample bars and nodes with exact `n` intact).
+
 ## 2.2.0 (2026-12-21)
 
 **What is new, in plain words**

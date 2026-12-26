@@ -13,7 +13,7 @@ chk("AT46", "TAB_ORDER has 18 tabs with ai_summary right after ai_studio and mat
     length(TAB_ORDER) == 18L && identical(TAB_ORDER, TAB_ORDER_EXPECTED) && identical(nav_tabs(), TAB_ORDER) &&
       match("ai_summary", TAB_ORDER) == match("ai_studio", TAB_ORDER) + 1L)
 desc_ver <- sub("^Version:\\s*", "", grep("^Version:", readLines("DESCRIPTION"), value = TRUE)[1])
-chk("AT46", "APP_VERSION and DESCRIPTION are both 2.2.0", identical(APP_VERSION, "2.2.0") && identical(desc_ver, "2.2.0"))
+chk("AT46", "APP_VERSION and DESCRIPTION are both 2.2.1", identical(APP_VERSION, "2.2.1") && identical(desc_ver, "2.2.1"))
 
 ais_keys <- c("tab_ai_summary", "ais_key_card", "ais_api_key", "ais_key_apply", "ais_key_clear",
               "ais_model", "ais_custom_model", "ais_length", "ais_org_context",
