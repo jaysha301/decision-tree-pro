@@ -602,7 +602,7 @@ ais_format_digest <- function(sess, include_ids = NULL) {
   }
   unrun <- setdiff(AIS_SECTION_META$id, sess$completed_ids)
   out <- c(
-    sprintf("=== DECISION TREE PRO v%s — AGGREGATED SESSION DIGEST ===", if (exists("APP_VERSION", inherits = TRUE)) APP_VERSION else "2.2.1"),
+    sprintf("=== DECISION TREE PRO v%s — AGGREGATED SESSION DIGEST ===", if (exists("APP_VERSION", inherits = TRUE)) APP_VERSION else "2.2.2"),
     sprintf("Dataset: %s | Small-group warning threshold: n < %d", sess$dataset_name, sess$small_n),
     sprintf("Completed & included sections (%d): %s", length(ids),
             paste(vapply(ids, function(k) sess$sections[[k]]$label, character(1)), collapse = ", ")),

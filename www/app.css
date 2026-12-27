@@ -987,3 +987,57 @@ a { color: var(--navy); }
   .ais-export-btns .btn { flex: 1 1 auto; min-height: 40px; }
 }
 
+
+/* v2.2.2 AT50: full-screen Interactive Tree workspace (light Guided Studio theme only) */
+.fs-exit { display: none !important; }
+.fs-ico { vertical-align: -2px; margin-right: 4px; }
+body.tree-fs { overflow: hidden !important; }
+body.tree-fs .card.gcard.tree-fs-card {
+  position: fixed !important; inset: 0 !important; z-index: 2000; margin: 0 !important;
+  width: 100vw; height: 100vh; height: 100dvh; max-width: none !important;
+  border: 0; border-radius: 0; background: #F4F8FD;
+  display: flex; flex-direction: column; overflow: hidden;
+}
+body.tree-fs .tree-fs-card > .card-header { flex: 0 0 auto; background: #FFFFFF; padding: 6px 14px; border-bottom: 1px solid var(--line, #D9E2EF); }
+body.tree-fs .tree-fs-card > .card-body {
+  flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; background: #F4F8FD; padding: 8px 12px 10px;
+}
+body.tree-fs .tree-fs-bar {
+  flex: 0 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px;
+  background: #FFFFFF; border: 1px solid var(--line, #D9E2EF); border-radius: 12px; padding: 6px 8px; margin-bottom: 8px;
+  max-width: 100%;
+}
+body.tree-fs .tree-fs-bar .action-bar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; padding: 0; border: 0; box-shadow: none; background: transparent;
+}
+body.tree-fs .tree-fs-bar .action-bar .btn { font-size: .9rem; padding: 5px 12px; flex: 0 0 auto; }
+body.tree-fs .tree-fs-bar .action-bar .btn-primary { font-size: .92rem; padding: 5px 14px; }
+body.tree-fs .tree-fs-bar .tree-tools { display: contents; }
+body.tree-fs .tree-fs-bar .btn-sm { padding: 4px 10px; }
+body.tree-fs .tree-fs-card .tree-scroll {
+  flex: 1 1 auto; min-height: 0; max-height: none !important; background: #FFFFFF; border: 1px solid var(--line, #D9E2EF); border-radius: 12px;
+}
+body.tree-fs #btn_fullscreen { display: none !important; }
+body.tree-fs .fs-exit { display: inline-flex !important; align-items: center; margin-left: auto; }
+/* Overlays stay above the full-screen workspace (z-index 2000): drawer 2050, node menu 2100, modal 2200, tooltips 2300. */
+body.tree-fs .node-drawer { z-index: 2050; }
+body.tree-fs .node-menu { z-index: 2100; }
+body.tree-fs .selectize-dropdown { z-index: 2080; }
+@media (max-width: 767px) {
+  body.tree-fs .tree-fs-card > .card-header { padding: 4px 10px; }
+  body.tree-fs .tree-fs-card > .card-body { padding: 6px; }
+  body.tree-fs .tree-fs-bar { gap: 4px 6px; padding: 5px 6px; margin-bottom: 6px; }
+  body.tree-fs .tree-fs-bar .action-bar .btn, body.tree-fs .tree-fs-bar .action-bar .btn-primary { font-size: .82rem; padding: 6px 9px; min-height: 36px; }
+  body.tree-fs .tree-fs-bar .btn-sm { font-size: .82rem; padding: 5px 8px; min-height: 36px; }
+  body.tree-fs .tree-fs-bar .node-hint, body.tree-fs .tree-fs-bar .branch-legend { font-size: .76rem; }
+  body.tree-fs .tree-fs-bar .focus-pick select, body.tree-fs .tree-fs-bar .focus-pick .selectize-control { min-width: 96px; }
+  body.tree-fs .fs-exit { margin-left: 0; }
+}
+@media (min-width: 768px) { body.tree-fs .node-drawer { top: 0; } }
+body.tree-fs .tree-fs-card:focus { outline: none; }
+@media (min-width: 768px) {
+  body.tree-fs .tree-fs-bar { gap: 6px 8px; }
+  body.tree-fs .tree-fs-bar .action-bar { gap: 6px; }
+  body.tree-fs .tree-fs-bar .action-bar .btn { padding: 5px 11px; }
+  body.tree-fs .tree-fs-bar .node-hint { font-size: .86rem; }
+}

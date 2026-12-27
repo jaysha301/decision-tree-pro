@@ -345,6 +345,8 @@
     box.classList.remove("fitted");
     if (!have || !need) { updatePanHint(); return; }
     var k = Math.min(1, have / need);
+    // v2.2.2 AT50: in the full-screen workspace the canvas height is fixed, so fit the height as well as the width.
+    if (document.body.classList.contains("tree-fs") && needH > 0 && haveBox.h > 0) k = Math.min(k, haveBox.h / needH);
     if (k < 1 && need * k > have) k = have / need;
     var mode = (fitMode === "auto" && phoneView()) ? "on" : fitMode;
     // Default auto: if the tree no longer fits, fit it. Explicit off stays unscaled and scrollable.
@@ -360,7 +362,7 @@
       root.style.transform = "scale(" + Number(fitScale).toFixed(4) + ")";
       root.style.marginRight = Math.min(0, need * fitScale - need) + "px";
       root.style.marginBottom = Math.min(0, needH * fitScale - needH) + "px";
-      box.style.height = Math.ceil(needH * fitScale + 16) + "px";
+      if (!document.body.classList.contains("tree-fs")) box.style.height = Math.ceil(needH * fitScale + 16) + "px";
     } else {
       root.style.minWidth = need + "px";
       box.style.height = "";
@@ -1081,6 +1083,148 @@
 
   document.addEventListener("DOMContentLoaded", function () { ensureTopWrap(); armToastWatch(); });
   if (document.readyState !== "loading") { ensureTopWrap(); armToastWatch(); }
+  // ---- v2.2.2 AT50: full-screen Interactive Tree workspace ----
+  // The Tree card is promoted to <body> (position: fixed) so no ancestor stacking context can trap it,
+  // and the node menu and node drawer are moved to <body> after it so they always paint above it.
+  // The live action bar (Split, Prune, Go, Undo, Redo, Reset, Node panel) is moved into the card's top bar,
+  // so the same Shiny-bound buttons keep working and keep logging to the R Code tab.
+  var fsState = { on: false, moved: [], scrollX: 0, scrollY: 0, treeL: 0, treeT: 0, bar: null };
+  function fsCard() { var t = document.querySelector(".tree-tools"); return t && t.closest ? t.closest(".card.gcard") : null; }
+  function fsMove(el, dest, before) {
+    if (!el || !dest) return;
+    var ph = document.createComment("fs-placeholder");
+    el.parentNode.insertBefore(ph, el);
+    fsState.moved.push({ el: el, ph: ph });
+    if (before) dest.insertBefore(el, before); else dest.appendChild(el);
+  }
+  // M2: while full screen is on, the hidden app behind the workspace cannot take keyboard focus.
+  function fsInertOn(card) {
+    fsState.inerted = [];
+    Array.prototype.forEach.call(document.body.children, function (el) {
+      if (el === card || el.id === "node-menu" || el.id === "node-drawer") return;
+      if (el.matches && el.matches(".modal, .modal-backdrop, .tooltip, .selectize-dropdown, script, style, link")) return;
+      if (el.hasAttribute("inert")) return;
+      el.setAttribute("inert", ""); fsState.inerted.push(el);
+    });
+  }
+  function fsInertOff() {
+    (fsState.inerted || []).forEach(function (el) { el.removeAttribute("inert"); });
+    fsState.inerted = [];
+  }
+  function fsRelayoutSoon() {
+    relayout();
+    requestAnimationFrame(function () { relayout(); });
+    setTimeout(relayout, 80); setTimeout(relayout, 260);
+  }
+  function enterFullScreen() {
+    if (fsState.on) return;
+    var card = fsCard(); if (!card) return;
+    var box = card.querySelector(".tree-scroll");
+    fsState.scrollX = window.pageXOffset || 0; fsState.scrollY = window.pageYOffset || 0;
+    fsState.treeL = box ? box.scrollLeft : 0; fsState.treeT = box ? box.scrollTop : 0;
+    fsState.moved = [];
+    var body = card.querySelector(":scope > .card-body") || card;
+    var tools = card.querySelector(".tree-tools");
+    var bar = document.createElement("div"); bar.className = "tree-fs-bar";
+    body.insertBefore(bar, tools);
+    fsState.bar = bar;
+    var actions = document.querySelector(".action-bar");
+    if (actions) fsMove(actions, bar);
+    fsMove(tools, bar);
+    fsMove(card, document.body);
+    card.classList.add("tree-fs-card");
+    var menu = document.getElementById("node-menu"), drawer = document.getElementById("node-drawer");
+    fsMove(menu, document.body);
+    fsMove(drawer, document.body);
+    document.body.classList.add("tree-fs");
+    fsState.on = true;
+    fsInertOn(card);
+    var fb = document.getElementById("btn_fullscreen"); if (fb) fb.setAttribute("aria-pressed", "true");
+    hideTips();
+    fsRelayoutSoon();
+    // Move keyboard focus into the workspace without popping the button's glossary tooltip.
+    var card0 = card; card0.setAttribute("tabindex", "-1"); try { card0.focus({ preventScroll: true }); } catch (e) { card0.focus(); }
+  }
+  function exitFullScreen() {
+    if (!fsState.on) return;
+    var card = fsCard();
+    for (var i = fsState.moved.length - 1; i >= 0; i--) {
+      var m = fsState.moved[i];
+      if (m.ph.parentNode) { m.ph.parentNode.insertBefore(m.el, m.ph); m.ph.parentNode.removeChild(m.ph); }
+    }
+    fsState.moved = [];
+    if (fsState.bar && fsState.bar.parentNode) fsState.bar.parentNode.removeChild(fsState.bar);
+    fsState.bar = null;
+    if (card) card.classList.remove("tree-fs-card");
+    fsInertOff();
+    document.body.classList.remove("tree-fs");
+    fsState.on = false;
+    var fb = document.getElementById("btn_fullscreen"); if (fb) fb.setAttribute("aria-pressed", "false");
+    hideTips();
+    window.scrollTo(fsState.scrollX, fsState.scrollY);
+    var box = card && card.querySelector(".tree-scroll");
+    fsRelayoutSoon();
+    setTimeout(function () {
+      window.scrollTo(fsState.scrollX, fsState.scrollY);
+      if (box) { box.scrollLeft = fsState.treeL; box.scrollTop = fsState.treeT; drawEdges(); }
+    }, 300);
+    if (card) { card.removeAttribute("tabindex"); if (document.activeElement === card) card.blur(); }
+  }
+  window.DTP_FULLSCREEN = { enter: enterFullScreen, exit: exitFullScreen, active: function () { return fsState.on; } };
+  document.addEventListener("click", function (e) {
+    if (!e.target.closest) return;
+    if (e.target.closest("#btn_fullscreen")) { enterFullScreen(); return; }
+    if (e.target.closest("#btn_exit_fullscreen")) { exitFullScreen(); return; }
+  });
+  // Layered Esc: close an open modal, node menu, node drawer or tooltip first; only then leave full screen.
+  window.addEventListener("keydown", function (e) {
+    if (e.key !== "Escape" || !fsState.on) return;
+    if (document.querySelector(".modal.show, .modal.in")) return;   // Bootstrap closes the modal
+    var menu = document.getElementById("node-menu");
+    if (menu && menu.classList.contains("open")) { closeMenu(); e.preventDefault(); e.stopImmediatePropagation(); return; }
+    var drawer = document.getElementById("node-drawer");
+    if (drawer && drawer.classList.contains("open")) { setDrawer(false); e.preventDefault(); e.stopImmediatePropagation(); return; }
+    if (document.querySelector(".tooltip.show, .tooltip.in")) { hideTips(); e.preventDefault(); e.stopImmediatePropagation(); return; }
+    exitFullScreen();
+    e.preventDefault(); e.stopImmediatePropagation();
+  }, true);
+  // M1: leaving the Tree tab while full screen (for example with a keyboard shortcut) returns to the normal view.
+  document.addEventListener("shown.bs.tab", function (e) {
+    if (!fsState.on) return;
+    var a = e.target, v = a && a.getAttribute ? (a.getAttribute("data-value") || "") : "";
+    if (v !== "tree") exitFullScreen();
+  });
+
+  // S1: while the Focus class dropdown is open, its glossary tooltip must not cover the options.
+  function fsFocusDropdownOpen() {
+    var f = document.getElementById("focus_class");
+    if (f && f.selectize && f.selectize.isOpen) return true;
+    return !!document.querySelector(".focus-pick .selectize-input.dropdown-active");
+  }
+  function fsFocusTipTargets() {
+    var out = [], f = document.getElementById("focus_class");
+    if (f) out.push(f);
+    Array.prototype.forEach.call(document.querySelectorAll(".focus-pick .gtip, .focus-pick.gtip, #focus_ui .gtip"), function (el) { if (out.indexOf(el) < 0) out.push(el); });
+    return out;
+  }
+  function fsHideFocusTips() {
+    fsFocusTipTargets().forEach(function (el) {
+      var t = window.bootstrap && bootstrap.Tooltip && bootstrap.Tooltip.getInstance(el);
+      if (t) try { t.hide(); } catch (e) {}
+    });
+  }
+  document.addEventListener("show.bs.tooltip", function (e) {
+    if (!fsState.on || !fsFocusDropdownOpen()) return;
+    if (fsFocusTipTargets().indexOf(e.target) >= 0 || (e.target.closest && e.target.closest(".focus-pick"))) e.preventDefault();
+  });
+  ["mousedown", "click", "focusin", "keydown"].forEach(function (type) {
+    document.addEventListener(type, function (e) {
+      if (!fsState.on || !e.target.closest || !e.target.closest(".focus-pick")) return;
+      setTimeout(function () { if (fsFocusDropdownOpen()) fsHideFocusTips(); }, 0);
+      setTimeout(function () { if (fsFocusDropdownOpen()) fsHideFocusTips(); }, 120);
+    }, true);
+  });
+
 })();
 
 /* v1.5 Indirect Effects (AT39): path-diagram tooltips (hover, focus and tap) and SVG/PNG export. */
@@ -1273,4 +1417,5 @@
   window.addEventListener("resize", onResize);
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
   document.addEventListener("shiny:connected", function () { regHandler(); syncActive(); syncSubs(); });
+
 })();

@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.2.2 (2026-12-26)
+
+**What is new, in plain words**
+
+- **Full-screen Interactive Tree builder (AT50).** A **Full screen** button in the Interactive Tree toolbar expands the tree into a full-window light workspace, so large and detailed trees can be viewed and built with the most room. A compact top bar keeps **Split**, **Prune**, **Go**, **Undo**, **Redo**, **Reset**, **Node panel**, **Focus class**, **Reset layout**, **Fit tree** and **Exit full screen** within reach. These are the same controls as in the normal view, so every split, prune and Go made in full screen is still logged to the append-only R Code tab.
+- Right-click and long-press node menus, the Node panel, custom-split windows and glossary tooltips open above the full-screen workspace and stay fully usable. Branch connector lines (scaled by n), node dragging and Fit tree adjust to the full-screen canvas when you enter, after every edit, on resize, and after you exit.
+- **Exit full screen** or **Esc** returns to the normal view with the tree, selection, node positions, scroll position and Undo/Redo history unchanged. If a window, node menu, Node panel or tooltip is open, Esc closes that first, and the next Esc leaves full screen. Works for all 5 algorithms (Partition, CART, ctree, CHAID, C5.0) on desktop and phone.
+- **RC2.** In full screen, the Focus class glossary tooltip no longer covers the Focus class dropdown, so the No and Yes options stay visible; the tooltip shows again on hover once the dropdown closes. Switching to another tab while in full screen now returns to the normal view. Keyboard Tab in full screen stays inside the full-screen workspace and no longer reaches the hidden sidebar.
+
 ## 2.2.1 (2026-12-26)
 
 **What is new, in plain words**
