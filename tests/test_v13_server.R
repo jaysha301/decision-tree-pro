@@ -204,7 +204,7 @@ chk("AT29", "step navigation: fourteen numbered steps (Data ... Hierarchical, In
 keys <- unique(unlist(regmatches(ui, gregexpr('data-gloss="[a-z_0-9]+"', ui)))); keys <- gsub('data-gloss="|"', "", keys)
 chk("AT29", "every tooltip key on the page exists in the shared glossary (new v1.3 controls included)", all(keys %in% GLOSSARY$key), paste(setdiff(keys, GLOSSARY$key), collapse = ","))
 chk("AT28", "the separate, disconnected Ordinal level order panel is gone (the order lives in the Column roles row)", !grepl('id="order_col"', ui, fixed = TRUE))
-chk("AT29", "version is 2.2.2", identical(APP_VERSION, "2.2.2"))
+chk("AT29", "version is 2.3.0", identical(APP_VERSION, "2.3.0"))
 
 write_results(file.path(OUT, "at_v13_server_results.csv"))
 cat(sprintf("\nv1.3 server checks: %d pass, %d fail\n", sum(AT$res$pass), sum(!AT$res$pass)))

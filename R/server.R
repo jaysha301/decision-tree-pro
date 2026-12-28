@@ -53,6 +53,7 @@ app_server <- function(input, output, session) {
 
   # ---------- data loading ----------
   load_df <- function(df, name, preset = NULL, key = NULL) {
+    rv$project_signature <- NULL; rv$project_indices <- NULL   # a newly loaded dataset drops any restored project split
     df <- clean_columns(df)
     spec <- detect_column_types(df)
     lv <- list()
@@ -102,6 +103,7 @@ app_server <- function(input, output, session) {
   # Y selection marks the role.
   shiny::observeEvent(input$y_var, {
     shiny::req(rv$spec, input$y_var)
+    if (isTRUE(rv$project_loading)) return()
     sp <- spec_set_y(rv$spec, input$y_var)
     if (!identical(sp$role, rv$spec$role)) { rv$spec <- sp; dlog_add(paste0("Outcome: Y = ", input$y_var), sprintf("spec <- spec_set_y(spec, %s)", rc_lit(input$y_var))) }
   })
@@ -265,6 +267,11 @@ app_server <- function(input, output, session) {
   part <- shiny::reactive({
     p <- prep_ok(); s <- rv$part
     y <- p$data[[p$y]]
+    sig <- list(raw = rv$raw, spec = rv$spec, levels = rv$levels, y = input$y_var, lump = input$lump, part = s)
+    if (!is.null(rv$project_indices) && identical(rv$project_signature, sig)) {
+      z <- rep(NA_character_, nrow(p$data)); for (k in names(rv$project_indices)) z[rv$project_indices[[k]]] <- k
+      if (!anyNA(z)) return(factor(z, levels = SET_NAMES))
+    }
     if (s$mode == "off") return(factor(rep("Training", nrow(p$data)), levels = SET_NAMES))
     if (s$mode == "column") {
       shiny::validate(shiny::need(nzchar(s$col %||% ""), "Choose the validation column on the Partition tab, then Apply."))
@@ -356,11 +363,14 @@ app_server <- function(input, output, session) {
   event_idx <- shiny::reactive({ c0 <- ctx(); if (c0$tree_type == "classification" && c0$K == 2) { i <- match(input$event_level, c0$ylev); if (is.na(i)) 2L else i } else NULL })
 
   # AT40: the script has one outcome and one partition, so runs that depend on them are dropped when they change (a new dataset clears everything).
-  shiny::observeEvent(prep_ok(), rl_drop(rv, RL_PREP_KINDS), ignoreInit = TRUE)
-  shiny::observeEvent(sets(), rl_drop(rv, RL_PARTITION_KINDS), ignoreInit = TRUE)
+  # priority -1: run after the Explore view logger, which re-records the current view when the outcome changes,
+  # so runs that depend on the outcome are still dropped (AT40).
+  shiny::observeEvent(prep_ok(), { if (!isTRUE(rv$project_loading)) rl_drop(rv, RL_PREP_KINDS) }, ignoreInit = TRUE, priority = -1)
+  shiny::observeEvent(sets(), { if (!isTRUE(rv$project_loading)) rl_drop(rv, RL_PARTITION_KINDS) }, ignoreInit = TRUE, priority = -1)
 
   shiny::observe({
     s <- sets(); p <- prep_ok()
+    if (isTRUE(shiny::isolate(rv$project_loading))) return()
     shiny::isolate({
       rv$algo_states <- list()
       if (identical(rv$algo, "c50") && p$tree_type == "regression") { rv$algo <- "partition"; shiny::updateRadioButtons(session, "algorithm", selected = "partition") }
@@ -374,6 +384,7 @@ app_server <- function(input, output, session) {
 
   # Switching algorithms keeps each algorithm's tree, Undo/Redo history, Go result, step log and selection (AT32).
   shiny::observeEvent(input$algorithm, {
+    if (isTRUE(rv$project_loading)) return()
     new <- input$algorithm; old <- rv$algo
     if (is.null(new) || identical(new, old) || is.null(ALGOS[[new]])) return()
     p <- prep_ok(); s <- sets()
@@ -689,6 +700,7 @@ app_server <- function(input, output, session) {
   })
 
   output$node_readout <- shiny::renderUI({
+    shiny::req(!isTRUE(rv$project_loading))
     t <- rv$tree; shiny::req(t, rv$sel %in% names(t$nodes)); c0 <- ctx(); nd <- t$nodes[[rv$sel]]; s <- nd$summary
     rule <- node_path(t, rv$sel)
     txt <- if (c0$tree_type == "regression") sprintf("%s: %s rows, mean %s %s.", rule, fmt_n(s$n), c0$y_name, fmt_num(s$mean))
@@ -1114,6 +1126,61 @@ app_server <- function(input, output, session) {
   ixs <- indirect_server(input, output, session, rv, prep_ok, shiny::reactive(input$event_level))
   omx <- othermethods_server(input, output, session, rv, prep_ok, sets, sn, shiny::reactive(input$event_level))
   pdx <- predictive_server(input, output, session, rv, prep_ok, sets, sn, shiny::reactive(input$event_level))   # AT42 hook (M3)
+  project_snapshot <- function() {
+    shiny::req(rv$raw, rv$spec)
+    state <- shiny::reactiveValuesToList(rv)
+    inputs <- stats::setNames(lapply(DTP_PROJECT_INPUTS, function(nm) input[[nm]]), DTP_PROJECT_INPUTS)
+    dtp_project_create(state, inputs, sets(), pdx$snapshot(), input$tree_offsets %||% list())
+  }
+  output$project_save <- shiny::downloadHandler(filename = function() "decision_tree_project.dtp.rds", content = function(file) saveRDS(project_snapshot(), file, version = 3))
+  shiny::outputOptions(output, "project_save", suspendWhenHidden = FALSE)
+  project_start_load <- function(f) {
+    obj <- tryCatch(dtp_project_read(f$datapath), error = function(e) e)
+    if (inherits(obj, "error")) { rv$project_message <- conditionMessage(obj); rv$project_error <- TRUE; return() }
+    # Validate the prepared frame and split before changing the live session.
+    ins <- obj$tree$inputs
+    prepared <- tryCatch(prepare_model_data(obj$dataset$raw, obj$dataset$spec, ins$y_var, obj$dataset$levels, lump = isTRUE(ins$lump)), error = function(e) NULL)
+    ix <- sort(unlist(obj$partition$indices, use.names = FALSE))
+    if (is.null(prepared) || !identical(as.integer(ix), seq_len(nrow(prepared$data)))) { rv$project_message <- "Could not load this project. Its data and partition do not match."; rv$project_error <- TRUE; return() }
+    models <- tryCatch(dtp_project_unpack_models(obj$predictive$models), error = function(e) e)
+    if (inherits(models, "error")) { rv$project_message <- "Could not load this project. A fitted model could not be restored."; rv$project_error <- TRUE; return() }
+    rv$project_loading <- TRUE; rv$project_message <- NULL; rv$project_error <- FALSE; rv$tree <- NULL
+    for (nm in names(obj$dataset)) rv[[nm]] <- obj$dataset[[nm]]
+    rv$part <- obj$partition$config; rv$project_indices <- obj$partition$indices
+    rv$project_signature <- list(raw = rv$raw, spec = rv$spec, levels = rv$levels, y = ins$y_var, lump = ins$lump, part = rv$part)
+    choices <- rv$spec$column[rv$spec$assigned != "Excluded"]
+    shiny::updateSelectInput(session, "y_var", choices = choices, selected = ins$y_var)
+    shiny::updateSelectInput(session, "part_col", choices = c("(choose)" = "", rv$spec$column), selected = ins$part_col)
+    for (nm in intersect(c("criterion", "event_level", "focus_class"), names(ins))) if (!is.null(ins[[nm]])) shiny::updateSelectInput(session, nm, selected = ins[[nm]])
+    for (nm in intersect(c("algorithm", "part_mode"), names(ins))) if (!is.null(ins[[nm]])) shiny::updateRadioButtons(session, nm, selected = ins[[nm]])
+    for (nm in intersect(c("small_n", "seed", "kfold", "min_size", "max_depth", "min_logworth", "cp", "alpha", "chaid_alpha_split", "chaid_alpha_merge", "chaid_bins"), names(ins))) if (!is.null(ins[[nm]])) shiny::updateNumericInput(session, nm, value = ins[[nm]])
+    for (nm in intersect(c("test_pct", "valid_pct", "pm_threshold"), names(ins))) if (!is.null(ins[[nm]])) shiny::updateSliderInput(session, nm, value = ins[[nm]])
+    for (nm in intersect(c("lump", "add_valid", "stratify", "one_se"), names(ins))) if (!is.null(ins[[nm]])) shiny::updateCheckboxInput(session, nm, value = ins[[nm]])
+    rv$project_pending <- obj
+  }
+  shiny::observeEvent(input$project_load_sidebar, project_start_load(input$project_load_sidebar))
+  shiny::observeEvent(input$project_load_data, project_start_load(input$project_load_data))
+  shiny::observe({
+    obj <- rv$project_pending; shiny::req(obj)
+    ins <- obj$tree$inputs
+    shiny::req(identical(input$y_var, ins$y_var), identical(input$lump, ins$lump), identical(input$algorithm, ins$algorithm))
+    if (!is.null(ins$event_level)) shiny::req(identical(input$event_level, ins$event_level))
+    shiny::isolate({
+      for (nm in c("tree", "algo", "algo_states", "undo", "redo", "sel", "go", "tlog")) rv[[nm]] <- obj$tree[[nm]]
+      rv$runlog <- obj$rcode$runlog; rv$run_seq <- obj$rcode$run_seq
+      pdx$restore(obj$predictive)
+      rl_add(rv, "project_load", "Project loaded", "Saved workspace", "# A saved project was loaded into this session.", sub = as.character(Sys.time()))
+      session$sendCustomMessage("dtp_project_offsets", obj$tree$offsets)
+      skey <- ""; if (identical(rv$src$kind, "sample")) for (k in names(SAMPLES)) if (identical(SAMPLES[[k]]$label, rv$src$label)) skey <- k
+      session$sendCustomMessage("dtp_dataset", list(key = skey))
+      n_pm <- length(obj$predictive$models)
+      n_lv <- if (is.null(rv$tree)) 0L else length(leaf_ids(rv$tree))
+      rv$project_message <- sprintf("Restored %s: n = %s, %s tree with %d %s, %d predictive model%s.", rv$name, fmt_n(nrow(rv$raw)), algo_label(rv$algo), n_lv, if (n_lv == 1L) "leaf" else "leaves", n_pm, if (n_pm == 1L) "" else "s")
+      rv$project_pending <- NULL
+      session$onFlushed(function() { rv$project_loading <- FALSE }, once = TRUE)
+    })
+  })
+  output$project_message <- shiny::renderUI({ shiny::req(rv$project_message); htmltools::tags$div(id = "project_restored", class = if (isTRUE(rv$project_error)) "alert alert-danger" else "alert alert-success", role = "status", rv$project_message) })
   wix <- what_if_server(input, output, session, rv, prep_ok, pdx, sn)                                           # AT45 hook
   cfx <- causal_forest_server(input, output, session, rv, prep_ok, sn)                                          # AT44 hook
   aix <- ai_studio_server(input, output, session, rv, prep_ok, sets, ctx, pdx, cfx, sn)                          # AT43 hook

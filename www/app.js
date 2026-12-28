@@ -204,6 +204,8 @@
   });
   // node offsets from dragging (screen layout only; kept across re-renders by node id)
   var offsets = {};
+  function sendProjectOffsets() { if (window.Shiny) Shiny.setInputValue("tree_offsets", offsets, {priority: "event"}); }
+  document.addEventListener("DOMContentLoaded", function () { if (window.Shiny) Shiny.addCustomMessageHandler("dtp_project_offsets", function (value) { offsets = value || {}; relayout(); sendProjectOffsets(); }); });
   function parentNodeId(box, root) {
     if (!box) return "";
     var id = box.getAttribute("data-node") || "";
@@ -517,13 +519,14 @@
     ndrag = null; document.body.classList.remove("node-dragging");
     if (moved) {
       relayout();
+      sendProjectOffsets();
       lastClamp = null;
       suppressClick = true; setTimeout(function () { suppressClick = false; }, 350);
     }
   }
   document.addEventListener("pointerup", endDrag); document.addEventListener("pointercancel", endDrag);
   document.addEventListener("contextmenu", function (e) { if (suppressClick && e.target.closest && e.target.closest(".nbox")) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
-  document.addEventListener("click", function (e) { if (e.target.closest && e.target.closest("#btn_reset_layout")) { offsets = {}; relayout(); } });
+  document.addEventListener("click", function (e) { if (e.target.closest && e.target.closest("#btn_reset_layout")) { offsets = {}; relayout(); sendProjectOffsets(); } });
   document.addEventListener("shiny:value", function (e) { if (e.name === "tree_html") { requestAnimationFrame(relayout); setTimeout(relayout, 60); } });
   var fitResizeTimer = null;
   window.addEventListener("resize", function () {

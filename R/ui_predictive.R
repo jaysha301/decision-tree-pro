@@ -2,7 +2,7 @@
 # Computations live in R/predictive.R, the server in R/server_predictive.R. Every control carries a glossary tooltip.
 
 PM_ALGO_CHOICES <- c("Random forest" = "rf", "XGBoost" = "xgb", "Decision tree" = "tree", "Logistic / linear regression" = "reg")
-PM_SECTIONS <- c("Train & evaluate" = "train", "Model comparison" = "compare", "Score a new dataset" = "score")
+PM_SECTIONS <- c("Train & evaluate" = "train", "Model comparison" = "compare", "Score a new dataset" = "score", "Explainability (SHAP)" = "shap")
 
 pm_studio_ui <- function() {
   num <- function(id, label, key, value, min, max, step) tinput(shiny::numericInput(id, lab(label, key), value = value, min = min, max = max, step = step, width = "100%"), key)
@@ -47,6 +47,7 @@ pm_studio_ui <- function() {
         bslib::layout_columns(col_widths = c(7, 5),
           gcard("Metric comparison", "pm_board_plot", shiny::plotOutput("pm_board_plot", height = "auto")),
           gcard("ROC curves of all models", "pm_roc_models", shiny::uiOutput("pm_roc_models_ui"))))),
+    cp("input.pm_section == 'shap'", pm_shap_ui()),
     cp("input.pm_section == 'score'",
       bslib::layout_columns(col_widths = c(4, 8), class = "pm-score",
         gcard("New data", "pm_new_data", class = "pm-score-card",

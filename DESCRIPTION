@@ -1,6 +1,6 @@
 Type: Shiny
 Title: Decision Tree Pro
-Version: 2.2.2
+Version: 2.3.0
 Description: Interactive decision trees (Partition, CART, ctree, CHAID, C5.0-style), Explore data,
     hierarchical regression, Other methods and an Auto dashboard. This file lists the packages the
     app uses; it is not an R package. Deploy only app.R, R/, www/ and data/ (see README).

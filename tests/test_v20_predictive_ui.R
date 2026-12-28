@@ -40,8 +40,8 @@ for (cfg in list(list("desktop", 1440, 900, FALSE), list("phone", 390, 844, TRUE
   js(b, "window.DTP_GO_TAB('predictive'); 1"); ui_wait_idle(b, 1.5)
   hd <- jj(b, "(function(){ var q = function(s){ return document.querySelector(s); }; return {h: (q('.pm-h')||{}).textContent || '', tr: (q('#pm_n_training')||{}).textContent || '', va: (q('#pm_n_validation')||{}).textContent || '', te: (q('#pm_n_test')||{}).textContent || '',
     seg: document.querySelectorAll('.pm-seg-wrap input[name=pm_section]').length, algos: document.querySelectorAll('input[name=pm_algo]').length, empty: !!q('#pm_empty')}; })()")
-  chk("AT42", sprintf("%s: the studio opens with its header, Training / Validation / Test n chips, 3 sections and 4 techniques", tag),
-    grepl("Predictive Modeling Studio", hd$h) && grepl("n = 882", hd$tr) && grepl("n = 294", hd$va) && grepl("n = 294", hd$te) && hd$seg == 3L && hd$algos == 4L && isTRUE(hd$empty), paste(hd$tr, hd$va, hd$te, sep = " | "))
+  chk("AT42", sprintf("%s: the studio opens with its header, Training / Validation / Test n chips, 4 sections and 4 techniques", tag),
+    grepl("Predictive Modeling Studio", hd$h) && grepl("n = 882", hd$tr) && grepl("n = 294", hd$va) && grepl("n = 294", hd$te) && hd$seg == 4L && hd$algos == 4L && isTRUE(hd$empty), paste(hd$tr, hd$va, hd$te, sep = " | "))
   set_num(b, "pm_rf_trees", 200); click(b, "pm_fit")
   ok1 <- wait_for(b, "!!document.querySelector('#pm_takeaway_card') && /pred_rf_1/.test(document.querySelector('#pm_takeaway_card').textContent)", 90)
   pick(b, "pm_algo", "xgb"); click(b, "pm_fit"); ok2 <- wait_for(b, "document.querySelectorAll('#pm_view option').length === 2", 90)

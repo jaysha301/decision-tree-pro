@@ -1041,3 +1041,7 @@ body.tree-fs .tree-fs-card:focus { outline: none; }
   body.tree-fs .tree-fs-bar .action-bar .btn { padding: 5px 11px; }
   body.tree-fs .tree-fs-bar .node-hint { font-size: .86rem; }
 }
+.project-sidebar { padding: 8px 12px; min-width: 0; }
+.project-sidebar .form-group { margin: 6px 0; }
+.project-sidebar .input-group, .project-sidebar .shiny-input-container { width: 100% !important; min-width: 0; }
+.project-sidebar .form-control { min-width: 0; }

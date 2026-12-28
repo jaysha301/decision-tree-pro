@@ -109,7 +109,7 @@ ais_int <- function(x) {
 
 ais_collect_session <- function(prep = NULL, sets = NULL, tree = NULL, ctx = NULL,
                                 tv = NULL, hier = NULL, indirect = NULL,
-                                pm_models = NULL, cf_res = NULL, wi_res = NULL,
+                                pm_models = NULL, cf_res = NULL, wi_res = NULL, shap_res = NULL,
                                 om_rules = NULL, om_si = NULL, om_er = NULL, om_cmp = NULL,
                                 autodash = NULL, eda_df = NULL, eda_visited = FALSE,
                                 dataset_name = NULL, small_n = 30L) {
@@ -427,6 +427,10 @@ ais_collect_session <- function(prep = NULL, sets = NULL, tree = NULL, ctx = NUL
                                   paste(txt, collapse = ", ")))
         if (!is.null(what) && nzchar(what)) lines[length(lines)] <- paste0(lines[length(lines)], " [", what, "]")
       }
+    }
+    if (!is.null(shap_res) && is.matrix(shap_res$contributions)) {
+      top <- utils::head(pm_shap_importance(shap_res), 6L)
+      lines <- c(lines, sprintf("SHAP mean absolute contributions for %s (%s, explained n = %d, background n = %d, scale %s): %s", shap_res$model, shap_res$split, length(shap_res$rows), length(shap_res$background_rows), shap_res$scale, paste(sprintf("%s (%.3f)", names(top), top), collapse = ", ")))
     }
     secs$predictive <- ais_make_section("predictive", "Predictive Modeling Studio", TRUE, n_pm, sm_flag, sm_notes, lines)
   } else {

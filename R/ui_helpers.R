@@ -1,6 +1,6 @@
 # Decision Tree Pro: small UI helpers (cards, badges, n labels).
 
-APP_VERSION <- "2.2.2"
+APP_VERSION <- "2.3.0"
 
 fmt_n <- function(n) format(n, big.mark = ",", trim = TRUE)
 

@@ -21,7 +21,7 @@ chk("AT50", "Tree toolbar has a Full screen button with expand icon and glossary
 chk("AT50", "glossary defines Full screen and Exit full screen",
     grepl("\nfull_screen|Full screen|Tree|", gl_txt) && grepl("\nexit_full_screen|Exit full screen|Tree|", gl_txt) &&
       exists("gloss") && nchar(gloss("full_screen")) > 20 && !grepl("Unknown", gloss("full_screen")))
-chk("AT50", "version is 2.2.2 in APP_VERSION and DESCRIPTION", identical(APP_VERSION, "2.2.2") && identical(desc_ver, "2.2.2"))
+chk("AT50", "version is 2.3.0 in APP_VERSION and DESCRIPTION", identical(APP_VERSION, "2.3.0") && identical(desc_ver, "2.3.0"))
 chk("AT50", "CSS: full-screen workspace is fixed to the viewport, light theme, and hides page scroll",
     grepl("body.tree-fs .card.gcard.tree-fs-card", css_txt, fixed = TRUE) && grepl("position: fixed !important; inset: 0 !important; z-index: 2000", css_txt, fixed = TRUE) &&
       grepl("background: #F4F8FD", css_txt, fixed = TRUE) && !grepl("prefers-color-scheme: dark", css_txt, fixed = TRUE))

@@ -4,6 +4,15 @@
 
 GLOSSARY <- utils::read.csv(sep = "|", quote = "", stringsAsFactors = FALSE, strip.white = TRUE, text = '
 key|term|group|definition
+project_save|Save project|Data|Download the current workspace as a local project file. Credentials are excluded.
+project_load|Load project|Data|Restore a saved project into this session from a local file.
+shap_info|SHAP explanations|Predictive|SHAP describes each predictor contribution relative to a dataset baseline for this model. Association is not cause.
+shap_model|Model|Predictive|Choose a fitted model to explain.
+shap_split|Dataset split|Predictive|Choose the records to explain.
+shap_compute|Compute SHAP|Predictive|Compute feature contributions using a sample of Training records as background.
+shap_record|Record|Predictive|Choose a row or a prediction preset.
+shap_feature|Predictor|Predictive|Choose a predictor for the dependence plot.
+shap_download|Download SHAP CSV|Predictive|Download row contributions and the dataset baseline.
 upload|Upload a file|Data|Load your own data: a CSV file (comma, semicolon or tab separated), an Excel workbook (.xlsx or .xls, first sheet) or an R data file (.rds holding a data frame). Drag it onto the box or browse for it. It stays in this session and is not saved anywhere.
 sample|Sample datasets|Data|Load a ready-made public dataset to try the app. Each one lists its source and license in the Help tab.
 y_var|Dependent variable (Y)|Data|The column you want to explain or predict, such as price or whether an employee left.

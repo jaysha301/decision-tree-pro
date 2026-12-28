@@ -52,8 +52,8 @@ predictive_server <- function(input, output, session, rv, prep_ok, sets, sn, eve
   res <- shiny::reactiveVal(NULL)
   p_safe <- shiny::reactive(tryCatch(prep_ok(), error = function(e) NULL))
   clear <- function() { pv$models <- list(); pv$sel <- NULL; pv$err <- NULL; pv$score <- NULL; pv$score_err <- NULL; res(NULL) }
-  shiny::observeEvent(sets(), clear(), ignoreInit = TRUE)
-  shiny::observeEvent(event_level(), { if (length(shiny::isolate(pv$models))) { clear(); rl_drop(rv, RL_PRED_KINDS) } }, ignoreInit = TRUE)
+  shiny::observeEvent(sets(), { if (!isTRUE(rv$project_loading)) clear() }, ignoreInit = TRUE)
+  shiny::observeEvent(event_level(), { if (!isTRUE(rv$project_loading) && length(shiny::isolate(pv$models))) { clear(); rl_drop(rv, RL_PRED_KINDS) } }, ignoreInit = TRUE)
 
   pm_inputs <- function(algo) {
     nz <- function(v, d) { v <- suppressWarnings(as.numeric(v)); if (length(v) == 1L && is.finite(v)) v else d }
@@ -228,7 +228,7 @@ predictive_server <- function(input, output, session, rv, prep_ok, sets, sn, eve
         if (attr(lb, "lower_better")) "lower" else "higher", fmt_n(lb[["n Training"]][1]), fmt_n(lb[["n Validation"]][1]), fmt_n(lb[["n Test"]][1]),
         if (rs == "Test") " There is no Validation set, so models are ranked on Test; add a Validation set on the Partition tab to keep Test as an untouched final check." else "")))
   })
-  shiny::observeEvent(input$pm_inspect, { nm <- input$pm_inspect; if (nm %in% names(pv$models)) { pv$sel <- nm; shiny::updateRadioButtons(session, "pm_section", selected = "train") } })
+  shiny::observeEvent(input$pm_inspect, { nm <- input$pm_inspect; if (nm %in% names(pv$models)) { pv$sel <- nm; shiny::updateSelectInput(session, "pm_view", selected = nm); shiny::updateRadioButtons(session, "pm_section", selected = "train") } })
   output$pm_board_plot <- shiny::renderPlot({ lb <- board(); shiny::validate(shiny::need(!is.null(lb), "Fit models to compare them.")); pm_plot_leaderboard(lb, compact = cw("pm_board_plot") < 520) },
     height = function() { lb <- shiny::isolate(board()); 150 + 46 * (if (is.null(lb)) 3 else nrow(lb)) }, res = 96)
   output$pm_roc_models_ui <- shiny::renderUI({
@@ -295,5 +295,9 @@ predictive_server <- function(input, output, session, rv, prep_ok, sets, sn, eve
   output$pm_dl_scored <- shiny::downloadHandler(filename = function() paste0(sub("[.][A-Za-z]+$", "", pv$score_file %||% "new"), "_scored.csv"),
     content = function(file) { sc <- pv$score; if (is.null(sc)) sc <- data.frame(note = "Score a file first."); attr(sc, "score_info") <- NULL; utils::write.csv(sc, file, row.names = FALSE) })
   shiny::outputOptions(output, "pm_dl_scored", suspendWhenHidden = FALSE)
-  list(res = res, fit_default = function(algo = "rf") { e <- NULL; shiny::withProgress(message = "Fitting default model", value = 0.3, { e <- fit_algo(algo) }); after_fit(e); e })
+  # Phone: html outputs are display:contents, so returning to Train & evaluate after Inspect
+  # can leave the client reporting them hidden. Keep these results live so Inspect shows the chosen model.
+  for (o in c("pm_takeaway", "pm_metrics", "pm_diag", "pm_view_ui")) shiny::outputOptions(output, o, suspendWhenHidden = FALSE)
+  shap <- pm_shap_server(input, output, session, rv, pv, prep_ok)
+  list(res = res, shap = shap, snapshot = function() list(models = pv$models, selected = pv$sel, leaderboard = board(), shap_cache = shap$cache(), shap_result = shap$result()), restore = function(x) { pv$models <- dtp_project_unpack_models(x$models); pv$sel <- x$selected; res(if (length(pv$models)) pv$models else NULL); shap$cache(x$shap_cache); shap$result(x$shap_result) }, fit_default = function(algo = "rf") { e <- NULL; shiny::withProgress(message = "Fitting default model", value = 0.3, { e <- fit_algo(algo) }); after_fit(e); e })
 }

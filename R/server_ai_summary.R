@@ -48,7 +48,7 @@ ai_summary_server <- function(input, output, session, rv, prep_ok, sets, ctx,
     ais_collect_session(
       prep = p, sets = s, tree = rv$tree, ctx = cx,
       tv = rv$tv, hier = h_res, indirect = ie_r,
-      pm_models = pm_r, cf_res = cf_r, wi_res = wi_r,
+      pm_models = pm_r, cf_res = cf_r, wi_res = wi_r, shap_res = tryCatch(pdx$shap$result(), error = function(e) NULL),
       om_rules = om_ru, om_si = om_si, om_er = om_er, om_cmp = om_cm,
       autodash = ad_r, eda_df = e_df, eda_visited = isTRUE((rv$visited %||% list())[["eda"]]),
       dataset_name = rv$file_name %||% rv$sample_label, small_n = sn()

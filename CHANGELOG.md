@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.3.0 (2026-12-27)
+
+**What is new, in plain words**
+
+- **Explainability (SHAP).** The Predictive Modeling Studio has a fourth section, **Explainability (SHAP)**. Pick any fitted model (Random forest, XGBoost, Decision tree, Logistic / linear regression) and a split, then click **Compute SHAP**. A **Global SHAP Summary** shows which predictors matter most (mean |SHAP|) and whether high or low values push predictions up or down (beeswarm). **Why this prediction?** explains one record with a waterfall from the dataset baseline to that record's prediction, with row picker, Highest predicted, Lowest predicted and Closest to 50% / median presets, and a short plain-language summary of the top upward and downward drivers. A **Feature Dependence** plot shows how one predictor's values relate to its contribution, and **Download SHAP CSV** exports every contribution. The split selector starts on the first non-empty split and shows the exact n of each split; explained rows and background n are shown. Wording is domain-neutral, and a **Keep in mind** note explains that SHAP describes how this model weights predictors (association, not cause). Each SHAP run is added to the append-only R Code tab, and top SHAP drivers feed the AI Summary.
+- **Save and reload project files.** **Save project** and **Load project** in the sidebar (and the phone navigation drawer), plus **Load a saved project (.dtp.rds)** on Upload & Dataset, save the workspace to your device and restore it later: dataset, column types and roles, partition and seed, the Interactive Tree with manual splits, locks, Undo/Redo history, dragged node positions and Focus class, fitted predictive models, leaderboard, threshold and cached SHAP results, and the R Code log. Files stay local, never contain API keys or tokens, are checked before loading, and a banner confirms what was restored.
+
+
 ## 2.2.2 (2026-12-26)
 
 **What is new, in plain words**
